@@ -1377,13 +1377,22 @@ export default function App() {
       d.count++; d.score += r.score; d.planned += r.planned; d.actual += r.actual;
       d.pending += r.pending; d.onTime += r.onTime; d.late += r.late;
     });
+    // Highest and lowest scoring doer per department (only doers with planned work).
+    const best = {}, worst = {};
+    empAgg.forEach((e) => {
+      if (!e.planned || !map[e.dept]) return;
+      if (!best[e.dept] || e.score > best[e.dept].score) best[e.dept] = e;
+      if (!worst[e.dept] || e.score < worst[e.dept].score) worst[e.dept] = e;
+    });
     return Object.values(map).map((d) => ({
       ...d, avg: calcScore(d.planned, d.onTime, d.late),
+      top: best[d.dept] ? { name: best[d.dept].name, score: best[d.dept].score } : null,
+      low: worst[d.dept] ? { name: worst[d.dept].name, score: worst[d.dept].score } : null,
       completion: d.planned ? +((d.actual / d.planned) * 100).toFixed(1) : 0,
       onTimePct: d.actual ? +((d.onTime / d.actual) * 100).toFixed(1) : 0,
       latePct: d.actual ? +((d.late / d.actual) * 100).toFixed(1) : 0,
     })).sort((a, b) => b.avg - a.avg);
-  }, [filtered]);
+  }, [filtered, empAgg]);
 
   const ranked = useMemo(() => [...empAgg].sort((a, b) => b.score - a.score), [empAgg]);
   const top10 = ranked.slice(0, 10);
@@ -1449,8 +1458,10 @@ export default function App() {
       case "dept":
         return {
           title: "Department Performance Report",
-          cols: ["Rank", "Department", "Records", "Avg Score", "Pending", "Completion %", "On-Time %", "Late %"],
-          rows: deptAgg.map((d, i) => [i + 1, d.dept, d.count, d.avg, d.pending, d.completion + "%", d.onTimePct + "%", d.latePct + "%"]),
+          cols: ["Rank", "Department", "Records", "Avg Score", "Highest Scorer", "Highest Score", "Lowest Scorer", "Lowest Score", "Pending", "Completion %", "On-Time %", "Late %"],
+          rows: deptAgg.map((d, i) => [i + 1, d.dept, d.count, d.avg,
+            d.top ? d.top.name : "-", d.top ? d.top.score : "-", d.low ? d.low.name : "-", d.low ? d.low.score : "-",
+            d.pending, d.completion + "%", d.onTimePct + "%", d.latePct + "%"]),
         };
       case "monthly":
         return {
@@ -2259,7 +2270,7 @@ export default function App() {
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                     <thead><tr>
                       <Th>Rank</Th><Th>Department</Th><Th align="right">Records</Th>
-                      <Th align="right">Score</Th><Th align="right">Pending</Th>
+                      <Th align="right">Score</Th><Th>Highest Scorer</Th><Th>Lowest Scorer</Th><Th align="right">Pending</Th>
                       <Th align="right">Completion %</Th><Th align="right">On-Time %</Th><Th align="right">Late %</Th>
                     </tr></thead>
                     <tbody>
@@ -2272,6 +2283,19 @@ export default function App() {
                             padding: "11px 12px", textAlign: "right", fontWeight: 600,
                             background: scoreBg(d.avg), color: scoreColor(d.avg)
                           }}>{d.avg}</td>
+                          {[d.top, d.low].map((p, k) => (
+                            <td key={k} style={{ padding: "11px 12px", whiteSpace: "nowrap" }} title={p ? `${p.name} · ${p.score}` : ""}>
+                              {p ? (
+                                <>
+                                  <span style={{ fontWeight: 500 }}>{p.name}</span>{" "}
+                                  <span style={{
+                                    marginLeft: 4, padding: "2px 7px", borderRadius: 999, fontSize: 12, fontWeight: 600,
+                                    background: scoreBg(p.score), color: scoreColor(p.score)
+                                  }}>{p.score}</span>
+                                </>
+                              ) : <span style={{ color: t.sub }}>-</span>}
+                            </td>
+                          ))}
                           <td style={{
                             padding: "11px 12px", textAlign: "right",
                             background: pendingBg(d.pending, Math.max(...deptAgg.map(x => x.pending), 1))
