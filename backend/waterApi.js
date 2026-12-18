@@ -11,15 +11,22 @@
      next();
    });
 
-   waterApi.get("/ping", (_, res) => res.json({ ok: true }));
-
-   if (process.env.DISABLE_AUTH !== "true") waterApi.use(verifyToken);
-
 // test route: no auth, no database
 waterApi.get("/ping", (_, res) => res.json({ ok: true }));
 
 // auth: set DISABLE_AUTH=true in .env only for local testing
-if (process.env.DISABLE_AUTH !== "true") waterApi.use(verifyToken);
+   if (process.env.DISABLE_AUTH !== "true") {
+     waterApi.use((req, res, next) => {
+       const header = String(req.headers.authorization || "");
+       const token = header.toLowerCase().startsWith("bearer ")
+         ? header.slice(7).trim()
+         : "";
+       const user = verifyToken(token);
+       if (!user) return res.status(401).json({ ok: false, error: "Unauthorized" });
+       req.user = user;
+       next();
+     });
+   }
 
 const hours = (s) => { const m = String(s || "").match(/^(\d+):(\d+)(?::(\d+))?/); return m ? +m[1] + m[2] / 60 + (m[3] || 0) / 3600 : null; };
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(/,/g, "")); return isNaN(n) ? null : n; };
