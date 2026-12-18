@@ -12,7 +12,7 @@ import {
   ChevronUp, ChevronDown, ArrowUpDown, Menu, ChevronLeft, ChevronRight,
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Phone, AtSign, Check,
-  Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3
+  Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
@@ -1137,6 +1137,40 @@ export default function App() {
   const [adminForm, setAdminForm] = useState(null); // null = closed; {} = add; {...} = edit
   const isAdmin = user && String(user.role || "").toLowerCase() === "admin";
 
+  // ---- Sheet -> MongoDB sync ("Sync Now", Admin only; runs on the server) ----
+  const [sync, setSync] = useState(null);       // server sync status
+  const [syncMsg, setSyncMsg] = useState("");   // toast text
+  const syncPoll = useRef(null);
+  const pollSync = () => {
+    clearInterval(syncPoll.current);
+    syncPoll.current = setInterval(async () => {
+      const r = await api("syncStatus");
+      if (!r.ok) return;
+      setSync(r.status);
+      if (!r.status.running) {
+        clearInterval(syncPoll.current);
+        if (r.status.lastError) setSyncMsg(`Sync failed: ${r.status.lastError}`);
+        else { setSyncMsg(`Sync complete · ${fmt(r.status.last?.rows || 0)} rows loaded`); refreshData(true); }
+        setTimeout(() => setSyncMsg(""), 6000);
+      }
+    }, 3000);
+  };
+  const startSync = async () => {
+    if (sync?.running) return;
+    if (!window.confirm("Sync now? This reloads all data from the Google Sheet into the dashboard (about 1 minute).")) return;
+    const r = await api("syncSheet", { username: user.username });
+    if (!r.ok) { setSyncMsg(r.error || "Sync could not start."); setTimeout(() => setSyncMsg(""), 6000); return; }
+    setSync(r.status);
+    setSyncMsg(r.alreadyRunning ? "A sync is already running…" : "Sync started…");
+    pollSync();
+  };
+  useEffect(() => {
+    if (!isAdmin) return;
+    api("syncStatus").then((r) => { if (r.ok) { setSync(r.status); if (r.status.running) pollSync(); } });
+    return () => clearInterval(syncPoll.current);
+  }, [isAdmin]);
+  const lastSyncText = sync?.last?.finishedAt ? `Last sync ${timeAgo(Date.parse(sync.last.finishedAt))}` : "Not synced yet";
+
   const blankForm = { fullName: "", email: "", mobile: "", username: "", password: "", role: "Employee", status: "Active", _edit: false };
 
   // Load all users for the admin page
@@ -2060,6 +2094,25 @@ export default function App() {
               }}>
               <RefreshCw size={16} style={{ animation: refreshing ? "spin .7s linear infinite" : "none" }} />
             </button>
+            {isAdmin && (
+              <button onClick={startSync} disabled={!!sync?.running}
+                title={sync?.running ? (sync.message || "Syncing…") : `Load latest data from the Google Sheet · ${lastSyncText}`}
+                style={{
+                  display: "flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 22,
+                  border: `1px solid ${sync?.running ? t.primary : t.border}`, background: sync?.running ? `${t.primary}14` : t.card,
+                  color: sync?.running ? t.primary : t.text, fontSize: 13, fontWeight: 500, cursor: sync?.running ? "wait" : "pointer"
+                }}>
+                <DatabaseZap size={15} style={{ animation: sync?.running ? "spin 1.2s linear infinite" : "none" }} />
+                <span className="lk-export-label">{sync?.running ? "Syncing…" : "Sync Now"}</span>
+              </button>
+            )}
+            {syncMsg && (
+              <div role="status" style={{
+                position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", zIndex: 200,
+                background: syncMsg.startsWith("Sync failed") || syncMsg.startsWith("Only") || syncMsg.startsWith("Data was") ? t.danger : "#202124",
+                color: "#fff", padding: "10px 18px", borderRadius: 10, fontSize: 13.5, boxShadow: "0 6px 20px rgba(0,0,0,.25)"
+              }}>{syncMsg}</div>
+            )}
             <div style={{ position: "relative" }}>
               <button onClick={() => setReportOpen(!reportOpen)} style={{
                 display: "flex", alignItems: "center", gap: 7,

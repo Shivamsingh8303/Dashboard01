@@ -1,0 +1,114 @@
+// Google Sheet (DATA!A:R) -> MongoDB autoscore.scoring
+// Shared by the server ("Sync Now" button + auto sync) and sync.cjs (run.bat).
+//
+// Google credentials, first one found:
+//   1. env GOOGLE_CREDENTIALS_JSON  (the whole service-account JSON as text)
+//   2. /etc/secrets/credentials.json (Render "Secret File")
+//   3. backend/credentials.json      (local PC)
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { google } from "googleapis";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+export const SHEET_ID = "1OUGIjQle3Gx1cQcRJZ4a6UpsxfRK0xUGJoT889LSpOM";
+const RANGE = "DATA!A1:R";
+const DB_NAME = "autoscore";
+const COL = "scoring";
+
+function googleAuth() {
+  const scopes = ["https://www.googleapis.com/auth/spreadsheets.readonly"];
+  if (process.env.GOOGLE_CREDENTIALS_JSON) {
+    return new google.auth.GoogleAuth({ credentials: JSON.parse(process.env.GOOGLE_CREDENTIALS_JSON), scopes });
+  }
+  for (const f of ["/etc/secrets/credentials.json", path.join(__dirname, "credentials.json")]) {
+    if (fs.existsSync(f)) return new google.auth.GoogleAuth({ keyFile: f, scopes });
+  }
+  throw new Error("Google credentials not found (set GOOGLE_CREDENTIALS_JSON or add credentials.json).");
+}
+
+function colIndex(headers, match, fallback) {
+  const i = headers.findIndex((h) => h && match(String(h).trim().toUpperCase()));
+  return i === -1 ? fallback : i;
+}
+
+// Each doer's own sheet URL = smart chip on their name in 'EMPLOYEE LIST'!C.
+async function loadDoerLinks(sheets) {
+  const res = await sheets.spreadsheets.get({
+    spreadsheetId: SHEET_ID,
+    ranges: ["'EMPLOYEE LIST'!C2:C"],
+    fields: "sheets.data.rowData.values(formattedValue,hyperlink,chipRuns)",
+  });
+  const links = new Map();
+  for (const row of res.data.sheets?.[0]?.data?.[0]?.rowData || []) {
+    const cell = row.values?.[0];
+    const name = String(cell?.formattedValue || "").trim().toUpperCase();
+    if (!name) continue;
+    const url = (cell.chipRuns || []).map((c) => c.chip?.richLinkProperties?.uri).find(Boolean) || cell.hyperlink;
+    if (url && !links.has(name)) links.set(name, url);
+  }
+  return links;
+}
+
+/**
+ * Read the sheet and replace autoscore.scoring.
+ * @param {import("mongodb").MongoClient} client  connected client
+ * @param {{dryRun?: boolean, log?: (msg: string) => void}} opts
+ */
+export async function syncSheetToMongo(client, { dryRun = false, log = console.log } = {}) {
+  const t0 = Date.now();
+  const sheets = google.sheets({ version: "v4", auth: googleAuth() });
+
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: RANGE });
+  const rows = res.data.values || [];
+  if (!rows.length) throw new Error(`No data found in ${RANGE}`);
+  const headers = rows[0].map((h) => String(h || "").trim());
+
+  const nameIdx = colIndex(headers, (h) => h === "PERSON NAME", 1);       // B
+  const statusIdx = colIndex(headers, (h) => h.includes("ACTIVE"), 15);   // P
+  const linkIdx = colIndex(headers, (h) => h === "LINK", 17);             // R
+  const linkHeader = headers[linkIdx] || "Link";
+  const doerLinks = await loadDoerLinks(sheets);
+
+  const docs = rows.slice(1)
+    .filter((r) => {
+      if (!String(r[nameIdx] || "").trim()) return false;                 // must have Person Name
+      const status = String(r[statusIdx] || "").trim().toUpperCase();
+      return status === "ACTIVE" || status === "#N/A";                    // keep Active + #N/A only
+    })
+    .map((r) => {
+      const doc = {};
+      headers.forEach((h, i) => { if (h) doc[h] = r[i] || null; });
+      doc[linkHeader] = doerLinks.get(String(r[nameIdx]).trim().toUpperCase()) || null;
+      return doc;
+    });
+
+  const stats = {
+    sheetRows: rows.length - 1,
+    rows: docs.length,
+    columns: headers.filter(Boolean).length,
+    doers: new Set(docs.map((d) => d[headers[nameIdx]])).size,
+    doersWithLink: new Set(docs.filter((d) => d[linkHeader]).map((d) => d[headers[nameIdx]])).size,
+  };
+  log(`Sheet: ${stats.sheetRows} rows, ${stats.columns} columns -> ${stats.rows} rows to sync (${stats.doers} doers, ${stats.doersWithLink} with sheet link)`);
+  if (!docs.length) throw new Error("0 rows to sync - aborting so the existing data is not wiped.");
+  if (dryRun) return { ...stats, dryRun: true, ms: Date.now() - t0 };
+
+  // Load into a temp collection, then swap it in, so the dashboard never sees half the data.
+  const db = client.db(DB_NAME);
+  const tmp = db.collection(`${COL}_tmp`);
+  await tmp.drop().catch(() => {});
+  const BATCH = 1000;
+  for (let i = 0; i < docs.length; i += BATCH) {
+    await tmp.insertMany(docs.slice(i, i + BATCH), { ordered: false });
+    if ((i / BATCH) % 10 === 0) log(`Inserted ${Math.min(i + BATCH, docs.length)} / ${docs.length}`);
+  }
+  await tmp.createIndex({ "ACTIVE / NOT ACTIVE": 1 });
+  await tmp.rename(COL, { dropTarget: true });
+
+  const out = { ...stats, ms: Date.now() - t0, finishedAt: new Date().toISOString() };
+  await db.collection("sync_logs").insertOne({ ...out, source: "sheet->scoring" }).catch(() => {});
+  log(`Done in ${Math.round(out.ms / 1000)}s`);
+  return out;
+}

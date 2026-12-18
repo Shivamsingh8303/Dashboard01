@@ -5,6 +5,7 @@ import { MongoClient } from "mongodb";
 import compression from "compression";
 import { registerAssessmentRoutes } from "./assessments.js";
 import registerEmployeeEmailRoutes from "./employeeEmails.js";
+import { syncSheetToMongo } from "./sheetSync.js";
 
 /* ----------------------------------------------------------------
    CONFIG — set these as environment variables in production.
@@ -259,6 +260,57 @@ app.post("/deleteUser", async (req, res) => {
 });
 
 /* ----------------------------------------------------------------
+   SHEET SYNC — "Sync Now" button (Admin) + automatic sync
+   Google Sheet DATA!A:R -> autoscore.scoring (see sheetSync.js)
+----------------------------------------------------------------- */
+const SYNC_COOLDOWN_MS = 2 * 60 * 1000;
+const SYNC_INTERVAL_HOURS = Number(process.env.SYNC_INTERVAL_HOURS ?? 3); // 0 = off
+const syncState = { running: false, startedAt: null, by: null, last: null, lastError: null, message: "" };
+
+async function runSheetSync(by) {
+  if (syncState.running) return false;
+  Object.assign(syncState, { running: true, startedAt: new Date().toISOString(), by, lastError: null, message: "Starting…" });
+  try {
+    syncState.last = await syncSheetToMongo(client, { log: (m) => { syncState.message = m; console.log("[sync]", m); } });
+  } catch (e) {
+    syncState.lastError = e.message;
+    console.error("[sync] failed:", e.message);
+  } finally {
+    syncState.running = false;
+  }
+  return true;
+}
+
+app.post("/syncSheet", async (req, res) => {
+  try {
+    const username = String(req.body?.username || "").trim();
+    const u = username && await db.collection(USERS_COL).findOne({ username });
+    if (!u || String(u.role).toLowerCase() !== "admin" || String(u.status).toLowerCase() === "blocked")
+      return res.json({ ok: false, error: "Only an Admin can run the sync." });
+    if (syncState.running) return res.json({ ok: true, alreadyRunning: true, status: syncState });
+    const lastEnd = syncState.last?.finishedAt ? Date.parse(syncState.last.finishedAt) : 0;
+    if (Date.now() - lastEnd < SYNC_COOLDOWN_MS)
+      return res.json({ ok: false, error: "Data was synced less than 2 minutes ago. Please wait a moment." });
+    runSheetSync(username); // runs in the background; poll /syncStatus
+    res.json({ ok: true, started: true, status: syncState });
+  } catch (e) {
+    res.json({ ok: false, error: e.message });
+  }
+});
+
+app.post("/syncStatus", async (req, res) => {
+  try {
+    if (!syncState.last && !syncState.running) {
+      const prev = await db.collection("sync_logs").find({ source: "sheet->scoring" }).sort({ finishedAt: -1 }).limit(1).next();
+      if (prev) { delete prev._id; syncState.last = prev; }
+    }
+    res.json({ ok: true, status: syncState });
+  } catch (e) {
+    res.json({ ok: false, error: e.message });
+  }
+});
+
+/* ----------------------------------------------------------------
    HEALTH CHECK + STARTUP
 ----------------------------------------------------------------- */
 app.get("/", (req, res) => res.send("Scoring backend is running."));
@@ -287,6 +339,10 @@ client.connect().then(async () => {
   await seedAdmin();
   await ensureIndexes();
   app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
+  if (SYNC_INTERVAL_HOURS > 0) {
+    setInterval(() => runSheetSync("auto"), SYNC_INTERVAL_HOURS * 3600 * 1000);
+    console.log(`Auto sheet sync every ${SYNC_INTERVAL_HOURS}h`);
+  }
 }).catch((e) => {
   console.error("Mongo connection failed:", e.message);
 });
