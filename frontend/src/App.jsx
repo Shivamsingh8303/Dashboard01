@@ -1,3 +1,4 @@
+import { signToken } from "./waterAuth.js";
 import { useState, useMemo, useEffect, useRef } from "react";
 import EmployeeEmails from "./EmployeeEmails";
 import {
@@ -662,14 +663,16 @@ function LoginPage({ onLogin }) {
   const [su, setSu] = useState({ fullName: "", email: "", mobile: "", username: "", password: "", confirm: "" });
   const setF = (k, v) => setSu((p) => ({ ...p, [k]: v }));
 
-  const doLogin = async () => {
-    setErr(""); setBusy(true);
-    const r = await api("loginUser", { loginId: loginId.trim(), password: loginPw });
-    setBusy(false);
-    if (r.ok) onLogin(r.user);
-    else setErr(r.error || "Invalid credentials.");
-  };
-
+const doLogin = async () => {
+  setErr(""); setBusy(true);
+  const r = await api("loginUser", { loginId: loginId.trim(), password: loginPw });
+  setBusy(false);
+  if (r.ok) {
+    if (r.token) sessionStorage.setItem("token", r.token);
+    onLogin(r.user);
+  }
+  else setErr(r.error || "Invalid credentials.");
+};
   const doSignup = async () => {
     setErr("");
     if (!su.fullName.trim()) return setErr("Full name is required.");
@@ -1109,6 +1112,7 @@ export default function App() {
   const [fDept, setFDept] = useState([]);
   const [fStatus, setFStatus] = useState([]);
   const [fScore, setFScore] = useState(""); // "" = All Scores, otherwise a SCORE_BANDS id
+  const [manualScore, setManualScore] = useState("");
   const [dateRange, setDateRange] = useState({ start: null, end: null });
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState({ key: "score", dir: "desc" });
@@ -1184,15 +1188,18 @@ export default function App() {
     });
     // Score filter: score is per employee (same formula as the table), so compute it per person first.
     const band = SCORE_BANDS.find((b) => b.id === fScore);
-    if (!band) return base;
+    if (!band && manualScore === "") return base;
     const agg = {};
     base.forEach((r) => {
       const a = (agg[r.name] ||= { planned: 0, onTime: 0, late: 0 });
       a.planned += r.planned; a.onTime += r.onTime; a.late += r.late;
     });
-    const keep = new Set(Object.keys(agg).filter((k) => band.test(calcScore(agg[k].planned, agg[k].onTime, agg[k].late))));
+    const keep = new Set(Object.keys(agg).filter((k) => {
+      const score = calcScore(agg[k].planned, agg[k].onTime, agg[k].late);
+      return (!band || band.test(score)) && (manualScore === "" || score === Number(manualScore));
+    }));
     return base.filter((r) => keep.has(r.name));
-  }, [rows, fDept, fStatus, fScore, dateRange, search]);
+  }, [rows, fDept, fStatus, fScore, manualScore, dateRange, search]);
 
   // Per-person aggregation (rows are daily records) for table + leaderboard
   const empAgg = useMemo(() => {
@@ -1220,7 +1227,7 @@ export default function App() {
     return arr;
   }, [empAgg, sort]);
 
-  useEffect(() => { setVisibleCount(25); if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [fDept, fStatus, fScore, search, sort, dateRange]);
+  useEffect(() => { setVisibleCount(25); if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [fDept, fStatus, fScore, manualScore, search, sort, dateRange]);
 
   const MONTHLY = useMemo(() => monthlyFrom(filtered), [filtered]);
   const YEARLY = useMemo(() => yearlyFrom(filtered), [filtered]);
@@ -1374,6 +1381,31 @@ export default function App() {
       onTimePct: d.actual ? +((d.onTime / d.actual) * 100).toFixed(1) : 0,
       latePct: d.actual ? +((d.late / d.actual) * 100).toFixed(1) : 0,
     })).sort((a, b) => b.avg - a.avg);
+  }, [filtered]);
+
+  // Best and lowest scoring doer in each department for the active filters/date range.
+  const deptDoerLeaders = useMemo(() => {
+    const byDept = {};
+    filtered.forEach((r) => {
+      const key = `${r.dept}\u0000${r.name}`;
+      const person = (byDept[key] ||= {
+        dept: r.dept, name: r.name, planned: 0, onTime: 0, late: 0, records: 0,
+      });
+      person.planned += r.planned;
+      person.onTime += r.onTime;
+      person.late += r.late;
+      person.records++;
+    });
+    const grouped = {};
+    Object.values(byDept).forEach((person) => {
+      person.score = calcScore(person.planned, person.onTime, person.late);
+      (grouped[person.dept] ||= []).push(person);
+    });
+    return Object.entries(grouped).map(([dept, people]) => ({
+      dept,
+      highest: [...people].sort((a, b) => b.score - a.score)[0],
+      lowest: [...people].sort((a, b) => a.score - b.score)[0],
+    }));
   }, [filtered]);
 
   const ranked = useMemo(() => [...empAgg].sort((a, b) => b.score - a.score), [empAgg]);
@@ -2164,7 +2196,7 @@ export default function App() {
             <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: t.sub, fontWeight: 500 }}>
               <Filter size={15} /> Filters
               {(() => {
-                const n = fDept.length + fStatus.length + (fScore ? 1 : 0) + (search ? 1 : 0) + (dateRange.start ? 1 : 0);
+                const n = fDept.length + fStatus.length + (fScore ? 1 : 0) + (manualScore !== "" ? 1 : 0) + (search ? 1 : 0) + (dateRange.start ? 1 : 0);
                 return n ? <span style={{
                   marginLeft: 2, minWidth: 18, height: 18, borderRadius: 9, padding: "0 5px",
                   background: t.primary, color: "#fff", fontSize: 11, fontWeight: 700,
@@ -2182,6 +2214,12 @@ export default function App() {
               <option value="">All Scores</option>
               {SCORE_BANDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
             </select>
+            <input type="number" step="0.01" value={manualScore} onChange={(e) => setManualScore(e.target.value)}
+              placeholder="Enter exact score" aria-label="Search exact score"
+              style={{
+                width: 145, padding: "9px 14px", borderRadius: 22, border: `1px solid ${t.border}`,
+                background: t.card, color: t.text, fontSize: 13, outline: "none"
+              }} />
             <DateRangePicker t={t} range={dateRange} setRange={setDateRange} min={dataDateRange.min} max={dataDateRange.max} />
             {/* NEW: density toggle */}
             <button onClick={() => setDensity(density === "comfortable" ? "compact" : "comfortable")}
@@ -2192,8 +2230,8 @@ export default function App() {
               }}>
               <Rows3 size={15} /> {density === "comfortable" ? "Compact" : "Comfortable"}
             </button>
-            {(fDept.length || fStatus.length || fScore || search || dateRange.start) ? (
-              <button onClick={() => { setFDept([]); setFStatus([]); setFScore(""); setSearch(""); setDateRange({ start: null, end: null }); }} style={{
+            {(fDept.length || fStatus.length || fScore || manualScore !== "" || search || dateRange.start) ? (
+              <button onClick={() => { setFDept([]); setFStatus([]); setFScore(""); setManualScore(""); setSearch(""); setDateRange({ start: null, end: null }); }} style={{
                 display: "flex", alignItems: "center", gap: 5, padding: "9px 14px", borderRadius: 22,
                 border: "none", background: `${t.danger}14`, color: t.danger, fontSize: 13,
                 fontWeight: 600, cursor: "pointer"
@@ -2272,6 +2310,29 @@ export default function App() {
                           <td style={{ padding: "11px 12px", textAlign: "right", color: t.danger }}>{d.latePct}%</td>
                         </tr>
                       ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Panel>
+
+              <Panel t={t} title="Highest & Lowest Scoring Doer by Department" style={{ padding: 0 }}>
+                <div className="lk-scroll" style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                    <thead><tr>
+                      <Th>Department</Th><Th>Highest Scoring Doer</Th><Th align="right">Highest Score</Th>
+                      <Th>Lowest Scoring Doer</Th><Th align="right">Lowest Score</Th>
+                    </tr></thead>
+                    <tbody>
+                      {deptDoerLeaders.map(({ dept, highest, lowest }) => (
+                        <tr key={dept} style={{ borderTop: `1px solid ${t.border}` }}>
+                          <td className="name-cell" title={dept}>{dept}</td>
+                          <td>{highest.name}</td>
+                          <td style={{ padding: "11px 12px", textAlign: "right", fontWeight: 600, background: scoreBg(highest.score), color: scoreColor(highest.score) }}>{highest.score}</td>
+                          <td>{lowest.name}</td>
+                          <td style={{ padding: "11px 12px", textAlign: "right", fontWeight: 600, background: scoreBg(lowest.score), color: scoreColor(lowest.score) }}>{lowest.score}</td>
+                        </tr>
+                      ))}
+                      {!deptDoerLeaders.length && <tr><td colSpan={5} style={{ padding: 18, textAlign: "center", color: t.sub }}>No doer scores for the selected filters.</td></tr>}
                     </tbody>
                   </table>
                 </div>
