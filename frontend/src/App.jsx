@@ -1395,11 +1395,9 @@ export default function App() {
   }, [filtered, empAgg]);
 
   // One doer per department: highest scorer list and lowest scorer list (separate reports).
-  const scorerRows = (key) => deptAgg.filter((d) => d[key]).map((d) => ({
-    dept: d.dept, deptAvg: d.avg, doers: empAgg.filter((e) => e.dept === d.dept && e.planned).length, ...d[key],
-  }));
-  const deptTopList = useMemo(() => scorerRows("top").sort((a, b) => b.score - a.score), [deptAgg, empAgg]);
-  const deptLowList = useMemo(() => scorerRows("low").sort((a, b) => a.score - b.score), [deptAgg, empAgg]);
+  const scorerRows = (key) => deptAgg.filter((d) => d[key]).map((d) => ({ ...d[key], dept: d.dept }));
+  const deptTopList = useMemo(() => scorerRows("top").sort((a, b) => b.score - a.score), [deptAgg]);
+  const deptLowList = useMemo(() => scorerRows("low").sort((a, b) => a.score - b.score), [deptAgg]);
 
   const ranked = useMemo(() => [...empAgg].sort((a, b) => b.score - a.score), [empAgg]);
   const top10 = ranked.slice(0, 10);
@@ -1474,8 +1472,8 @@ export default function App() {
         const list = isTop ? deptTopList : deptLowList;
         return {
           title: isTop ? "Highest Scorer per Department" : "Lowest Scorer per Department",
-          cols: ["Rank", "Department", isTop ? "Highest Scorer" : "Lowest Scorer", "Score", "Dept Avg Score", "Doers in Dept", "Planned", "Actual", "OnTime", "Late", "Pending", "Status"],
-          rows: list.map((r, i) => [i + 1, r.dept, r.name, r.score, r.deptAvg, r.doers, r.planned, r.actual, r.onTime, r.late, r.pending, r.active]),
+          cols: ["Rank", "Name", "Department", "Score", "Planned", "Actual", "OnTime", "Late", "Pending"],
+          rows: list.map((r, i) => [i + 1, r.name, r.dept, r.score, r.planned, r.actual, r.onTime, r.late, r.pending]),
         };
       }
       case "monthly":
@@ -2366,30 +2364,26 @@ export default function App() {
                 <div className="lk-scroll" style={{ overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                     <thead><tr>
-                      <Th>Rank</Th><Th>Department</Th><Th>{isTop ? "Highest Scorer" : "Lowest Scorer"}</Th>
-                      <Th align="right">Score</Th><Th align="right">Dept Avg Score</Th><Th align="right">Doers in Dept</Th>
-                      <Th align="right">Planned</Th><Th align="right">Actual</Th><Th align="right">On-Time</Th>
-                      <Th align="right">Late</Th><Th align="right">Pending</Th><Th>Status</Th>
+                      <Th>Rank</Th><Th>Name</Th><Th>Department</Th>
+                      <Th align="right">Score</Th><Th align="right">Planned</Th><Th align="right">Actual</Th>
+                      <Th align="right">On-Time</Th><Th align="right">Late</Th><Th align="right">Pending</Th>
                     </tr></thead>
                     <tbody>
                       {list.map((r, i) => (
                         <tr key={r.dept} style={{ borderTop: `1px solid ${t.border}` }}>
-                          <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}</td>
-                          <td className="name-cell" title={r.dept}>{r.dept}</td>
+                          <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}.</td>
                           <td style={{ padding: "11px 12px", fontWeight: 600, whiteSpace: "nowrap" }}>{r.name}</td>
+                          <td className="name-cell" title={r.dept} style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
                           <td style={{ ...td, fontWeight: 700, background: scoreBg(r.score), color: scoreColor(r.score) }}>{r.score}</td>
-                          <td style={{ ...td, color: t.sub }}>{r.deptAvg}</td>
-                          <td style={td}>{fmt(r.doers)}</td>
                           <td style={td}>{fmt(r.planned)}</td>
                           <td style={td}>{fmt(r.actual)}</td>
                           <td style={{ ...td, color: t.success }}>{fmt(r.onTime)}</td>
                           <td style={{ ...td, color: t.danger }}>{fmt(r.late)}</td>
                           <td style={td}>{fmt(r.pending)}</td>
-                          <td style={{ padding: "11px 12px", color: t.sub }}>{r.active}</td>
                         </tr>
                       ))}
                       {!list.length && (
-                        <tr><td colSpan={12} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for the current filters.</td></tr>
+                        <tr><td colSpan={9} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for the current filters.</td></tr>
                       )}
                     </tbody>
                   </table>
