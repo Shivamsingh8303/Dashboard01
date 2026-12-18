@@ -1487,8 +1487,8 @@ export default function App() {
         const list = isTop ? deptTopList : deptLowList;
         return {
           title: isTop ? "Highest Scorer per Department" : "Lowest Scorer per Department",
-          cols: ["Rank", "Name", "Link", "Department", "Score", "Planned", "Actual", "OnTime", "Late", "Pending"],
-          rows: list.map((r, i) => [i + 1, r.name, isUrl(r.link) ? r.link.trim() : "-", r.dept, r.score, r.planned, r.actual, r.onTime, r.late, r.pending]),
+          cols: ["Rank", "Name", "Department", "Score", "Planned", "Actual", "OnTime", "Late", "Pending"],
+          rows: list.map((r, i) => [i + 1, r.name, r.dept, r.score, r.planned, r.actual, r.onTime, r.late, r.pending]),
         };
       }
       case "monthly":
@@ -1519,8 +1519,8 @@ export default function App() {
       default:
         return {
           title: "Employee Performance Report",
-          cols: ["Rank", "Name", "Link", "Department", "Score", "Planned", "Actual", "OnTime", "Late", "Pending", "Status"],
-          rows: sorted.map((r, i) => [i + 1, r.name, isUrl(r.link) ? r.link.trim() : "-", r.dept, r.score, r.planned, r.actual, r.onTime, r.late, r.pending, r.active]),
+          cols: ["Rank", "Name", "Department", "Score", "Planned", "Actual", "OnTime", "Late", "Pending", "Status"],
+          rows: sorted.map((r, i) => [i + 1, r.name, r.dept, r.score, r.planned, r.actual, r.onTime, r.late, r.pending, r.active]),
         };
     }
   };
@@ -2387,7 +2387,7 @@ export default function App() {
                 <div className="lk-scroll" style={{ overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                     <thead><tr>
-                      <Th>Rank</Th><Th>Name</Th><Th>Link</Th><Th>Department</Th>
+                      <Th>Rank</Th><Th>Name</Th><Th>Department</Th>
                       <Th align="right">Score</Th><Th align="right">Planned</Th><Th align="right">Actual</Th>
                       <Th align="right">On-Time</Th><Th align="right">Late</Th><Th align="right">Pending</Th>
                     </tr></thead>
@@ -2396,11 +2396,6 @@ export default function App() {
                         <tr key={r.dept} style={{ borderTop: `1px solid ${t.border}` }}>
                           <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}.</td>
                           <td style={{ padding: "11px 12px", fontWeight: 600, whiteSpace: "nowrap" }}><DoerName name={r.name} link={r.link} /></td>
-                          <td style={{ padding: "11px 12px", whiteSpace: "nowrap" }}>
-                          {isUrl(r.link)
-                            ? <a href={r.link.trim()} target="_blank" rel="noopener noreferrer" style={{ color: t.primary, fontWeight: 600, textDecoration: "none" }}>Open sheet ↗</a>
-                            : <span style={{ color: t.sub }}>-</span>}
-                        </td>
                           <td className="name-cell" title={r.dept} style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
                           <td style={{ ...td, fontWeight: 700, background: scoreBg(r.score), color: scoreColor(r.score) }}>{r.score}</td>
                           <td style={td}>{fmt(r.planned)}</td>
@@ -2411,7 +2406,7 @@ export default function App() {
                         </tr>
                       ))}
                       {!list.length && (
-                        <tr><td colSpan={10} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for the current filters.</td></tr>
+                        <tr><td colSpan={9} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for the current filters.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -2425,7 +2420,7 @@ export default function App() {
               <div ref={scrollRef} className="lk-scroll" style={{ overflowX: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead><tr>
-                    <Th>Rank</Th><Th k="name">Employee</Th><Th k="link">Link</Th><Th k="dept">Department</Th>
+                    <Th>Rank</Th><Th k="name">Employee</Th><Th k="dept">Department</Th>
                     <Th k="score" align="right">Score</Th><Th k="planned" align="right">Planned</Th>
                     <Th k="actual" align="right">Actual</Th><Th k="onTime" align="right">On-Time</Th>
                     <Th k="late" align="right">Late</Th><Th k="pending" align="right">Pending</Th>
@@ -2433,7 +2428,7 @@ export default function App() {
                   </tr></thead>
                   <tbody>
                     {visibleRows.length === 0 && (
-                      <tr><td colSpan={11} style={{ padding: "40px 24px", textAlign: "center", color: t.sub }}>
+                      <tr><td colSpan={10} style={{ padding: "40px 24px", textAlign: "center", color: t.sub }}>
                         <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>No employees match your filters</div>
                         <div style={{ fontSize: 12.5 }}>Try clearing filters or widening the date range.</div>
                       </td></tr>
@@ -2444,11 +2439,6 @@ export default function App() {
                         onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                         <td style={{ padding: "10px 12px", color: t.sub, fontWeight: 600 }}>{i + 1}</td>
                         <td style={{ padding: "10px 12px", fontWeight: 600 }}><DoerName name={r.name} link={r.link} /></td>
-                        <td style={{ padding: "10px 12px", whiteSpace: "nowrap" }}>
-                          {isUrl(r.link)
-                            ? <a href={r.link.trim()} target="_blank" rel="noopener noreferrer" style={{ color: t.primary, fontWeight: 600, textDecoration: "none" }}>Open sheet ↗</a>
-                            : <span style={{ color: t.sub }}>-</span>}
-                        </td>
                         <td style={{ padding: "10px 12px", color: t.sub }}>{r.dept}</td>
                         <td style={{
                           padding: "10px 12px", textAlign: "right", fontWeight: 600,
