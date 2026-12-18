@@ -1511,8 +1511,16 @@ export default function App() {
         };
     }
   };
+  // Inside the Android app, MainActivity exposes AndroidBridge (save to Downloads / print).
+  const androidBridge = typeof window !== "undefined" ? window.AndroidBridge : null;
   const dl = (content, name, type) => {
     const blob = new Blob([content], { type });
+    if (androidBridge) {
+      const reader = new FileReader();
+      reader.onload = () => androidBridge.saveFile(name, type.split(";")[0], String(reader.result).split(",")[1]);
+      reader.readAsDataURL(blob);
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = name; a.click();
     URL.revokeObjectURL(url);
@@ -1541,9 +1549,7 @@ export default function App() {
     const { title, cols, rows } = exportData();
     const head = `<tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr>`;
     const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("");
-    const w = window.open("", "_blank");
-    if (!w) return;
-    w.document.write(`<html><head><title>${title} — ${stamp}</title>
+    const doc = `<html><head><title>${title} — ${stamp}</title>
       <style>body{font-family:Arial,sans-serif;padding:30px;color:#202124}
       h1{font-size:20px;color:#1A73E8}p{color:#5F6368;font-size:12px}
       table{border-collapse:collapse;width:100%;margin-top:14px;font-size:11px}
@@ -1551,11 +1557,15 @@ export default function App() {
       td{border:1px solid #DADCE0;padding:6px}
       tr:nth-child(even) td{background:#F5F6F8}</style></head>
       <body><h1>${title}</h1><p>Generated ${new Date().toLocaleString()} · ${rows.length} rows · ${user.fullName} (${user.role})</p>
-      <table>${head}${body}</table>
+      <table>${head}${body}</table>`;
+    if (androidBridge) { androidBridge.printHtml(`${title} ${stamp}`, `${doc}</body></html>`); return; }
+    const w = window.open("", "_blank");
+    if (!w) return;
+    w.document.write(`${doc}
       <script>window.onload=()=>{window.print()}<\/script></body></html>`);
     w.document.close();
   };
-  const exportPrint = () => window.print();
+  const exportPrint = () => (androidBridge ? exportPDF() : window.print());
 
   const REPORTS = [
     { label: "PDF Report", desc: "Print-ready document", icon: FileText, color: t.danger, fn: exportPDF },

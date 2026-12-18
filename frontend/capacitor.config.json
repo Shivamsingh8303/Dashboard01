@@ -1,0 +1,13 @@
+{
+  "appId": "in.bhaskarsilkmills.scoring",
+  "appName": "Scoring Dashboard",
+  "webDir": "dist",
+  "server": {
+    "url": "https://dashboard01-seven.vercel.app",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
