@@ -1,4 +1,5 @@
 import { waterRouter, startWaterScheduler } from "./waterRoutes.js";
+import { signToken } from "./waterAuth.js";
 import 'dotenv/config';
 import express from "express";
 import cors from "cors";
@@ -25,8 +26,6 @@ const PORT = process.env.PORT || 3000;
 
 const app = express();
 app.use(compression());
-app.use("/", waterRouter);
-startWaterScheduler();
 
 const allowedOrigins = [
   "https://dashboard01-seven.vercel.app",
@@ -52,6 +51,8 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: "20mb" }));
+app.use("/", waterRouter);
+startWaterScheduler();
 const client = new MongoClient(MONGO_URI, {
   compressors: ["zstd"],
   maxPoolSize: 20,
@@ -158,11 +159,12 @@ app.post("/loginUser", async (req, res) => {
     if (String(user.password) !== String(password))
       return res.json({ ok: false, error: "Invalid credentials." });
 
+    const token = signToken(user);
     await db.collection(USERS_COL).updateOne(
       { username: user.username },
       { $set: { lastLogin: new Date().toISOString() } }
     );
-    res.json({ ok: true, user: safeUser(user) });
+    res.json({ ok: true, user: safeUser(user), token });
   } catch (e) {
     res.json({ ok: false, error: e.message });
   }
