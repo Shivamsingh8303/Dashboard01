@@ -188,6 +188,20 @@ const fmt = (n) => n.toLocaleString("en-US");
 // Looker Studio scoring formula:
 // if SUM(Planned)=0 -> 0
 // else ((SUM(OnTime) + SUM(Late)*0.5) / SUM(Planned) - 1) * 100
+// A doer's sheet link (DATA column R) is used only when it is a real web address.
+const isUrl = (v) => /^https?:\/\//i.test(String(v || "").trim());
+
+// Doer name: clickable (opens their sheet in a new tab) when a link exists.
+function DoerName({ name, link }) {
+  if (!isUrl(link)) return name;
+  return (
+    <a href={String(link).trim()} target="_blank" rel="noopener noreferrer" title={`Open ${name}'s sheet`}
+      style={{ color: "inherit", textDecoration: "underline", textDecorationStyle: "dotted", textUnderlineOffset: 3 }}>
+      {name}
+    </a>
+  );
+}
+
 function calcScore(planned, onTime, late) {
   if (!planned) return 0;
   return +(((onTime + late * 0.5) / planned - 1) * 100).toFixed(2);
@@ -1211,7 +1225,7 @@ export default function App() {
         id: r.name, name: r.name, link: "", dept: r.dept, active: r.active,
         planned: 0, actual: 0, onTime: 0, late: 0, pending: 0, scoreSum: 0, n: 0
       });
-      if (r.link) e.link = r.link;
+      if (isUrl(r.link) || !e.link) e.link = r.link;
       e.planned += r.planned; e.actual += r.actual; e.onTime += r.onTime;
       e.late += r.late; e.pending += r.pending; e.scoreSum += r.score; e.n++;
       e.active = r.active;
@@ -1474,7 +1488,7 @@ export default function App() {
         return {
           title: isTop ? "Highest Scorer per Department" : "Lowest Scorer per Department",
           cols: ["Rank", "Name", "Link", "Department", "Score", "Planned", "Actual", "OnTime", "Late", "Pending"],
-          rows: list.map((r, i) => [i + 1, r.name, r.link || "-", r.dept, r.score, r.planned, r.actual, r.onTime, r.late, r.pending]),
+          rows: list.map((r, i) => [i + 1, r.name, isUrl(r.link) ? r.link.trim() : "-", r.dept, r.score, r.planned, r.actual, r.onTime, r.late, r.pending]),
         };
       }
       case "monthly":
@@ -1506,7 +1520,7 @@ export default function App() {
         return {
           title: "Employee Performance Report",
           cols: ["Rank", "Name", "Link", "Department", "Score", "Planned", "Actual", "OnTime", "Late", "Pending", "Status"],
-          rows: sorted.map((r, i) => [i + 1, r.name, r.link || "-", r.dept, r.score, r.planned, r.actual, r.onTime, r.late, r.pending, r.active]),
+          rows: sorted.map((r, i) => [i + 1, r.name, isUrl(r.link) ? r.link.trim() : "-", r.dept, r.score, r.planned, r.actual, r.onTime, r.late, r.pending, r.active]),
         };
     }
   };
@@ -2381,8 +2395,12 @@ export default function App() {
                       {list.map((r, i) => (
                         <tr key={r.dept} style={{ borderTop: `1px solid ${t.border}` }}>
                           <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}.</td>
-                          <td style={{ padding: "11px 12px", fontWeight: 600, whiteSpace: "nowrap" }}>{r.name}</td>
-                          <td style={{ padding: "11px 12px", color: t.sub, whiteSpace: "nowrap" }}>{r.link || "-"}</td>
+                          <td style={{ padding: "11px 12px", fontWeight: 600, whiteSpace: "nowrap" }}><DoerName name={r.name} link={r.link} /></td>
+                          <td style={{ padding: "11px 12px", whiteSpace: "nowrap" }}>
+                          {isUrl(r.link)
+                            ? <a href={r.link.trim()} target="_blank" rel="noopener noreferrer" style={{ color: t.primary, fontWeight: 600, textDecoration: "none" }}>Open sheet ↗</a>
+                            : <span style={{ color: t.sub }}>-</span>}
+                        </td>
                           <td className="name-cell" title={r.dept} style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
                           <td style={{ ...td, fontWeight: 700, background: scoreBg(r.score), color: scoreColor(r.score) }}>{r.score}</td>
                           <td style={td}>{fmt(r.planned)}</td>
@@ -2425,8 +2443,12 @@ export default function App() {
                         onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                         onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                         <td style={{ padding: "10px 12px", color: t.sub, fontWeight: 600 }}>{i + 1}</td>
-                        <td style={{ padding: "10px 12px", fontWeight: 600 }}>{r.name}</td>
-                        <td style={{ padding: "10px 12px", color: t.sub, whiteSpace: "nowrap" }}>{r.link || "-"}</td>
+                        <td style={{ padding: "10px 12px", fontWeight: 600 }}><DoerName name={r.name} link={r.link} /></td>
+                        <td style={{ padding: "10px 12px", whiteSpace: "nowrap" }}>
+                          {isUrl(r.link)
+                            ? <a href={r.link.trim()} target="_blank" rel="noopener noreferrer" style={{ color: t.primary, fontWeight: 600, textDecoration: "none" }}>Open sheet ↗</a>
+                            : <span style={{ color: t.sub }}>-</span>}
+                        </td>
                         <td style={{ padding: "10px 12px", color: t.sub }}>{r.dept}</td>
                         <td style={{
                           padding: "10px 12px", textAlign: "right", fontWeight: 600,

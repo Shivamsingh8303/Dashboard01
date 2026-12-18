@@ -18,6 +18,30 @@ if (!MONGO_URI) {
   process.exit(1);
 }
 
+const DRY_RUN = process.argv.includes("--dry-run");   // node sync.cjs --dry-run  -> no DB writes
+
+// Each doer's own sheet URL comes from the smart chip on their name in
+// 'EMPLOYEE LIST'!C (Name). Returns Map(UPPER(name) -> url).
+async function loadDoerLinks(sheets) {
+  const res = await sheets.spreadsheets.get({
+    spreadsheetId: SHEET_ID,
+    ranges: ["'EMPLOYEE LIST'!C2:C"],
+    fields: "sheets.data.rowData.values(formattedValue,hyperlink,chipRuns)",
+  });
+  const links = new Map();
+  for (const row of res.data.sheets?.[0]?.data?.[0]?.rowData || []) {
+    const cell = row.values?.[0];
+    const name = String(cell?.formattedValue || "").trim().toUpperCase();
+    if (!name) continue;
+    const chipUrl = (cell.chipRuns || [])
+      .map((c) => c.chip?.richLinkProperties?.uri)
+      .find(Boolean);
+    const url = chipUrl || cell.hyperlink;
+    if (url && !links.has(name)) links.set(name, url);
+  }
+  return links;
+}
+
 // Find a column by its header text; fall back to the known position.
 function colIndex(headers, match, fallback) {
   const i = headers.findIndex((h) => h && match(String(h).trim().toUpperCase()));
@@ -41,6 +65,10 @@ async function main() {
   const linkIdx = colIndex(headers, (h) => h === "LINK", 17);               // column R
   console.log(`Columns: ${headers.length} | Name=${nameIdx} Status=${statusIdx} Link=${linkIdx}`);
 
+  const doerLinks = await loadDoerLinks(sheets);
+  console.log(`Doer sheet links found (EMPLOYEE LIST chips): ${doerLinks.size}`);
+  const linkHeader = headers[linkIdx] || "Link";
+
   const docs = rows.slice(1)
     .filter((r) => {
       if (!String(r[nameIdx] || "").trim()) return false;                   // must have Person Name
@@ -50,11 +78,21 @@ async function main() {
     .map((r) => {
       const doc = {};
       headers.forEach((h, i) => { if (h) doc[h] = r[i] || null; });
+      // Link = the doer's own sheet URL (from the name chip), not the sheet formula text.
+      doc[linkHeader] = doerLinks.get(String(r[nameIdx]).trim().toUpperCase()) || null;
       return doc;
     });
 
-  console.log(`Rows to sync: ${docs.length}`);
+  const withLink = docs.filter((d) => d[linkHeader]).length;
+  const doersWithLink = new Set(docs.filter((d) => d[linkHeader]).map((d) => d[headers[nameIdx]])).size;
+  const doersTotal = new Set(docs.map((d) => d[headers[nameIdx]])).size;
+  console.log(`Rows to sync: ${docs.length} | rows with link: ${withLink} | doers with link: ${doersWithLink} / ${doersTotal}`);
   if (!docs.length) throw new Error("0 rows to sync - aborting so the existing data is not wiped.");
+  if (DRY_RUN) {
+    const missing = [...new Set(docs.filter((d) => !d[linkHeader]).map((d) => d[headers[nameIdx]]))];
+    console.log("DRY RUN - nothing written. Doers without a link:", missing.join(", ") || "none");
+    return;
+  }
 
   const client = new MongoClient(MONGO_URI);
   await client.connect();
