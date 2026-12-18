@@ -1029,6 +1029,13 @@ export default function App() {
     return Object.values(map).sort((a, b) => a.name.localeCompare(b.name));
   }, [rows]);
 
+  // Every department present in the data (plus the known list), so the filter never misses one.
+  const deptOptions = useMemo(() => {
+    const set = new Set(DEPARTMENTS);
+    rows.forEach((r) => { if (r.dept) set.add(r.dept); });
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [rows]);
+
   // Auto-refresh every 5 minutes (fresh=true bypasses any server cache)
   useEffect(() => {
     if (!user) return;
@@ -2190,7 +2197,7 @@ export default function App() {
                 }}>{n}</span> : null;
               })()}
             </span>
-            <MultiSelect t={t} label="Department" options={DEPARTMENTS} selected={fDept} setSelected={setFDept} />
+            <MultiSelect t={t} label="Department" options={deptOptions} selected={fDept} setSelected={setFDept} />
             <MultiSelect t={t} label="Status" options={["Active", "Inactive", "#N/A", "Blank"]} selected={fStatus} setSelected={setFStatus} />
             <select value={fScore} onChange={(e) => setFScore(e.target.value)} title="Filter employees by score"
               style={{
