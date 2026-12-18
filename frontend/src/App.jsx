@@ -1581,8 +1581,8 @@ export default function App() {
 
   const NAV = [
     { id: "dept", label: "Department Score", icon: Building2 },
-    { id: "deptTop", label: "Dept Highest Scorer", icon: TrendingUp },
-    { id: "deptLow", label: "Dept Lowest Scorer", icon: TrendingDown },
+    { id: "deptTop", label: "Dept Highest Scorer", icon: TrendingUp, sub: true },
+    { id: "deptLow", label: "Dept Lowest Scorer", icon: TrendingDown, sub: true },
     { id: "emp", label: "Employee Performance", icon: Users },
     { id: "monthly", label: "Monthly Analytics", icon: CalendarDays },
     { id: "yearly", label: "Yearly Analytics", icon: CalendarRange },
@@ -1722,6 +1722,7 @@ export default function App() {
         /* UI upgrade: nav items get a smooth slide on hover */
         .lk-nav-item{transition:background .18s ease,color .18s ease,padding-left .18s ease}
         .lk-nav-item:hover{padding-left:18px!important}
+        .lk-nav-item.lk-nav-sub:hover{padding-left:46px!important}
         /* UI upgrade: popovers animate in */
         .lk-daterange-pop,.lk-pop{animation:popIn .18s cubic-bezier(.4,0,.2,1) both}
         .lk-mobtog{display:none}
@@ -1929,17 +1930,17 @@ export default function App() {
                 // Normal dashboard tabs
                 setTab(n.id);
               }}
-              className="lk-nav-item"
+              className={n.sub ? "lk-nav-item lk-nav-sub" : "lk-nav-item"}
               style={{
                 position: "relative",
                 display: "flex",
                 alignItems: "center",
                 gap: 12,
-                padding: "11px 14px",
+                padding: n.sub ? "8px 14px 8px 42px" : "11px 14px",
                 border: "none",
                 borderRadius: 10,
                 cursor: "pointer",
-                fontSize: 13.5,
+                fontSize: n.sub ? 12.5 : 13.5,
                 fontWeight: on ? 600 : 500,
                 textAlign: "left",
                 background: on ? `${t.primary}14` : "transparent",
@@ -1967,7 +1968,14 @@ export default function App() {
                 />
               )}
 
-              <n.icon size={18} />
+              {n.sub && (
+                <span style={{
+                  position: "absolute", left: 22, top: 0, bottom: "50%", width: 12,
+                  borderLeft: `1.5px solid ${t.border}`, borderBottom: `1.5px solid ${t.border}`,
+                  borderBottomLeftRadius: 6
+                }} />
+              )}
+              <n.icon size={n.sub ? 15 : 18} />
               {n.label}
             </button>
           );
