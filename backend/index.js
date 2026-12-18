@@ -1,3 +1,4 @@
+import { waterRouter, startWaterScheduler } from "./waterRoutes.js";
 import 'dotenv/config';
 import express from "express";
 import cors from "cors";
@@ -24,6 +25,8 @@ const PORT = process.env.PORT || 3000;
 
 const app = express();
 app.use(compression());
+app.use("/", waterRouter);
+startWaterScheduler();
 
 const allowedOrigins = [
   "https://dashboard01-seven.vercel.app",
@@ -47,8 +50,6 @@ app.use(cors({
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"],
 }));
-
-app.options("*", cors());
 
 app.use(express.json({ limit: "20mb" }));
 const client = new MongoClient(MONGO_URI, {
