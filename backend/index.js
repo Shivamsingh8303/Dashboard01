@@ -121,6 +121,7 @@ app.post("/getData", async (req, res) => {
           _id: 0,
           date: "$From",
           name: "$Person Name",
+          link: "$Link",
           dept: "$Department",
           planned: { $convert: { input: "$Total TODAY Activities (Planned)", to: "double", onError: 0, onNull: 0 } },
           actual: { $convert: { input: "$TOTAL Activities done (Actual)", to: "double", onError: 0, onNull: 0 } },
