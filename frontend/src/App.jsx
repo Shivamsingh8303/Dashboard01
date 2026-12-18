@@ -1041,6 +1041,14 @@ export default function App() {
     return Object.values(map).sort((a, b) => a.name.localeCompare(b.name));
   }, [rows]);
 
+  // Every department present in the data (plus the known list), so the filter never misses one.
+  // Case-insensitive: "Admin" and "ADMIN" show once, in upper case.
+  const deptOptions = useMemo(() => {
+    const set = new Set(DEPARTMENTS.map((d) => d.toUpperCase()));
+    rows.forEach((r) => { const d = String(r.dept || "").trim(); if (d) set.add(d.toUpperCase()); });
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [rows]);
+
   // Auto-refresh every 5 minutes (fresh=true bypasses any server cache)
   useEffect(() => {
     if (!user) return;
@@ -1174,9 +1182,10 @@ export default function App() {
   const filtered = useMemo(() => {
     const s = dateRange.start ? new Date(dateRange.start.getFullYear(), dateRange.start.getMonth(), dateRange.start.getDate()) : null;
     const e = dateRange.end ? new Date(dateRange.end.getFullYear(), dateRange.end.getMonth(), dateRange.end.getDate(), 23, 59, 59) : null;
+    const deptSet = new Set(fDept.map((d) => d.toUpperCase()));
     const base = rows.filter((r) => {
       const validDate = r.date instanceof Date && !isNaN(r.date);
-      return (!fDept.length || fDept.includes(r.dept)) &&
+      return (!fDept.length || deptSet.has(String(r.dept).toUpperCase())) &&
         (!fStatus.length || fStatus.includes(r.active)) &&
         (!s || (validDate && r.date >= s)) && (!e || (validDate && r.date <= e)) &&
         (!search || r.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -2172,7 +2181,7 @@ export default function App() {
                 }}>{n}</span> : null;
               })()}
             </span>
-            <MultiSelect t={t} label="Department" options={DEPARTMENTS} selected={fDept} setSelected={setFDept} />
+            <MultiSelect t={t} label="Department" options={deptOptions} selected={fDept} setSelected={setFDept} />
             <MultiSelect t={t} label="Status" options={["Active", "Inactive", "#N/A", "Blank"]} selected={fStatus} setSelected={setFStatus} />
             <select value={fScore} onChange={(e) => setFScore(e.target.value)} title="Filter employees by score"
               style={{
