@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import EmployeeEmails from "./EmployeeEmails";
+import { DoerName, setDoerLinks } from "./doerLinks";
 import {
   LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer, Cell
@@ -188,20 +189,6 @@ const fmt = (n) => n.toLocaleString("en-US");
 // Looker Studio scoring formula:
 // if SUM(Planned)=0 -> 0
 // else ((SUM(OnTime) + SUM(Late)*0.5) / SUM(Planned) - 1) * 100
-// A doer's sheet link (DATA column R) is used only when it is a real web address.
-const isUrl = (v) => /^https?:\/\//i.test(String(v || "").trim());
-
-// Doer name: clickable (opens their sheet in a new tab) when a link exists.
-function DoerName({ name, link }) {
-  if (!isUrl(link)) return name;
-  return (
-    <a href={String(link).trim()} target="_blank" rel="noopener noreferrer" title={`Open ${name}'s sheet`}
-      style={{ color: "inherit", textDecoration: "underline", textDecorationStyle: "dotted", textUnderlineOffset: 3 }}>
-      {name}
-    </a>
-  );
-}
-
 function calcScore(planned, onTime, late) {
   if (!planned) return 0;
   return +(((onTime + late * 0.5) / planned - 1) * 100).toFixed(2);
@@ -1031,7 +1018,7 @@ export default function App() {
   const refreshData = (manual = false) => {
     if (manual) setRefreshing(true);
     return api("getData", { fresh: true }).then((r) => {
-      if (r.ok && r.rows) setRows(r.rows.map(normalizeRow).filter((x) => x.name));
+      if (r.ok && r.rows) { const rs = r.rows.map(normalizeRow).filter((x) => x.name); setDoerLinks(rs); setRows(rs); }
       setLastUpdated(Date.now());
       if (manual) setRefreshing(false);
     }).catch(() => { if (manual) setRefreshing(false); });
@@ -1042,7 +1029,7 @@ export default function App() {
     if (!user) return;
     setLoading(true);
     api("getData").then((r) => {
-      if (r.ok && r.rows) setRows(r.rows.map(normalizeRow).filter((x) => x.name));
+      if (r.ok && r.rows) { const rs = r.rows.map(normalizeRow).filter((x) => x.name); setDoerLinks(rs); setRows(rs); }
       setLastUpdated(Date.now());
       setLoading(false);
     });
@@ -1225,7 +1212,7 @@ export default function App() {
         id: r.name, name: r.name, link: "", dept: r.dept, active: r.active,
         planned: 0, actual: 0, onTime: 0, late: 0, pending: 0, scoreSum: 0, n: 0
       });
-      if (isUrl(r.link) || !e.link) e.link = r.link;
+      if (/^https?:\/\//i.test(r.link || "") || !e.link) e.link = r.link;
       e.planned += r.planned; e.actual += r.actual; e.onTime += r.onTime;
       e.late += r.late; e.pending += r.pending; e.scoreSum += r.score; e.n++;
       e.active = r.active;
@@ -1653,7 +1640,7 @@ export default function App() {
               onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
               onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
               <td className="rank-cell">{i + 1}</td>
-              <td className="name-cell" title={r.name}>{r.name}</td>
+              <td className="name-cell" title={r.name}><DoerName name={r.name} /></td>
               <td style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
               <td style={{
                 padding: "11px 12px", textAlign: "right", fontWeight: 600,
@@ -2729,7 +2716,7 @@ export default function App() {
                         onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                         onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                         <td className="rank-cell">{i + 1}</td>
-                        <td className="name-cell" title={r.name}>{r.name}</td>
+                        <td className="name-cell" title={r.name}><DoerName name={r.name} /></td>
                         <td style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
                         <td style={{
                           padding: "11px 12px", textAlign: "right", fontWeight: 600,
@@ -2771,7 +2758,7 @@ export default function App() {
                       background: i === 0 ? "#FBBC04" : i === 1 ? "#9AA0A6" : i === 2 ? "#CD7F32" : t.primary
                     }}>{i + 1}</span>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>{r.name}</div>
+                      <div style={{ fontWeight: 600, fontSize: 13.5 }}><DoerName name={r.name} /></div>
                       <div style={{ fontSize: 11.5, color: t.sub }}>{r.dept}</div>
                     </div>
                     <span style={{
@@ -2792,7 +2779,7 @@ export default function App() {
                       fontSize: 12, fontWeight: 700, color: "#fff", background: t.danger
                     }}>{i + 1}</span>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>{r.name}</div>
+                      <div style={{ fontWeight: 600, fontSize: 13.5 }}><DoerName name={r.name} /></div>
                       <div style={{ fontSize: 11.5, color: t.sub }}>{r.dept}</div>
                     </div>
                     <span style={{

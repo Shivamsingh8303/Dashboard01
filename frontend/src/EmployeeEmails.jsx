@@ -1,3 +1,4 @@
+import { DoerName } from "./doerLinks";
 import React, { useState, useEffect, useMemo } from "react";
 import { Search, Mail, Check, Save, RefreshCw } from "lucide-react";
 
@@ -171,7 +172,7 @@ export default function EmployeeEmails({ t, employees, api }) {
               return (
                 <tr key={e.name} style={{ borderTop: `1px solid ${t.border}` }}>
                   <td style={{ padding: "8px 12px", color: t.sub, fontWeight: 600 }}>{i + 1}</td>
-                  <td style={{ padding: "8px 12px", fontWeight: 600, whiteSpace: "nowrap" }}>{e.name}</td>
+                  <td style={{ padding: "8px 12px", fontWeight: 600, whiteSpace: "nowrap" }}><DoerName name={e.name} /></td>
                   <td style={{ padding: "8px 12px", color: t.sub, whiteSpace: "nowrap" }}>{e.dept}</td>
                   <td style={{ padding: "8px 12px" }}>
                     <span style={{
