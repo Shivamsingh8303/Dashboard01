@@ -1386,13 +1386,20 @@ export default function App() {
     });
     return Object.values(map).map((d) => ({
       ...d, avg: calcScore(d.planned, d.onTime, d.late),
-      top: best[d.dept] ? { name: best[d.dept].name, score: best[d.dept].score } : null,
-      low: worst[d.dept] ? { name: worst[d.dept].name, score: worst[d.dept].score } : null,
+      top: best[d.dept] || null,
+      low: worst[d.dept] || null,
       completion: d.planned ? +((d.actual / d.planned) * 100).toFixed(1) : 0,
       onTimePct: d.actual ? +((d.onTime / d.actual) * 100).toFixed(1) : 0,
       latePct: d.actual ? +((d.late / d.actual) * 100).toFixed(1) : 0,
     })).sort((a, b) => b.avg - a.avg);
   }, [filtered, empAgg]);
+
+  // One doer per department: highest scorer list and lowest scorer list (separate reports).
+  const scorerRows = (key) => deptAgg.filter((d) => d[key]).map((d) => ({
+    dept: d.dept, deptAvg: d.avg, doers: empAgg.filter((e) => e.dept === d.dept && e.planned).length, ...d[key],
+  }));
+  const deptTopList = useMemo(() => scorerRows("top").sort((a, b) => b.score - a.score), [deptAgg, empAgg]);
+  const deptLowList = useMemo(() => scorerRows("low").sort((a, b) => a.score - b.score), [deptAgg, empAgg]);
 
   const ranked = useMemo(() => [...empAgg].sort((a, b) => b.score - a.score), [empAgg]);
   const top10 = ranked.slice(0, 10);
@@ -1458,11 +1465,19 @@ export default function App() {
       case "dept":
         return {
           title: "Department Performance Report",
-          cols: ["Rank", "Department", "Records", "Avg Score", "Highest Scorer", "Highest Score", "Lowest Scorer", "Lowest Score", "Pending", "Completion %", "On-Time %", "Late %"],
-          rows: deptAgg.map((d, i) => [i + 1, d.dept, d.count, d.avg,
-            d.top ? d.top.name : "-", d.top ? d.top.score : "-", d.low ? d.low.name : "-", d.low ? d.low.score : "-",
-            d.pending, d.completion + "%", d.onTimePct + "%", d.latePct + "%"]),
+          cols: ["Rank", "Department", "Records", "Avg Score", "Pending", "Completion %", "On-Time %", "Late %"],
+          rows: deptAgg.map((d, i) => [i + 1, d.dept, d.count, d.avg, d.pending, d.completion + "%", d.onTimePct + "%", d.latePct + "%"]),
         };
+      case "deptTop":
+      case "deptLow": {
+        const isTop = tab === "deptTop";
+        const list = isTop ? deptTopList : deptLowList;
+        return {
+          title: isTop ? "Highest Scorer per Department" : "Lowest Scorer per Department",
+          cols: ["Rank", "Department", isTop ? "Highest Scorer" : "Lowest Scorer", "Score", "Dept Avg Score", "Doers in Dept", "Planned", "Actual", "OnTime", "Late", "Pending", "Status"],
+          rows: list.map((r, i) => [i + 1, r.dept, r.name, r.score, r.deptAvg, r.doers, r.planned, r.actual, r.onTime, r.late, r.pending, r.active]),
+        };
+      }
       case "monthly":
         return {
           title: "Monthly Analytics Report",
@@ -1568,6 +1583,8 @@ export default function App() {
 
   const NAV = [
     { id: "dept", label: "Department Score", icon: Building2 },
+    { id: "deptTop", label: "Dept Highest Scorer", icon: TrendingUp },
+    { id: "deptLow", label: "Dept Lowest Scorer", icon: TrendingDown },
     { id: "emp", label: "Employee Performance", icon: Users },
     { id: "monthly", label: "Monthly Analytics", icon: CalendarDays },
     { id: "yearly", label: "Yearly Analytics", icon: CalendarRange },
@@ -2270,7 +2287,7 @@ export default function App() {
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                     <thead><tr>
                       <Th>Rank</Th><Th>Department</Th><Th align="right">Records</Th>
-                      <Th align="right">Score</Th><Th>Highest Scorer</Th><Th>Lowest Scorer</Th><Th align="right">Pending</Th>
+                      <Th align="right">Score</Th><Th align="right">Pending</Th>
                       <Th align="right">Completion %</Th><Th align="right">On-Time %</Th><Th align="right">Late %</Th>
                     </tr></thead>
                     <tbody>
@@ -2283,19 +2300,6 @@ export default function App() {
                             padding: "11px 12px", textAlign: "right", fontWeight: 600,
                             background: scoreBg(d.avg), color: scoreColor(d.avg)
                           }}>{d.avg}</td>
-                          {[d.top, d.low].map((p, k) => (
-                            <td key={k} style={{ padding: "11px 12px", whiteSpace: "nowrap" }} title={p ? `${p.name} · ${p.score}` : ""}>
-                              {p ? (
-                                <>
-                                  <span style={{ fontWeight: 500 }}>{p.name}</span>{" "}
-                                  <span style={{
-                                    marginLeft: 4, padding: "2px 7px", borderRadius: 999, fontSize: 12, fontWeight: 600,
-                                    background: scoreBg(p.score), color: scoreColor(p.score)
-                                  }}>{p.score}</span>
-                                </>
-                              ) : <span style={{ color: t.sub }}>-</span>}
-                            </td>
-                          ))}
                           <td style={{
                             padding: "11px 12px", textAlign: "right",
                             background: pendingBg(d.pending, Math.max(...deptAgg.map(x => x.pending), 1))
@@ -2344,6 +2348,55 @@ export default function App() {
               </div>
             </>
           )}
+
+          {(tab === "deptTop" || tab === "deptLow") && (() => {
+            const isTop = tab === "deptTop";
+            const list = isTop ? deptTopList : deptLowList;
+            const accent = isTop ? t.success : t.danger;
+            const Ic = isTop ? TrendingUp : TrendingDown;
+            const td = { padding: "11px 12px", textAlign: "right" };
+            return (
+              <Panel t={t} style={{ padding: 0 }} title={
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Ic size={16} color={accent} />
+                  {isTop ? "Highest Scorer per Department" : "Lowest Scorer per Department"}
+                  <span style={{ fontSize: 12, fontWeight: 400, color: t.sub }}>· {list.length} departments · use Export to save as Excel / PDF</span>
+                </span>
+              }>
+                <div className="lk-scroll" style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                    <thead><tr>
+                      <Th>Rank</Th><Th>Department</Th><Th>{isTop ? "Highest Scorer" : "Lowest Scorer"}</Th>
+                      <Th align="right">Score</Th><Th align="right">Dept Avg Score</Th><Th align="right">Doers in Dept</Th>
+                      <Th align="right">Planned</Th><Th align="right">Actual</Th><Th align="right">On-Time</Th>
+                      <Th align="right">Late</Th><Th align="right">Pending</Th><Th>Status</Th>
+                    </tr></thead>
+                    <tbody>
+                      {list.map((r, i) => (
+                        <tr key={r.dept} style={{ borderTop: `1px solid ${t.border}` }}>
+                          <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}</td>
+                          <td className="name-cell" title={r.dept}>{r.dept}</td>
+                          <td style={{ padding: "11px 12px", fontWeight: 600, whiteSpace: "nowrap" }}>{r.name}</td>
+                          <td style={{ ...td, fontWeight: 700, background: scoreBg(r.score), color: scoreColor(r.score) }}>{r.score}</td>
+                          <td style={{ ...td, color: t.sub }}>{r.deptAvg}</td>
+                          <td style={td}>{fmt(r.doers)}</td>
+                          <td style={td}>{fmt(r.planned)}</td>
+                          <td style={td}>{fmt(r.actual)}</td>
+                          <td style={{ ...td, color: t.success }}>{fmt(r.onTime)}</td>
+                          <td style={{ ...td, color: t.danger }}>{fmt(r.late)}</td>
+                          <td style={td}>{fmt(r.pending)}</td>
+                          <td style={{ padding: "11px 12px", color: t.sub }}>{r.active}</td>
+                        </tr>
+                      ))}
+                      {!list.length && (
+                        <tr><td colSpan={12} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for the current filters.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </Panel>
+            );
+          })()}
 
           {tab === "emp" && (
             <Panel t={t} title={`Employee Performance · ${sorted.length} employees`} style={{ padding: 0 }}>
