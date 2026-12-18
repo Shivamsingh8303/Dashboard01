@@ -845,7 +845,7 @@ function LoginPage({ onLogin }) {
               const r = await api("loginUser", { loginId: "admin", password: "admin123" });
               setBusy(false);
               if (r.ok) onLogin(r.user);
-              else setErr("Default admin login failed. Check the backend is running.");
+              else setErr(`Default admin login failed: ${r.error || "unknown error"}. Backend: ${API_URL}`);
             }} style={{
               width: "100%", marginTop: 10, padding: "12px",
               borderRadius: 10, border: `1px solid ${t.border}`, background: "#fff", color: t.text,
