@@ -9,7 +9,7 @@ export default function Dashboard() {
   const { kpis: k, insights, ranking, stages } = s.data;
   const cards = [["Total Records", k.total], ["Total Machines", k.machines], ["Solved", k.solved], ["Escalated", k.escalated], ["Pending", k.pending], ["Avg Consumption", k.avgCons], ["Avg Time Delay (h)", k.avgDelay], ["Completion Rate", k.completion + "%"]];
   return (<>
-    <h1>Water Consumption</h1><p className="sub">Welcome back · {k.total} records in view</p>
+    <h1>Dashboard</h1><p className="sub">Welcome back · {k.total} records in view</p>
     <div className="kpis">{cards.map(([l, v]) => <div className="card kpi" key={l}><span>{l}</span><b>{typeof v === "number" ? v.toLocaleString() : v}</b></div>)}</div>
     <section className="card"><h3>AI Analytics</h3><div className="ins">{insights.map((i, n) => <div key={n} className={"in " + i.tone}>{i.text}</div>)}</div></section>
     <section className="card"><h3>Stage Summary</h3><div className="wrap"><table><thead><tr><th>Stage</th><th>Planned</th><th>Completed</th><th>Pending</th><th>Avg Delay (h)</th><th>On-Time %</th><th>Late %</th></tr></thead>
