@@ -21,10 +21,6 @@ export MONGO_URI="mongodb+srv://USER:PASS@cluster0.vigjb5y.mongodb.net/?retryWri
 
 Replace USER and PASS with your Atlas database user + password.
 
-Set `WATER_TOKEN_SECRET` to a long, random value in the backend environment
-(and in your hosting provider's environment settings). Do not commit the
-secret. It is required to issue login tokens used by the Water Consumption page.
-
 ## 3. Run
 ```bash
 npm start
@@ -43,7 +39,7 @@ Then restart your React dev server.
 
 ## Endpoints (all POST, JSON)
 - /getData        -> { ok, rows: [...] }   (feeds the whole dashboard)
-- /loginUser      -> { ok, user, token }
+- /loginUser      -> { ok, user }
 - /registerUser   -> { ok }
 - /listUsers      -> { ok, users }
 - /createUser     -> { ok }

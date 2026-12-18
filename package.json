@@ -1,8 +1,6 @@
 {
   "dependencies": {
-    "dotenv": "^18.0.7",
-    "express": "^5.3.0",
     "googleapis": "^173.0.0",
-    "mongodb": "^7.7.0"
+    "mongodb": "^7.3.0"
   }
 }

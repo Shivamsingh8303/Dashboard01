@@ -98,7 +98,7 @@ export default function EmployeeEmails({ t, employees, api }) {
           </h3>
           <div style={{ fontSize: 12.5, color: t.sub, marginTop: 4 }}>
             {withEmail} of {employees.length} employees have an email
-            {dirtyNames.length > 0 && ` ┬╖ ${dirtyNames.length} unsaved`}
+            {dirtyNames.length > 0 && ` · ${dirtyNames.length} unsaved`}
           </div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -114,7 +114,7 @@ export default function EmployeeEmails({ t, employees, api }) {
               background: dirtyNames.length === 0 ? t.track : t.primary,
               cursor: busy ? "wait" : dirtyNames.length === 0 ? "not-allowed" : "pointer",
             }}>
-            <Save size={14} /> {busy ? "SavingΓÇª" : `Save all (${dirtyNames.length})`}
+            <Save size={14} /> {busy ? "Saving…" : `Save all (${dirtyNames.length})`}
           </button>
         </div>
       </div>
@@ -126,7 +126,7 @@ export default function EmployeeEmails({ t, employees, api }) {
           padding: "8px 12px", flex: "1 1 220px", maxWidth: 340,
         }}>
           <Search size={15} color={t.sub} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or departmentΓÇª"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or department…"
             style={{ border: "none", outline: "none", background: "transparent", color: t.text, fontSize: 13, width: "100%" }} />
         </div>
         <button onClick={() => setActiveOnly(!activeOnly)} style={pill(activeOnly)}>
@@ -160,7 +160,7 @@ export default function EmployeeEmails({ t, employees, api }) {
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={6} style={{ padding: 28, textAlign: "center", color: t.sub }}>LoadingΓÇª</td></tr>
+              <tr><td colSpan={6} style={{ padding: 28, textAlign: "center", color: t.sub }}>Loading…</td></tr>
             )}
             {!loading && list.length === 0 && (
               <tr><td colSpan={6} style={{ padding: 28, textAlign: "center", color: t.sub }}>No employees match.</td></tr>
@@ -218,7 +218,7 @@ export default function EmployeeEmails({ t, employees, api }) {
         </table>
       </div>
       <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
-        Showing {list.length} of {employees.length} employees ┬╖ press Enter in a box to save that row
+        Showing {list.length} of {employees.length} employees · press Enter in a box to save that row
       </div>
     </div>
   );

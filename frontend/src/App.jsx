@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import EmployeeEmails from "./EmployeeEmails.jsx";
-import WaterConsumption from "./WaterConsumption.jsx";
+import EmployeeEmails from "./EmployeeEmails";
 import {
   LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer, Cell
@@ -16,7 +15,7 @@ import {
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
-   BACKEND ΓÇö Node.js + MongoDB
+   BACKEND — Node.js + MongoDB
    Local dev:  VITE_API_URL = "http://localhost:3000"
    Production: VITE_API_URL = your deployed Node URL (e.g. Render)
    Falls back to "http://localhost:3000" if no env var is set.
@@ -200,7 +199,7 @@ function parseDate(v) {
   if (v instanceof Date) return isNaN(v) ? new Date(NaN) : v;
   const s = String(v ?? "").trim();
   if (!s) return new Date(NaN);
-  // DD/MM/YYYY  (raw sheet "From" format) ΓÇö check FIRST since it's the real source
+  // DD/MM/YYYY  (raw sheet "From" format) — check FIRST since it's the real source
   let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (m) {
     const d = new Date(+m[3], +m[2] - 1, +m[1]);
@@ -222,7 +221,7 @@ function parseDate(v) {
 const pad = (n) => String(n).padStart(2, "0");
 const toKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fmtDate = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-// RAG scoring ΓÇö reversed scale: LOWER score = good (Green), HIGHER score = bad (Red).
+// RAG scoring — reversed scale: LOWER score = good (Green), HIGHER score = bad (Red).
 // Thresholds are computed from the actual data range so colors always spread,
 // whether scores run 0..100, -45..100, or -250..0 (your real sheet values).
 const RAG = {
@@ -247,7 +246,7 @@ function ragBand(s) {
 function scoreColor(s) { return ragBand(s).fg; }
 function scoreBg(s) { return ragBand(s).bg; }
 // Local RAG band relative to a specific list (used so Monthly/Yearly tables,
-// whose values cluster tightly, still spread greenΓåÆred across their own range).
+// whose values cluster tightly, still spread green→red across their own range).
 function localBand(value, list) {
   if (!list || !list.length) return RAG.amber;
   const min = Math.min(...list), max = Math.max(...list);
@@ -363,7 +362,7 @@ function MultiSelect({ t, label, options, selected, setSelected }) {
         background: t.card, color: t.text, fontSize: 13, cursor: "pointer", fontWeight: 500
       }}>
         <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {label}{selected.length ? ` ┬╖ ${selected.length}` : ""}
+          {label}{selected.length ? ` · ${selected.length}` : ""}
         </span>
         <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: ".2s" }} />
       </button>
@@ -378,7 +377,7 @@ function MultiSelect({ t, label, options, selected, setSelected }) {
             background: t.hover, borderRadius: 7, marginBottom: 6
           }}>
             <Search size={14} color={t.sub} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="SearchΓÇª"
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…"
               style={{
                 border: "none", outline: "none", background: "transparent",
                 color: t.text, fontSize: 13, width: "100%"
@@ -538,7 +537,7 @@ function DateRangePicker({ t, range, setRange, min, max }) {
     : null;
 
   const label = range.start && range.end
-    ? (matchedPreset || `${fmtDate(range.start)} ΓÇô ${fmtDate(range.end)}`)
+    ? (matchedPreset || `${fmtDate(range.start)} – ${fmtDate(range.end)}`)
     : "All dates";
 
   // When opened with no range yet, pre-fill the data's latest month and point
@@ -621,7 +620,7 @@ function DateRangePicker({ t, range, setRange, min, max }) {
 }
 
 /* ----------------------------------------------------------------
-   AUTH ΓÇö backed by MongoDB "users" collection (Node.js backend)
+   AUTH — backed by MongoDB "users" collection (Node.js backend)
    Fields: fullName, email, mobile, username, password, role, status
 ----------------------------------------------------------------- */
 function pwStrength(pw) {
@@ -663,16 +662,14 @@ function LoginPage({ onLogin }) {
   const [su, setSu] = useState({ fullName: "", email: "", mobile: "", username: "", password: "", confirm: "" });
   const setF = (k, v) => setSu((p) => ({ ...p, [k]: v }));
 
-const doLogin = async () => {
-  setErr(""); setBusy(true);
-  const r = await api("loginUser", { loginId: loginId.trim(), password: loginPw });
-  setBusy(false);
-  if (r.ok) {
-    if (r.token) sessionStorage.setItem("token", r.token);
-    onLogin(r.user);
-  }
-  else setErr(r.error || "Invalid credentials.");
-};
+  const doLogin = async () => {
+    setErr(""); setBusy(true);
+    const r = await api("loginUser", { loginId: loginId.trim(), password: loginPw });
+    setBusy(false);
+    if (r.ok) onLogin(r.user);
+    else setErr(r.error || "Invalid credentials.");
+  };
+
   const doSignup = async () => {
     setErr("");
     if (!su.fullName.trim()) return setErr("Full name is required.");
@@ -771,7 +768,7 @@ const doLogin = async () => {
           <div style={{ fontWeight: 700, fontSize: 19, color: t.text, letterSpacing: "-.4px", marginTop: "-30px" }}>Bhaskar Employee Score</div>
         </div>
         <p style={{ margin: "0 0 20px", color: t.sub, fontSize: 13.5 }}>
-          {mode === "login" ? "Welcome back ΓÇö sign in to continue" : "Create your account"}
+          {mode === "login" ? "Welcome back — sign in to continue" : "Create your account"}
         </p>
 
         {/* Mode toggle */}
@@ -810,7 +807,7 @@ const doLogin = async () => {
               <input value={loginPw} type={showPw ? "text" : "password"}
                 onChange={(e) => setLoginPw(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && doLogin()}
-                placeholder="ΓÇóΓÇóΓÇóΓÇóΓÇóΓÇóΓÇóΓÇó" style={field} />
+                placeholder="••••••••" style={field} />
               <button onClick={() => setShowPw(!showPw)} style={{
                 position: "absolute", right: 12, top: 11,
                 border: "none", background: "transparent", cursor: "pointer", color: t.sub
@@ -840,9 +837,24 @@ const doLogin = async () => {
                 width: 16, height: 16, border: "2px solid rgba(255,255,255,.4)",
                 borderTopColor: "#fff", borderRadius: "50%", animation: "spin .7s linear infinite"
               }} />}
-              {busy ? "Signing inΓÇª" : "Sign in"}
+              {busy ? "Signing in…" : "Sign in"}
             </button>
 
+            <button onClick={async () => {
+              setBusy(true);
+              const r = await api("loginUser", { loginId: "admin", password: "admin123" });
+              setBusy(false);
+              if (r.ok) onLogin(r.user);
+              else setErr("Default admin login failed. Check the backend is running.");
+            }} style={{
+              width: "100%", marginTop: 10, padding: "12px",
+              borderRadius: 10, border: `1px solid ${t.border}`, background: "#fff", color: t.text,
+              fontSize: 14, fontWeight: 500, cursor: "pointer", display: "flex", justifyContent: "center",
+              alignItems: "center", gap: 9
+            }}>
+              <svg width="17" height="17" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.2 13.4 17.6 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.5 3-2.2 5.5-4.7 7.2l7.3 5.7c4.3-4 6.8-9.9 6.8-17.4z" /><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-2.9-.8-4.7s.3-3.3.8-4.7l-7.8-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.8l7.8-6.1z" /><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.3-5.7c-2 1.4-4.7 2.3-7.9 2.3-6.4 0-11.8-3.9-13.6-9.8l-7.8 6.1C6.5 42.6 14.6 48 24 48z" /></svg>
+              Quick login as admin
+            </button>
           </>
         ) : (
           <>
@@ -867,7 +879,7 @@ const doLogin = async () => {
             <div style={{ position: "relative", margin: "6px 0 6px" }}>
               <Lock size={17} color={t.sub} style={{ position: "absolute", left: 14, top: 13 }} />
               <input value={su.password} type={showPw ? "text" : "password"}
-                onChange={(e) => setF("password", e.target.value)} placeholder="ΓÇóΓÇóΓÇóΓÇóΓÇóΓÇóΓÇóΓÇó" style={field} />
+                onChange={(e) => setF("password", e.target.value)} placeholder="••••••••" style={field} />
               <button onClick={() => setShowPw(!showPw)} style={{
                 position: "absolute", right: 12, top: 11,
                 border: "none", background: "transparent", cursor: "pointer", color: t.sub
@@ -891,7 +903,7 @@ const doLogin = async () => {
             <LoginLabel t={t}>Confirm Password</LoginLabel>
             <LoginWrap icon={Lock} t={t}>
               <input value={su.confirm} type={showPw ? "text" : "password"}
-                onChange={(e) => setF("confirm", e.target.value)} placeholder="ΓÇóΓÇóΓÇóΓÇóΓÇóΓÇóΓÇóΓÇó" style={field} />
+                onChange={(e) => setF("confirm", e.target.value)} placeholder="••••••••" style={field} />
             </LoginWrap>
 
             <div style={{ display: "flex", gap: 10 }}>
@@ -904,7 +916,7 @@ const doLogin = async () => {
                   width: 16, height: 16, border: "2px solid rgba(255,255,255,.4)",
                   borderTopColor: "#fff", borderRadius: "50%", animation: "spin .7s linear infinite"
                 }} />}
-                {busy ? "CreatingΓÇª" : "Register"}
+                {busy ? "Creating…" : "Register"}
               </button>
               <button onClick={() => setSu({ fullName: "", email: "", mobile: "", username: "", password: "", confirm: "" })}
                 style={{
@@ -1022,18 +1034,11 @@ export default function App() {
     });
   }, [user]);
 
-  // ≡ƒæç NEW: unique employee list (name + dept + status) for the Employee Emails page
+  // 👇 NEW: unique employee list (name + dept + status) for the Employee Emails page
   const allEmployees = useMemo(() => {
     const map = {};
     rows.forEach((r) => { map[r.name] = { name: r.name, dept: r.dept, active: r.active }; });
     return Object.values(map).sort((a, b) => a.name.localeCompare(b.name));
-  }, [rows]);
-
-  // Every department present in the data (plus the known list), so the filter never misses one.
-  const deptOptions = useMemo(() => {
-    const set = new Set(DEPARTMENTS);
-    rows.forEach((r) => { if (r.dept) set.add(r.dept); });
-    return [...set].sort((a, b) => a.localeCompare(b));
   }, [rows]);
 
   // Auto-refresh every 5 minutes (fresh=true bypasses any server cache)
@@ -1078,7 +1083,7 @@ export default function App() {
 
   // Human-friendly "time ago" for the last-updated label.
   const timeAgo = (ts) => {
-    if (!ts) return "ΓÇö";
+    if (!ts) return "—";
     const s = Math.floor((nowTick - ts) / 1000);
     if (s < 60) return "just now";
     const m = Math.floor(s / 60);
@@ -1104,7 +1109,6 @@ export default function App() {
   const [fDept, setFDept] = useState([]);
   const [fStatus, setFStatus] = useState([]);
   const [fScore, setFScore] = useState(""); // "" = All Scores, otherwise a SCORE_BANDS id
-  const [manualScore, setManualScore] = useState("");
   const [dateRange, setDateRange] = useState({ start: null, end: null });
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState({ key: "score", dir: "desc" });
@@ -1180,18 +1184,15 @@ export default function App() {
     });
     // Score filter: score is per employee (same formula as the table), so compute it per person first.
     const band = SCORE_BANDS.find((b) => b.id === fScore);
-    if (!band && manualScore === "") return base;
+    if (!band) return base;
     const agg = {};
     base.forEach((r) => {
       const a = (agg[r.name] ||= { planned: 0, onTime: 0, late: 0 });
       a.planned += r.planned; a.onTime += r.onTime; a.late += r.late;
     });
-    const keep = new Set(Object.keys(agg).filter((k) => {
-      const score = calcScore(agg[k].planned, agg[k].onTime, agg[k].late);
-      return (!band || band.test(score)) && (manualScore === "" || score === Number(manualScore));
-    }));
+    const keep = new Set(Object.keys(agg).filter((k) => band.test(calcScore(agg[k].planned, agg[k].onTime, agg[k].late))));
     return base.filter((r) => keep.has(r.name));
-  }, [rows, fDept, fStatus, fScore, manualScore, dateRange, search]);
+  }, [rows, fDept, fStatus, fScore, dateRange, search]);
 
   // Per-person aggregation (rows are daily records) for table + leaderboard
   const empAgg = useMemo(() => {
@@ -1219,7 +1220,7 @@ export default function App() {
     return arr;
   }, [empAgg, sort]);
 
-  useEffect(() => { setVisibleCount(25); if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [fDept, fStatus, fScore, manualScore, search, sort, dateRange]);
+  useEffect(() => { setVisibleCount(25); if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [fDept, fStatus, fScore, search, sort, dateRange]);
 
   const MONTHLY = useMemo(() => monthlyFrom(filtered), [filtered]);
   const YEARLY = useMemo(() => yearlyFrom(filtered), [filtered]);
@@ -1307,11 +1308,11 @@ export default function App() {
       const weeks = [...new Set(p.rows.map((r) => r.week).filter(Boolean))];
       const latestWeek = weeks.sort((a, b) => Number(b) - Number(a))[0];
       const weekly = latestWeek != null ? periodScore(p.rows.filter((r) => r.week === latestWeek)) : periodScore(p.rows);
-      // latest month ΓÇö sort by YYYYMM, ignore malformed values
+      // latest month — sort by YYYYMM, ignore malformed values
       const months = [...new Set(p.rows.map((r) => r.monthYear).filter((m) => monthRank(m) > 0))];
       const latestMonth = months.sort((a, b) => monthRank(b) - monthRank(a))[0];
       const monthly = latestMonth ? periodScore(p.rows.filter((r) => r.monthYear === latestMonth)) : null;
-      // latest year ΓÇö only real 4-digit years, fall back to the date's year
+      // latest year — only real 4-digit years, fall back to the date's year
       const years = [...new Set(p.rows.map((r) => isValidYear(r.year) ? r.year : String(r.date.getFullYear())).filter(isValidYear))];
       const latestYear = years.sort((a, b) => Number(b) - Number(a))[0];
       const yearly = latestYear ? periodScore(p.rows.filter((r) => (isValidYear(r.year) ? r.year : String(r.date.getFullYear())) === latestYear)) : null;
@@ -1375,31 +1376,6 @@ export default function App() {
     })).sort((a, b) => b.avg - a.avg);
   }, [filtered]);
 
-  // Best and lowest scoring doer in each department for the active filters/date range.
-  const deptDoerLeaders = useMemo(() => {
-    const byDept = {};
-    filtered.forEach((r) => {
-      const key = `${r.dept}\u0000${r.name}`;
-      const person = (byDept[key] ||= {
-        dept: r.dept, name: r.name, planned: 0, onTime: 0, late: 0, records: 0,
-      });
-      person.planned += r.planned;
-      person.onTime += r.onTime;
-      person.late += r.late;
-      person.records++;
-    });
-    const grouped = {};
-    Object.values(byDept).forEach((person) => {
-      person.score = calcScore(person.planned, person.onTime, person.late);
-      (grouped[person.dept] ||= []).push(person);
-    });
-    return Object.entries(grouped).map(([dept, people]) => ({
-      dept,
-      highest: [...people].sort((a, b) => b.score - a.score)[0],
-      lowest: [...people].sort((a, b) => a.score - b.score)[0],
-    }));
-  }, [filtered]);
-
   const ranked = useMemo(() => [...empAgg].sort((a, b) => b.score - a.score), [empAgg]);
   const top10 = ranked.slice(0, 10);
   const bottom10 = ranked.slice(-10).reverse();
@@ -1415,7 +1391,7 @@ export default function App() {
     }
     if (top10[0]) out.push({ type: "good", text: `Best performer is ${top10[0].name} (${top10[0].dept}) with the highest score (${top10[0].score}).` });
     out.push({ type: kpis.completion >= 65 ? "good" : "warn", text: `Overall completion rate is ${kpis.completion}% across ${fmt(kpis.records)} activity records.` });
-    if (kpis.inactive) out.push({ type: "warn", text: `${kpis.inactive} employees are currently inactive ΓÇö review recommended.` });
+    if (kpis.inactive) out.push({ type: "warn", text: `${kpis.inactive} employees are currently inactive — review recommended.` });
     return out;
   }, [deptAgg, top10, kpis]);
 
@@ -1444,7 +1420,7 @@ export default function App() {
     if (top10[0])
       list.push({
         icon: Trophy, color: t.success,
-        text: `Top performer: ${top10[0].name} (${top10[0].dept}) ┬╖ score ${top10[0].score}`, time: "live"
+        text: `Top performer: ${top10[0].name} (${top10[0].dept}) · score ${top10[0].score}`, time: "live"
       });
     return list;
   }, [rows.length, kpis, empAgg, top10, t]);
@@ -1483,7 +1459,7 @@ export default function App() {
         return {
           title: "Score Summary Report",
           cols: ["Rank", "Name", "Weekly Score", "Monthly Score", "Yearly Score"],
-          rows: scoreSummary.map((p, i) => [i + 1, p.name, p.weekly ?? "ΓÇö", p.monthly ?? "ΓÇö", p.yearly ?? "ΓÇö"]),
+          rows: scoreSummary.map((p, i) => [i + 1, p.name, p.weekly ?? "—", p.monthly ?? "—", p.yearly ?? "—"]),
         };
       case "board":
         return {
@@ -1532,14 +1508,14 @@ export default function App() {
     const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("");
     const w = window.open("", "_blank");
     if (!w) return;
-    w.document.write(`<html><head><title>${title} ΓÇö ${stamp}</title>
+    w.document.write(`<html><head><title>${title} — ${stamp}</title>
       <style>body{font-family:Arial,sans-serif;padding:30px;color:#202124}
       h1{font-size:20px;color:#1A73E8}p{color:#5F6368;font-size:12px}
       table{border-collapse:collapse;width:100%;margin-top:14px;font-size:11px}
       th{background:#1A73E8;color:#fff;padding:7px;text-align:left}
       td{border:1px solid #DADCE0;padding:6px}
       tr:nth-child(even) td{background:#F5F6F8}</style></head>
-      <body><h1>${title}</h1><p>Generated ${new Date().toLocaleString()} ┬╖ ${rows.length} rows ┬╖ ${user.fullName} (${user.role})</p>
+      <body><h1>${title}</h1><p>Generated ${new Date().toLocaleString()} · ${rows.length} rows · ${user.fullName} (${user.role})</p>
       <table>${head}${body}</table>
       <script>window.onload=()=>{window.print()}<\/script></body></html>`);
     w.document.close();
@@ -1571,7 +1547,6 @@ export default function App() {
   );
 
   const NAV = [
-    { id: "water", label: "Water Consumption", icon: Activity },
     { id: "dept", label: "Department Score", icon: Building2 },
     { id: "emp", label: "Employee Performance", icon: Users },
     { id: "monthly", label: "Monthly Analytics", icon: CalendarDays },
@@ -1599,7 +1574,7 @@ export default function App() {
           borderTopColor: t.primary, borderRadius: "50%", animation: "spin .7s linear infinite",
           margin: "0 auto 16px"
         }} />
-        <div style={{ color: t.text, fontWeight: 600, fontSize: 16 }}>Loading data from DatabaseΓÇª</div>
+        <div style={{ color: t.text, fontWeight: 600, fontSize: 16 }}>Loading data from Database…</div>
         <div style={{ color: t.sub, fontSize: 13, marginTop: 6 }}>This may take a few seconds for large datasets</div>
       </div>
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
@@ -1970,14 +1945,14 @@ export default function App() {
             display: "inline-flex", width: 7, height: 7, borderRadius: "50%",
             background: t.success, marginRight: 6, verticalAlign: "middle"
           }} />
-          Live ┬╖ Database, auto-refresh every 5 min.
+          Live · Database, auto-refresh every 5 min.
 
         </div>
         <div style={{
           marginTop: "auto", padding: 13, borderRadius: 12, background: t.hover,
           fontSize: 11.5, color: t.sub, lineHeight: 1.5
         }}>
-          ┬⌐ 2026 Bhaskar Silk Mills Pvt. Ltd. All Rights Reserved.
+          © 2026 Bhaskar Silk Mills Pvt. Ltd. All Rights Reserved.
           <div style={{ marginTop: 6, fontWeight: 600, color: t.primary }}>Made by Shivam Sengar</div>
         </div>
       </aside>
@@ -2004,7 +1979,7 @@ export default function App() {
           }}>
             <Search size={16} color={t.sub} />
             <input id="lk-search-input" value={search} onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search employees or departmentsΓÇª  (press / )" style={{
+              placeholder="Search employees or departments…  (press / )" style={{
                 border: "none", outline: "none",
                 background: "transparent", color: t.text, fontSize: 13.5, width: "100%", boxShadow: "none"
               }} />
@@ -2151,10 +2126,10 @@ export default function App() {
                         display: "inline-block", marginTop: 7, padding: "2px 9px", borderRadius: 20,
                         fontSize: 11, fontWeight: 600, background: `${t.primary}1A`, color: t.primary
                       }}>
-                        {user.role}{user.dept ? ` ┬╖ ${user.dept}` : ""}
+                        {user.role}{user.dept ? ` · ${user.dept}` : ""}
                       </span>
                     </div>
-                    <button onClick={() => { setUser(null); sessionStorage.removeItem("token"); setUserMenu(false); }} style={{
+                    <button onClick={() => { setUser(null); setUserMenu(false); }} style={{
                       width: "100%",
                       display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", border: "none",
                       background: "transparent", cursor: "pointer", color: t.danger, fontSize: 13.5, fontWeight: 500
@@ -2182,14 +2157,14 @@ export default function App() {
               {(NAV.find((n) => n.id === tab) || {}).label}
             </h1>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: t.sub }}>
-              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} ┬╖ {kpis.records ? fmt(kpis.records) : 0} records in view
+              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {kpis.records ? fmt(kpis.records) : 0} records in view
             </p>
           </div>
           <div className="lk-filters" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: t.sub, fontWeight: 500 }}>
               <Filter size={15} /> Filters
               {(() => {
-                const n = fDept.length + fStatus.length + (fScore ? 1 : 0) + (manualScore !== "" ? 1 : 0) + (search ? 1 : 0) + (dateRange.start ? 1 : 0);
+                const n = fDept.length + fStatus.length + (fScore ? 1 : 0) + (search ? 1 : 0) + (dateRange.start ? 1 : 0);
                 return n ? <span style={{
                   marginLeft: 2, minWidth: 18, height: 18, borderRadius: 9, padding: "0 5px",
                   background: t.primary, color: "#fff", fontSize: 11, fontWeight: 700,
@@ -2197,7 +2172,7 @@ export default function App() {
                 }}>{n}</span> : null;
               })()}
             </span>
-            <MultiSelect t={t} label="Department" options={deptOptions} selected={fDept} setSelected={setFDept} />
+            <MultiSelect t={t} label="Department" options={DEPARTMENTS} selected={fDept} setSelected={setFDept} />
             <MultiSelect t={t} label="Status" options={["Active", "Inactive", "#N/A", "Blank"]} selected={fStatus} setSelected={setFStatus} />
             <select value={fScore} onChange={(e) => setFScore(e.target.value)} title="Filter employees by score"
               style={{
@@ -2207,12 +2182,6 @@ export default function App() {
               <option value="">All Scores</option>
               {SCORE_BANDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
             </select>
-            <input type="number" step="0.01" value={manualScore} onChange={(e) => setManualScore(e.target.value)}
-              placeholder="Enter exact score" aria-label="Search exact score"
-              style={{
-                width: 145, padding: "9px 14px", borderRadius: 22, border: `1px solid ${t.border}`,
-                background: t.card, color: t.text, fontSize: 13, outline: "none"
-              }} />
             <DateRangePicker t={t} range={dateRange} setRange={setDateRange} min={dataDateRange.min} max={dataDateRange.max} />
             {/* NEW: density toggle */}
             <button onClick={() => setDensity(density === "comfortable" ? "compact" : "comfortable")}
@@ -2223,8 +2192,8 @@ export default function App() {
               }}>
               <Rows3 size={15} /> {density === "comfortable" ? "Compact" : "Comfortable"}
             </button>
-            {(fDept.length || fStatus.length || fScore || manualScore !== "" || search || dateRange.start) ? (
-              <button onClick={() => { setFDept([]); setFStatus([]); setFScore(""); setManualScore(""); setSearch(""); setDateRange({ start: null, end: null }); }} style={{
+            {(fDept.length || fStatus.length || fScore || search || dateRange.start) ? (
+              <button onClick={() => { setFDept([]); setFStatus([]); setFScore(""); setSearch(""); setDateRange({ start: null, end: null }); }} style={{
                 display: "flex", alignItems: "center", gap: 5, padding: "9px 14px", borderRadius: 22,
                 border: "none", background: `${t.danger}14`, color: t.danger, fontSize: 13,
                 fontWeight: 600, cursor: "pointer"
@@ -2308,29 +2277,6 @@ export default function App() {
                 </div>
               </Panel>
 
-              <Panel t={t} title="Highest & Lowest Scoring Doer by Department" style={{ padding: 0 }}>
-                <div className="lk-scroll" style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                    <thead><tr>
-                      <Th>Department</Th><Th>Highest Scoring Doer</Th><Th align="right">Highest Score</Th>
-                      <Th>Lowest Scoring Doer</Th><Th align="right">Lowest Score</Th>
-                    </tr></thead>
-                    <tbody>
-                      {deptDoerLeaders.map(({ dept, highest, lowest }) => (
-                        <tr key={dept} style={{ borderTop: `1px solid ${t.border}` }}>
-                          <td className="name-cell" title={dept}>{dept}</td>
-                          <td>{highest.name}</td>
-                          <td style={{ padding: "11px 12px", textAlign: "right", fontWeight: 600, background: scoreBg(highest.score), color: scoreColor(highest.score) }}>{highest.score}</td>
-                          <td>{lowest.name}</td>
-                          <td style={{ padding: "11px 12px", textAlign: "right", fontWeight: 600, background: scoreBg(lowest.score), color: scoreColor(lowest.score) }}>{lowest.score}</td>
-                        </tr>
-                      ))}
-                      {!deptDoerLeaders.length && <tr><td colSpan={5} style={{ padding: 18, textAlign: "center", color: t.sub }}>No doer scores for the selected filters.</td></tr>}
-                    </tbody>
-                  </table>
-                </div>
-              </Panel>
-
               <div className="lk-chart-grid" style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))" }}>
                 <Panel t={t} title="Department Comparison">
                   <ResponsiveContainer width="100%" height={300}>
@@ -2365,9 +2311,9 @@ export default function App() {
               </div>
             </>
           )}
-          {tab === "water" && <WaterConsumption />}
+
           {tab === "emp" && (
-            <Panel t={t} title={`Employee Performance ┬╖ ${sorted.length} employees`} style={{ padding: 0 }}>
+            <Panel t={t} title={`Employee Performance · ${sorted.length} employees`} style={{ padding: 0 }}>
               <div ref={scrollRef} className="lk-scroll" style={{ overflowX: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead><tr>
@@ -2413,7 +2359,7 @@ export default function App() {
                 </table>
                 {visibleCount < sorted.length && (
                   <div style={{ textAlign: "center", padding: "14px", fontSize: 12.5, color: t.sub }}>
-                    Loading moreΓÇª ({visibleCount} of {sorted.length})
+                    Loading more… ({visibleCount} of {sorted.length})
                   </div>
                 )}
               </div>
@@ -2479,11 +2425,11 @@ export default function App() {
                   </table>
                 </div>
                 <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
-                  {scoringData.length} groups ┬╖ grouped by {scoringView === "doer" ? "doer name" : scoringView === "dept" ? "department" : scoringView === "week" ? "week" : scoringView === "month" ? "month & year" : "year"}
+                  {scoringData.length} groups · grouped by {scoringView === "doer" ? "doer name" : scoringView === "dept" ? "department" : scoringView === "week" ? "week" : scoringView === "month" ? "month & year" : "year"}
                 </div>
               </Panel>
 
-              <Panel t={t} title={`Monthly Breakdown ┬╖ ${MONTHLY.length} months`} style={{ padding: 0 }}>
+              <Panel t={t} title={`Monthly Breakdown · ${MONTHLY.length} months`} style={{ padding: 0 }}>
                 <div className="lk-scroll" style={{ overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                     <thead><tr>
@@ -2533,7 +2479,7 @@ export default function App() {
 
           {tab === "yearly" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-              <Panel t={t} title={`Year-over-Year Summary ┬╖ ${YEARLY.length} years`} style={{ padding: 0 }}>
+              <Panel t={t} title={`Year-over-Year Summary · ${YEARLY.length} years`} style={{ padding: 0 }}>
 
                 <div className="lk-score-table-wrap">
                   <table className="lk-score-table">
@@ -2567,7 +2513,7 @@ export default function App() {
                                 display: "inline-flex", alignItems: "center", gap: 4,
                                 color: up ? t.success : t.danger, fontWeight: 600, fontSize: 12
                               }}>
-                                {i === 0 ? "ΓÇö" : <>{up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}{Math.abs(growth)}%</>}
+                                {i === 0 ? "—" : <>{up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}{Math.abs(growth)}%</>}
                               </span>
                             </td>
                           </tr>
@@ -2580,13 +2526,13 @@ export default function App() {
                   padding: "10px 18px", borderTop: `1px solid ${t.border}`,
                   fontSize: 12.5, color: t.sub
                 }}>
-                  {YEARLY.length} years ┬╖ click a year to see its employees below
+                  {YEARLY.length} years · click a year to see its employees below
                 </div>
               </Panel>
 
               <Panel t={t} style={{ padding: 0 }}
                 title={<div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                  <span>Employee Performance ┬╖ {activeYear || "ΓÇö"}</span>
+                  <span>Employee Performance · {activeYear || "—"}</span>
                   <span style={{ fontSize: 12, color: t.sub, fontWeight: 400 }}>({yearEmployees.length} employees)</span>
                 </div>}
                 action={periodPicker(YEARLY, activeYear, setSelYear, (y) => y.year, (y) => y.year)}>
@@ -2639,7 +2585,7 @@ export default function App() {
 
 
           {tab === "scores" && (
-            <Panel t={t} title={`Score Summary ┬╖ ${scoreSummary.length} employees`} style={{ padding: 0 }}>
+            <Panel t={t} title={`Score Summary · ${scoreSummary.length} employees`} style={{ padding: 0 }}>
               <div className="lk-scroll" style={{ overflowX: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead><tr>
@@ -2686,24 +2632,24 @@ export default function App() {
                           padding: "11px 12px", textAlign: "right", fontWeight: 600,
                           background: r.weekly != null ? scoreBg(r.weekly) : "transparent",
                           color: r.weekly != null ? scoreColor(r.weekly) : t.sub
-                        }}>{r.weekly ?? "ΓÇö"}</td>
+                        }}>{r.weekly ?? "—"}</td>
                         <td style={{
                           padding: "11px 12px", textAlign: "right", fontWeight: 600,
                           background: r.monthly != null ? scoreBg(r.monthly) : "transparent",
                           color: r.monthly != null ? scoreColor(r.monthly) : t.sub
-                        }}>{r.monthly ?? "ΓÇö"}</td>
+                        }}>{r.monthly ?? "—"}</td>
                         <td style={{
                           padding: "11px 12px", textAlign: "right", fontWeight: 600,
                           background: r.yearly != null ? scoreBg(r.yearly) : "transparent",
                           color: r.yearly != null ? scoreColor(r.yearly) : t.sub
-                        }}>{r.yearly ?? "ΓÇö"}</td>
+                        }}>{r.yearly ?? "—"}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
               <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
-                Weekly = latest week ┬╖ Monthly = latest month ┬╖ Yearly = latest year (per employee)
+                Weekly = latest week · Monthly = latest month · Yearly = latest year (per employee)
               </div>
             </Panel>
           )}
@@ -2756,14 +2702,14 @@ export default function App() {
             </div>
           )}
           {tab === "emails" && <div style={{ padding: 20, background: "yellow", color: "#000" }}>
-            EMAILS TAB TEST ┬╖ isAdmin={String(isAdmin)} ┬╖ employees={allEmployees.length}
+            EMAILS TAB TEST · isAdmin={String(isAdmin)} · employees={allEmployees.length}
           </div>}
           {tab === "emails" && isAdmin && <EmployeeEmails t={t} employees={allEmployees} api={api} />}
           {tab === "admin" && isAdmin && (
             <>
               <Panel t={t} style={{ padding: 0 }}
                 title={<div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", width: "100%", justifyContent: "space-between" }}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Settings size={16} color={t.primary} /> User Management ┬╖ {adminUsers.length} users</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Settings size={16} color={t.primary} /> User Management · {adminUsers.length} users</span>
                   <div style={{ display: "flex", gap: 8 }}>
                     <button onClick={() => setAdminForm({ ...blankForm })} disabled={adminBusy} style={{
                       display: "flex", alignItems: "center", gap: 6,
@@ -2803,7 +2749,7 @@ export default function App() {
                     <tbody>
                       {adminUsers.length === 0 && (
                         <tr><td colSpan={8} style={{ padding: 24, textAlign: "center", color: t.sub }}>
-                          {adminBusy ? "Loading usersΓÇª" : "No users found."}</td></tr>
+                          {adminBusy ? "Loading users…" : "No users found."}</td></tr>
                       )}
                       {adminUsers.map((u, i) => {
                         const active = String(u.status).toLowerCase() === "active";
@@ -2871,7 +2817,7 @@ export default function App() {
                   </table>
                 </div>
                 <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
-                  Blocking a user prevents login ┬╖ Deleting removes them from the users collection ┬╖ You can't block or delete yourself
+                  Blocking a user prevents login · Deleting removes them from the users collection · You can't block or delete yourself
                 </div>
               </Panel>
 
@@ -2931,7 +2877,7 @@ export default function App() {
                         padding: "10px 22px", borderRadius: 9,
                         border: "none", background: t.primary, color: "#fff", fontSize: 14, fontWeight: 600, cursor: adminBusy ? "wait" : "pointer"
                       }}>
-                        {adminBusy ? "SavingΓÇª" : (adminForm._edit ? "Save Changes" : "Create User")}
+                        {adminBusy ? "Saving…" : (adminForm._edit ? "Save Changes" : "Create User")}
                       </button>
                     </div>
                   </div>
