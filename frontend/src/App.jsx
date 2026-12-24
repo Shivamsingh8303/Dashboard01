@@ -1120,7 +1120,9 @@ export default function App() {
   const [fDept, setFDept] = useState([]);
   const [openDept, setOpenDept] = useState(null); // Department Score: row showing its rolled-out systems
   const [fStatus, setFStatus] = useState([]);
-  const [fScore, setFScore] = useState(""); // "" = All Scores, otherwise a SCORE_BANDS id
+  const [fScore, setFScore] = useState(""); // "" = All Scores, otherwise a SCORE_BANDS id, or "custom"
+  const [scoreMin, setScoreMin] = useState(""); // custom range: typed by the user, "" = no limit
+  const [scoreMax, setScoreMax] = useState("");
   const [dateRange, setDateRange] = useState({ start: null, end: null });
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState({ key: "score", dir: "desc" });
@@ -1230,7 +1232,14 @@ export default function App() {
           r.dept.toLowerCase().includes(search.toLowerCase()));
     });
     // Score filter: score is per employee (same formula as the table), so compute it per person first.
-    const band = SCORE_BANDS.find((b) => b.id === fScore);
+    let band = SCORE_BANDS.find((b) => b.id === fScore);
+    if (fScore === "custom") {
+      const a = scoreMin === "" ? -Infinity : Number(scoreMin);
+      const b = scoreMax === "" ? Infinity : Number(scoreMax);
+      const lo = Math.min(a, b), hi = Math.max(a, b); // works whichever box holds the bigger number
+      band = (scoreMin === "" && scoreMax === "") || isNaN(lo) || isNaN(hi) ? null
+        : { test: (s) => s >= lo && s <= hi };
+    }
     if (!band) return base;
     const agg = {};
     base.forEach((r) => {
@@ -1239,7 +1248,7 @@ export default function App() {
     });
     const keep = new Set(Object.keys(agg).filter((k) => band.test(calcScore(agg[k].planned, agg[k].onTime, agg[k].late))));
     return base.filter((r) => keep.has(r.name));
-  }, [rows, fDept, fStatus, fScore, dateRange, search]);
+  }, [rows, fDept, fStatus, fScore, scoreMin, scoreMax, dateRange, search]);
 
   // Per-person aggregation (rows are daily records) for table + leaderboard
   const empAgg = useMemo(() => {
@@ -2292,7 +2301,23 @@ export default function App() {
               }}>
               <option value="">All Scores</option>
               {SCORE_BANDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+              <option value="custom">Custom range…</option>
             </select>
+            {fScore === "custom" && (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                {[["From", scoreMin, setScoreMin, "e.g. -20"], ["To", scoreMax, setScoreMax, "e.g. 0"]].map(([lbl, val, set, ph]) => (
+                  <label key={lbl} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: t.sub }}>
+                    {lbl}
+                    <input type="number" step="any" value={val} placeholder={ph} onChange={(e) => set(e.target.value)}
+                      aria-label={`Score ${lbl.toLowerCase()}`}
+                      style={{
+                        width: 78, padding: "8px 10px", borderRadius: 22, border: `1px solid ${t.border}`,
+                        background: t.card, color: t.text, fontSize: 13, outline: "none"
+                      }} />
+                  </label>
+                ))}
+              </span>
+            )}
             <DateRangePicker t={t} range={dateRange} setRange={setDateRange} min={dataDateRange.min} max={dataDateRange.max} />
             {/* NEW: density toggle */}
             <button onClick={() => setDensity(density === "comfortable" ? "compact" : "comfortable")}
@@ -2304,7 +2329,7 @@ export default function App() {
               <Rows3 size={15} /> {density === "comfortable" ? "Compact" : "Comfortable"}
             </button>
             {(fDept.length || fStatus.length || fScore || search || dateRange.start) ? (
-              <button onClick={() => { setFDept([]); setFStatus([]); setFScore(""); setSearch(""); setDateRange({ start: null, end: null }); }} style={{
+              <button onClick={() => { setFDept([]); setFStatus([]); setFScore(""); setScoreMin(""); setScoreMax(""); setSearch(""); setDateRange({ start: null, end: null }); }} style={{
                 display: "flex", alignItems: "center", gap: 5, padding: "9px 14px", borderRadius: 22,
                 border: "none", background: `${t.danger}14`, color: t.danger, fontSize: 13,
                 fontWeight: 600, cursor: "pointer"
