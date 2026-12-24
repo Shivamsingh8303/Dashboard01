@@ -6,6 +6,7 @@ import compression from "compression";
 import { registerAssessmentRoutes } from "./assessments.js";
 import registerEmployeeEmailRoutes from "./employeeEmails.js";
 import { syncSheetToMongo } from "./sheetSync.js";
+import registerDepartmentSystemRoutes from "./departmentSystems.js";
 
 /* ----------------------------------------------------------------
    CONFIG — set these as environment variables in production.
@@ -66,6 +67,7 @@ const client = new MongoClient(MONGO_URI, {
 let db;
 registerEmployeeEmailRoutes(app, () => db);
 registerAssessmentRoutes(app, client, DB_NAME, SCORES_COL); // employee form -> MongoDB "assessments"
+registerDepartmentSystemRoutes(app); // Department Score -> rolled-out systems (System Details sheet, read-only)
 
 /* ----------------------------------------------------------------
    HELPERS

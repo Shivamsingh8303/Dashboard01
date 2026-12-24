@@ -17,7 +17,7 @@ const RANGE = "DATA!A1:R";
 const DB_NAME = "autoscore";
 const COL = "scoring";
 
-function googleAuth() {
+export function googleAuth() {
   const scopes = ["https://www.googleapis.com/auth/spreadsheets.readonly"];
   if (process.env.GOOGLE_CREDENTIALS_JSON) {
     return new google.auth.GoogleAuth({ credentials: JSON.parse(process.env.GOOGLE_CREDENTIALS_JSON), scopes });

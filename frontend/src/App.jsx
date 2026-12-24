@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import EmployeeEmails from "./EmployeeEmails";
 import { DoerName, setDoerLinks } from "./doerLinks";
+import { Fragment } from "react";
+import DepartmentSystems from "./DepartmentSystems";
 import {
   LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer, Cell
@@ -1116,6 +1118,7 @@ export default function App() {
 
   // filters
   const [fDept, setFDept] = useState([]);
+  const [openDept, setOpenDept] = useState(null); // Department Score: row showing its rolled-out systems
   const [fStatus, setFStatus] = useState([]);
   const [fScore, setFScore] = useState(""); // "" = All Scores, otherwise a SCORE_BANDS id
   const [dateRange, setDateRange] = useState({ start: null, end: null });
@@ -2363,9 +2366,13 @@ export default function App() {
                     </tr></thead>
                     <tbody>
                       {deptAgg.map((d, i) => (
-                        <tr key={d.dept} style={{ borderTop: `1px solid ${t.border}` }}>
+                        <Fragment key={d.dept}>
+                        <tr style={{ borderTop: `1px solid ${t.border}`, cursor: "pointer" }}
+                          tabIndex={0} aria-expanded={openDept === d.dept} title="Show rolled-out systems"
+                          onClick={() => setOpenDept(openDept === d.dept ? null : d.dept)}
+                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenDept(openDept === d.dept ? null : d.dept); } }}>
                           <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}</td>
-                          <td className="name-cell" title={d.dept}>{d.dept}</td>
+                          <td className="name-cell" title={d.dept}><span aria-hidden="true" style={{ display: "inline-block", marginRight: 6, color: t.sub, fontSize: 11, transition: "transform .15s", transform: openDept === d.dept ? "rotate(90deg)" : "none" }}>▶</span>{d.dept}</td>
                           <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(d.count)}</td>
                           <td style={{
                             padding: "11px 12px", textAlign: "right", fontWeight: 600,
@@ -2379,6 +2386,10 @@ export default function App() {
                           <td style={{ padding: "11px 12px", textAlign: "right", color: t.success }}>{d.onTimePct}%</td>
                           <td style={{ padding: "11px 12px", textAlign: "right", color: t.danger }}>{d.latePct}%</td>
                         </tr>
+                        {openDept === d.dept && (
+                          <tr><td colSpan={8} style={{ padding: 0 }}><DepartmentSystems dept={d.dept} api={api} t={t} /></td></tr>
+                        )}
+                        </Fragment>
                       ))}
                     </tbody>
                   </table>
