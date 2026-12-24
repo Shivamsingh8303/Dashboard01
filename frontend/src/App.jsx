@@ -1786,6 +1786,10 @@ export default function App() {
         .lk-scroll::-webkit-scrollbar-thumb:hover{background:${t.primary}}
       .lk-scroll thead th{position:sticky;top:0;z-index:2;backdrop-filter:blur(6px)}
         @media(max-width:860px){.lk-scroll thead th{top:0!important;z-index:20!important}}
+        /* Tables scroll inside their own box so the header row stays fixed */
+        .lk-scroll{max-height:70vh;overflow-y:auto;overscroll-behavior-y:contain}
+        @media(max-width:860px){.lk-scroll{max-height:68dvh}}
+        .lk-scroll .lk-scroll{max-height:none;overflow-y:visible}
         /* Darker table headers (all tables) */
         .lk-scroll thead th,.lk-score-table thead th{background:${dark ? "#44474C" : "#3C4043"}!important;color:${dark ? "#D4AF37" : "#FFFFFF"}!important;font-weight:700!important;border-bottom:none!important}
         .lk-row{transition:background .15s ease}
@@ -2520,7 +2524,7 @@ export default function App() {
 
           {tab === "emp" && (
             <Panel t={t} title={`Employee Performance · ${sorted.length} employees`} style={{ padding: 0 }}>
-              <div ref={scrollRef} className="lk-scroll" style={{ overflowX: "auto" }}>
+              <div ref={scrollRef} className="lk-scroll" style={{ overflowX: "auto" }} onScroll={onTableScroll}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead><tr>
                     <Th>Rank</Th><Th k="name">Employee</Th><Th k="dept">Department</Th>
