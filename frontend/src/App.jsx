@@ -1039,9 +1039,11 @@ export default function App() {
     }).catch(() => { if (manual) setRefreshing(false); });
   };
 
-  // Fetch data from backend when user logs in
+  // Fetch data from backend when user logs in.
+  // Guest and logged-in users see the same data, so switching (Login / Back / Sign out)
+  // keeps what is already loaded instead of showing the loading screen again.
   useEffect(() => {
-    if (!user) return;
+    if (!user || rows.length) return;
     setLoading(true);
     api("getData").then((r) => {
       if (r.ok && r.rows) { const rs = r.rows.map(normalizeRow).filter((x) => x.name); setDoerLinks(rs); setRows(rs); }
