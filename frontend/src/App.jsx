@@ -14,7 +14,7 @@ import {
   ChevronUp, ChevronDown, ArrowUpDown, Menu, ChevronLeft, ChevronRight,
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Phone, AtSign, Check,
-  Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap
+  Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
@@ -952,8 +952,12 @@ function LoginPage({ onLogin }) {
 /* ----------------------------------------------------------------
    MAIN APP
 ----------------------------------------------------------------- */
+// Login page is skipped for now: the dashboard opens as a view-only guest.
+// Admin tools stay behind "Admin login" in the user menu.
+const GUEST = { username: "guest", fullName: "Guest", email: "View only", role: "Viewer", guest: true };
+
 export default function App() {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(GUEST);
 
   // Ensure proper mobile scaling even if index.html is missing the viewport tag.
   useEffect(() => {
@@ -1873,6 +1877,8 @@ export default function App() {
           .lk-modal-actions{display:grid!important;grid-template-columns:1fr 1fr!important}
           .lk-modal-actions button{width:100%!important;min-height:44px}
           .lk-back-top{right:12px!important;bottom:12px!important;width:42px!important;height:42px!important}
+          .lk-back-top.lk-up{bottom:66px!important}
+          .lk-login-fab{right:12px!important;bottom:12px!important}
         }
 
         /* Small phones */
@@ -2249,14 +2255,14 @@ export default function App() {
                         {user.role}{user.dept ? ` · ${user.dept}` : ""}
                       </span>
                     </div>
-                    <button onClick={() => { setUser(null); setUserMenu(false); }} style={{
+                    <button onClick={() => { setUser(user.guest ? null : GUEST); setUserMenu(false); }} style={{
                       width: "100%",
                       display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", border: "none",
                       background: "transparent", cursor: "pointer", color: t.danger, fontSize: 13.5, fontWeight: 500
                     }}
                       onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                       onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                      <LogOut size={16} /> Sign out
+                      <LogOut size={16} /> {user.guest ? "Admin login" : "Sign out"}
                     </button>
                   </div>
                 </>
@@ -3076,15 +3082,28 @@ export default function App() {
           )}
           {/* NEW: back-to-top button */}
           {showTop && (
-            <button className="lk-back-top" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            <button className={user.guest ? "lk-back-top lk-up" : "lk-back-top"} onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
               title="Back to top"
               style={{
-                position: "fixed", bottom: 24, right: 24,
+                position: "fixed", bottom: user.guest ? 80 : 24, right: 24,
                 width: 44, height: 44, borderRadius: "50%", border: "none", cursor: "pointer",
                 background: t.primary, color: "#fff", boxShadow: "0 6px 20px rgba(26,115,232,.4)",
                 display: "grid", placeItems: "center", zIndex: 40, animation: "popIn .2s both"
               }}>
               <ArrowUp size={20} />
+            </button>
+          )}
+          {/* Guest mode: login button, bottom-right */}
+          {user.guest && (
+            <button className="lk-login-fab" onClick={() => { setUserMenu(false); setUser(null); }}
+              title="Log in for admin tools"
+              style={{
+                position: "fixed", bottom: 24, right: 24, zIndex: 40,
+                display: "flex", alignItems: "center", gap: 7, padding: "11px 18px", borderRadius: 24,
+                border: "none", cursor: "pointer", background: t.primary, color: "#fff",
+                fontSize: 13.5, fontWeight: 600, boxShadow: "0 6px 20px rgba(26,115,232,.4)"
+              }}>
+              <LogIn size={16} /> Login
             </button>
           )}
         </main>
