@@ -648,7 +648,7 @@ function LoginLabel({ t, children }) {
   return <label style={{ fontSize: 12.5, fontWeight: 600, color: t.sub }}>{children}</label>;
 }
 
-function LoginPage({ onLogin }) {
+function LoginPage({ onLogin, onBack }) {
   const t = TOKENS.light;
   const [mode, setMode] = useState("login"); // login | signup
   const [busy, setBusy] = useState(false);
@@ -766,6 +766,15 @@ function LoginPage({ onLogin }) {
         border: `1px solid ${t.border}`, boxShadow: "0 24px 60px rgba(60,64,67,.16), 0 4px 16px rgba(60,64,67,.08)",
         padding: "36px 34px", animation: "rise .45s cubic-bezier(.4,0,.2,1) both"
       }}>
+        {onBack && (
+          <button onClick={onBack} title="Back to the dashboard (view only)" style={{
+            display: "inline-flex", alignItems: "center", gap: 4, padding: "6px 10px 6px 4px",
+            border: "none", borderRadius: 8, background: "transparent", color: t.primary,
+            fontSize: 13.5, fontWeight: 600, cursor: "pointer", marginTop: -14, marginLeft: -8
+          }}>
+            <ChevronLeft size={18} /> Back to dashboard
+          </button>
+        )}
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, marginBottom: 10 }}>
           <img src="/bhas2.png" alt="logo" style={{ height: 150, width: "auto", objectFit: "contain", display: "block", marginTop: "-30px" }} />
           <div style={{ fontWeight: 700, fontSize: 19, color: t.text, letterSpacing: "-.4px", marginTop: "-30px" }}>Bhaskar Employee Score</div>
@@ -1658,7 +1667,7 @@ export default function App() {
     ] : []),
   ];
 
-  if (!user) return <LoginPage onLogin={setUser} />;
+  if (!user) return <LoginPage onLogin={setUser} onBack={() => setUser(GUEST)} />;
 
   if (loading) return (
     <div style={{
