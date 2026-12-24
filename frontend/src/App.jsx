@@ -1785,7 +1785,9 @@ export default function App() {
         .lk-scroll::-webkit-scrollbar-thumb{background:${t.border};border-radius:10px;border:2px solid transparent;background-clip:padding-box}
         .lk-scroll::-webkit-scrollbar-thumb:hover{background:${t.primary}}
       .lk-scroll thead th{position:sticky;top:0;z-index:2;backdrop-filter:blur(6px)}
-        @media(max-width:860px){.lk-scroll thead th{top:58px!important;z-index:20!important}}
+        @media(max-width:860px){.lk-scroll thead th{top:0!important;z-index:20!important}}
+        /* Darker table headers (all tables) */
+        .lk-scroll thead th,.lk-score-table thead th{background:${dark ? "#44474C" : "#3C4043"}!important;color:${dark ? "#D4AF37" : "#FFFFFF"}!important;font-weight:700!important;border-bottom:none!important}
         .lk-row{transition:background .15s ease}
         /* UI upgrade: subtle table zebra + crisper hover */
         .lk-scroll tbody tr:nth-child(even){background:${dark ? "rgba(255,255,255,.015)" : "rgba(60,64,67,.012)"}}
