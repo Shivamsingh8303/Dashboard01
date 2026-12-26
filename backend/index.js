@@ -7,6 +7,8 @@ import { registerAssessmentRoutes } from "./assessments.js";
 import registerEmployeeEmailRoutes from "./employeeEmails.js";
 import { syncSheetToMongo } from "./sheetSync.js";
 import registerDepartmentSystemRoutes from "./departmentSystems.js";
+import { createStore } from "./assistant/data.js";
+import registerAssistantRoutes from "./assistant/route.js";
 
 /* ----------------------------------------------------------------
    CONFIG — set these as environment variables in production.
@@ -67,32 +69,13 @@ const client = new MongoClient(MONGO_URI, {
 let db;
 registerEmployeeEmailRoutes(app, () => db);
 registerAssessmentRoutes(app, client, DB_NAME, SCORES_COL); // employee form -> MongoDB "assessments"
+const dataStore = createStore(() => db, SCORES_COL);
+registerAssistantRoutes(app, dataStore); // AI chat (read-only)
 registerDepartmentSystemRoutes(app); // Department Score -> rolled-out systems (System Details sheet, read-only)
 
 /* ----------------------------------------------------------------
    HELPERS
 ----------------------------------------------------------------- */
-// Turn a raw "From" value into a clean DD/MM/YYYY string. Never use the
-// "Date" column (it was just a day-count 1,2,3...). Returns "" if unusable.
-// Takes the VALUE (not the doc) — the $project stage already extracted it.
-function cleanDate(v) {
-  if (v == null || v === "") return "";
-  // Already a JS Date (Mongo ISODate)
-  if (v instanceof Date) {
-    if (isNaN(v)) return "";
-    const dd = String(v.getDate()).padStart(2, "0");
-    const mm = String(v.getMonth() + 1).padStart(2, "0");
-    return `${dd}/${mm}/${v.getFullYear()}`;
-  }
-  const s = String(v).trim();
-  // DD/MM/YYYY or DD-MM-YYYY already good
-  if (/^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/.test(s)) return s.replace(/-/g, "/");
-  // ISO "2024-04-01..." -> DD/MM/YYYY
-  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (iso) return `${iso[3].padStart(2, "0")}/${iso[2].padStart(2, "0")}/${iso[1]}`;
-  return s; // leave as-is; frontend parseDate will validate
-}
-
 // Strip Mongo internals before sending a user object to the frontend.
 function safeUser(u) {
   if (!u) return null;
@@ -109,46 +92,10 @@ function safeUser(u) {
 
 /* ----------------------------------------------------------------
    DATA ENDPOINT — feeds the whole dashboard
-   $match  = skip inactive at the DB level (was isInactive() in Node)
-   $project = reshape to frontend keys at the DB level (was toFrontendRow)
+   Served from memory; MongoDB is read once per sync (see assistant/data.js).
+   The row query itself is in scoreRows.js.
 ----------------------------------------------------------------- */
-app.post("/getData", async (req, res) => {
-  try {
-    const t0 = Date.now();
-    const rows = await db.collection(SCORES_COL).aggregate([
-      // Skip INACTIVE / NOT ACTIVE employees — keep Active, #N/A, and blank.
-      { $match: { "ACTIVE / NOT ACTIVE": { $not: /not|inactive/i } } },
-      // Send only the 14 fields the frontend actually reads.
-      {
-        $project: {
-          _id: 0,
-          date: "$From",
-          name: "$Person Name",
-          link: "$Link",
-          dept: "$Department",
-          planned: { $convert: { input: "$Total TODAY Activities (Planned)", to: "double", onError: 0, onNull: 0 } },
-          actual: { $convert: { input: "$TOTAL Activities done (Actual)", to: "double", onError: 0, onNull: 0 } },
-          late: { $convert: { input: "$Activities Late Done", to: "double", onError: 0, onNull: 0 } },
-          onTime: { $convert: { input: "$Activities done -On time", to: "double", onError: 0, onNull: 0 } },
-          pending: { $convert: { input: "$PENDING ACTIVITES", to: "double", onError: 0, onNull: 0 } },
-          score: { $convert: { input: "$SCORING", to: "double", onError: 0, onNull: 0 } },
-          week: "$Week",
-          monthYear: "$Month & Year",
-          quarter: "$Quarter",
-          active: "$ACTIVE / NOT ACTIVE",
-          year: "$Year",
-        },
-      },
-    ], { allowDiskUse: true }).toArray();
-
-    for (const r of rows) r.date = cleanDate(r.date);
-
-    console.log(`getData: ${rows.length} rows in ${Date.now() - t0}ms`);
-    res.json({ ok: true, rows });
-  } catch (e) {
-    res.json({ ok: false, error: e.message });
-  }
-});
+app.post("/getData", (req, res) => dataStore.handleGetData(req, res));
 
 /* ----------------------------------------------------------------
    AUTH ENDPOINTS
@@ -280,6 +227,7 @@ async function runSheetSync(by) {
   } finally {
     syncState.running = false;
   }
+  dataStore.refresh(); // new data for the dashboard and the AI chat
   return true;
 }
 
@@ -340,6 +288,7 @@ client.connect().then(async () => {
   db = client.db(DB_NAME);
   await seedAdmin();
   await ensureIndexes();
+  dataStore.start(); // loads in the background
   app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
   if (SYNC_INTERVAL_HOURS > 0) {
     setInterval(() => runSheetSync("auto"), SYNC_INTERVAL_HOURS * 3600 * 1000);

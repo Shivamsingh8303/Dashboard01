@@ -3,6 +3,11 @@ import EmployeeEmails from "./EmployeeEmails";
 import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
+import ChatPanel from "./assistant/ChatPanel";
+import {
+  SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
+  normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
+} from "./kpi";
 import {
   LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer, Cell
@@ -97,133 +102,11 @@ const DEPARTMENTS = [
 
 const DAY = 86400000;
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-// Score filter bands - applied to each employee's overall score for the selected filters/date range.
-// Closer to 0 = better. Scores above 0 count as "Best".
-const SCORE_BANDS = [
-  { id: "b1", label: "0 to -10 (Best)", test: (s) => s >= -10 },
-  { id: "b2", label: "-10 to -30", test: (s) => s < -10 && s >= -30 },
-  { id: "b3", label: "-30 to -60", test: (s) => s < -30 && s >= -60 },
-  { id: "b4", label: "-60 to -100", test: (s) => s < -60 && s >= -100 },
-  { id: "b5", label: "Below -100 (Worst)", test: (s) => s < -100 },
-];
-
-// Build monthly trend from a (date-filtered) set of rows.
-function monthlyFrom(rows) {
-  const map = {};
-  rows.forEach((row) => {
-    // Prefer the real "Month & Year" field ("04/2024"); fall back to a valid date.
-    let y, mo;
-    const my = String(row.monthYear || "").match(/^(\d{1,2})\/(\d{4})$/);
-    if (my) { mo = +my[1] - 1; y = +my[2]; }
-    else if (row.date instanceof Date && !isNaN(row.date)) { y = row.date.getFullYear(); mo = row.date.getMonth(); }
-    else return; // no usable month
-    if (mo < 0 || mo > 11 || y < 2000) return;
-    const key = `${y}-${mo}`;
-    const m = (map[key] ||= {
-      key, y, mo,
-      planned: 0, actual: 0, onTime: 0, late: 0, scoreSum: 0, n: 0
-    });
-    m.planned += row.planned; m.actual += row.actual;
-    m.onTime += row.onTime; m.late += row.late; m.scoreSum += row.score; m.n++;
-  });
-  return Object.values(map)
-    .sort((a, b) => a.y - b.y || a.mo - b.mo)
-    .map((m) => ({
-      key: m.key, y: m.y, mo: m.mo,
-      month: `${MONTHS[m.mo]} '${String(m.y).slice(2)}`,
-      score: calcScore(m.planned, m.onTime, m.late),
-      activities: m.actual,
-      completion: m.planned ? +((m.actual / m.planned) * 100).toFixed(1) : 0,
-    }));
-}
-
-// Build yearly trend from a (date-filtered) set of rows.
-function yearlyFrom(rows) {
-  const map = {};
-  rows.forEach((row) => {
-    // Prefer the real "Year" field (2024); fall back to monthYear, then a valid date.
-    let y = parseInt(String(row.year || "").trim(), 10);
-    if (!(y >= 2000 && y <= 2100)) {
-      const my = String(row.monthYear || "").match(/\/(\d{4})$/);
-      if (my) y = +my[1];
-      else if (row.date instanceof Date && !isNaN(row.date)) y = row.date.getFullYear();
-      else return;
-    }
-    if (!(y >= 2000 && y <= 2100)) return;
-    const a = (map[y] ||= { year: `${y}`, planned: 0, actual: 0, onTime: 0, late: 0, scoreSum: 0, n: 0 });
-    a.planned += row.planned; a.actual += row.actual;
-    a.onTime += row.onTime; a.late += row.late; a.scoreSum += row.score; a.n++;
-  });
-  return Object.values(map)
-    .sort((a, b) => +a.year - +b.year)
-    .map((a) => ({
-      year: a.year,
-      score: calcScore(a.planned, a.onTime, a.late),
-      productivity: a.planned ? +((a.actual / a.planned) * 100).toFixed(1) : 0,
-      activities: a.actual,
-    }));
-}
-
-/* Aggregate per-employee performance within a set of rows (e.g. one month/year). */
-function employeesFrom(rows) {
-  const map = {};
-  rows.forEach((r) => {
-    const e = (map[r.name] ||= {
-      id: r.name, name: r.name, dept: r.dept, active: r.active,
-      planned: 0, actual: 0, onTime: 0, late: 0, pending: 0, scoreSum: 0, n: 0
-    });
-    e.planned += r.planned; e.actual += r.actual; e.onTime += r.onTime;
-    e.late += r.late; e.pending += r.pending; e.scoreSum += r.score; e.n++;
-    e.active = r.active;
-  });
-  return Object.values(map)
-    .map((e) => ({ ...e, score: calcScore(e.planned, e.onTime, e.late) }))
-    .sort((a, b) => b.score - a.score); // high score = best
-}
-
 /* ----------------------------------------------------------------
    HELPERS
 ----------------------------------------------------------------- */
 const fmt = (n) => n.toLocaleString("en-US");
 
-// Looker Studio scoring formula:
-// if SUM(Planned)=0 -> 0
-// else ((SUM(OnTime) + SUM(Late)*0.5) / SUM(Planned) - 1) * 100
-function calcScore(planned, onTime, late) {
-  if (!planned) return 0;
-  return +(((onTime + late * 0.5) / planned - 1) * 100).toFixed(2);
-}
-
-// Parse a date that may arrive as a Date, ISO string, YYYY-MM-DD, or DD/MM/YYYY.
-// Rejects plain day-numbers ("1","2","309") and junk so bad years (0001, 100-310) never form.
-function parseDate(v) {
-  if (v instanceof Date) return isNaN(v) ? new Date(NaN) : v;
-  const s = String(v ?? "").trim();
-  if (!s) return new Date(NaN);
-  // DD/MM/YYYY  (raw sheet "From" format) — check FIRST since it's the real source
-  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) {
-    const d = new Date(+m[3], +m[2] - 1, +m[1]);
-    return d.getFullYear() === +m[3] ? d : new Date(NaN);
-  }
-  // DD-MM-YYYY
-  m = s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
-  // YYYY-MM-DD  (optionally with time, e.g. Mongo ISODate "2024-04-01T00:00:00Z")
-  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
-  // Plain number like "1","2","309" (the old day-count column) is NOT a date.
-  if (/^\d{1,4}$/.test(s)) return new Date(NaN);
-  // Last resort: let Date try, but reject anything before year 2000.
-  const d = new Date(s);
-  if (isNaN(d) || d.getFullYear() < 2000) return new Date(NaN);
-  return d;
-}
-const pad = (n) => String(n).padStart(2, "0");
-const toKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const fmtDate = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 // RAG scoring — reversed scale: LOWER score = good (Green), HIGHER score = bad (Red).
 // Thresholds are computed from the actual data range so colors always spread,
 // whether scores run 0..100, -45..100, or -250..0 (your real sheet values).
@@ -988,40 +871,6 @@ export default function App() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // Clean one raw row. Supports compact arrays [date,name,dept,planned,actual,late,onTime,pending,score,week,monthYear,quarter,active,year]
-  // and objects from the Node backend (toFrontendRow shape).
-  const normalizeRow = (x, i) => {
-    // Map compact array -> object first
-    const o = Array.isArray(x) ? {
-      date: x[0], name: x[1], dept: x[2], planned: x[3], actual: x[4],
-      late: x[5], onTime: x[6], pending: x[7], score: x[8], week: x[9],
-      monthYear: x[10], quarter: x[11], active: x[12], year: x[13],
-    } : x;
-    let score = Number(o.score);
-    if (!isFinite(score) || Math.abs(score) > 100000) score = 0;
-    score = Math.round(score * 100) / 100;
-    const rawStatus = String(o.active || "").trim();
-    const lc = rawStatus.toLowerCase();
-    let status;
-    if (lc === "") status = "Blank";
-    else if (lc.includes("n/a") || lc === "#n/a") status = "#N/A";
-    else if (lc.includes("inactive") || lc.includes("not")) status = "Inactive";
-    else if (lc.includes("active")) status = "Active";
-    else status = rawStatus;
-    return {
-      id: i, name: String(o.name || "").trim(), link: String(o.link || "").trim(), dept: String(o.dept || "").trim(),
-      // "date" already comes from the backend's "From" field (the real date).
-      date: parseDate(o.date),
-      planned: Number(o.planned) || 0, actual: Number(o.actual) || 0,
-      onTime: Number(o.onTime) || 0, late: Number(o.late) || 0,
-      pending: Number(o.pending) || 0, score, active: status,
-      week: String(o.week || "").trim(),
-      monthYear: String(o.monthYear || "").trim(),
-      quarter: String(o.quarter || "").trim(),
-      year: String(o.year || "").trim(),
-    };
-  };
-
   // ---- NEW FEATURE STATE (additive, does not affect existing logic) ----
   const [lastUpdated, setLastUpdated] = useState(null);   // time of last data load
   const [refreshing, setRefreshing] = useState(false);    // manual refresh spinner
@@ -1029,11 +878,19 @@ export default function App() {
   const [showTop, setShowTop] = useState(false);          // back-to-top button
   const [nowTick, setNowTick] = useState(Date.now());     // re-render "x min ago"
 
+  const dataVersion = useRef("");                         // version of the rows already loaded
+  const applyData = (r) => {
+    if (!r.ok || !r.rows) return; // failed, or nothing changed since the last load
+    const rs = r.rows.map(normalizeRow).filter((x) => x.name);
+    dataVersion.current = r.version || "";
+    setDoerLinks(rs); setRows(rs);
+  };
+
   // Reusable loader used by initial load, auto-refresh, and the manual button.
   const refreshData = (manual = false) => {
     if (manual) setRefreshing(true);
-    return api("getData", { fresh: true }).then((r) => {
-      if (r.ok && r.rows) { const rs = r.rows.map(normalizeRow).filter((x) => x.name); setDoerLinks(rs); setRows(rs); }
+    return api("getData", { fresh: true, version: dataVersion.current }).then((r) => {
+      applyData(r);
       setLastUpdated(Date.now());
       if (manual) setRefreshing(false);
     }).catch(() => { if (manual) setRefreshing(false); });
@@ -1046,7 +903,7 @@ export default function App() {
     if (!user || rows.length) return;
     setLoading(true);
     api("getData").then((r) => {
-      if (r.ok && r.rows) { const rs = r.rows.map(normalizeRow).filter((x) => x.name); setDoerLinks(rs); setRows(rs); }
+      applyData(r);
       setLastUpdated(Date.now());
       setLoading(false);
     });
@@ -1067,7 +924,7 @@ export default function App() {
     return [...set].sort((a, b) => a.localeCompare(b));
   }, [rows]);
 
-  // Auto-refresh every 5 minutes (fresh=true bypasses any server cache)
+  // Auto-refresh every 5 minutes (fresh=true makes the server check for newer data; unchanged rows are not sent again)
   useEffect(() => {
     if (!user) return;
     const id = setInterval(() => { refreshData(false); }, 5 * 60 * 1000);
@@ -1234,51 +1091,14 @@ export default function App() {
     else { setAdminMsg(r.error || "Delete failed"); setAdminBusy(false); }
   };
 
-  const filtered = useMemo(() => {
-    const s = dateRange.start ? new Date(dateRange.start.getFullYear(), dateRange.start.getMonth(), dateRange.start.getDate()) : null;
-    const e = dateRange.end ? new Date(dateRange.end.getFullYear(), dateRange.end.getMonth(), dateRange.end.getDate(), 23, 59, 59) : null;
-    const deptSet = new Set(fDept.map((d) => d.toUpperCase()));
-    const base = rows.filter((r) => {
-      const validDate = r.date instanceof Date && !isNaN(r.date);
-      return (!fDept.length || deptSet.has(String(r.dept).toUpperCase())) &&
-        (!fStatus.length || fStatus.includes(r.active)) &&
-        (!s || (validDate && r.date >= s)) && (!e || (validDate && r.date <= e)) &&
-        (!search || r.name.toLowerCase().includes(search.toLowerCase()) ||
-          r.dept.toLowerCase().includes(search.toLowerCase()));
-    });
-    // Score filter: score is per employee (same formula as the table), so compute it per person first.
-    let band = SCORE_BANDS.find((b) => b.id === fScore);
-    if (fScore === "custom") {
-      const a = scoreMin === "" ? -Infinity : Number(scoreMin);
-      const b = scoreMax === "" ? Infinity : Number(scoreMax);
-      const lo = Math.min(a, b), hi = Math.max(a, b); // works whichever box holds the bigger number
-      band = (scoreMin === "" && scoreMax === "") || isNaN(lo) || isNaN(hi) ? null
-        : { test: (s) => s >= lo && s <= hi };
-    }
-    if (!band) return base;
-    const agg = {};
-    base.forEach((r) => {
-      const a = (agg[r.name] ||= { planned: 0, onTime: 0, late: 0 });
-      a.planned += r.planned; a.onTime += r.onTime; a.late += r.late;
-    });
-    const keep = new Set(Object.keys(agg).filter((k) => band.test(calcScore(agg[k].planned, agg[k].onTime, agg[k].late))));
-    return base.filter((r) => keep.has(r.name));
-  }, [rows, fDept, fStatus, fScore, scoreMin, scoreMax, dateRange, search]);
+  const filtered = useMemo(
+    () => filterRows(rows, { dept: fDept, status: fStatus, score: fScore, scoreMin, scoreMax, start: dateRange.start, end: dateRange.end, search }),
+    [rows, fDept, fStatus, fScore, scoreMin, scoreMax, dateRange, search]
+  );
 
   // Per-person aggregation (rows are daily records) for table + leaderboard
   const empAgg = useMemo(() => {
-    const map = {};
-    filtered.forEach((r) => {
-      const e = (map[r.name] ||= {
-        id: r.name, name: r.name, link: "", dept: r.dept, active: r.active,
-        planned: 0, actual: 0, onTime: 0, late: 0, pending: 0, scoreSum: 0, n: 0
-      });
-      if (/^https?:\/\//i.test(r.link || "") || !e.link) e.link = r.link;
-      e.planned += r.planned; e.actual += r.actual; e.onTime += r.onTime;
-      e.late += r.late; e.pending += r.pending; e.scoreSum += r.score; e.n++;
-      e.active = r.active;
-    });
-    const list = Object.values(map).map((e) => ({ ...e, score: calcScore(e.planned, e.onTime, e.late) }));
+    const list = aggregateEmployees(filtered);
     setRagRange(list.map((e) => e.score)); // calibrate RAG colors to actual range
     return list;
   }, [filtered]);
@@ -1410,52 +1230,12 @@ export default function App() {
   }, [scoreSummary, scoreSort]);
 
   // KPIs
-  const kpis = useMemo(() => {
-    const byPerson = {};
-    filtered.forEach((r) => { (byPerson[r.name] ||= { active: r.active }).active = r.active; });
-    const people = Object.keys(byPerson);
-    const total = people.length;
-    const active = people.filter((p) => byPerson[p].active === "Active").length;
-    const records = filtered.length;
-    const planned = filtered.reduce((s, r) => s + r.planned, 0);
-    const actual = filtered.reduce((s, r) => s + r.actual, 0);
-    const pending = filtered.reduce((s, r) => s + r.pending, 0);
-    const avg = records ? filtered.reduce((s, r) => s + r.score, 0) / records : 0;
-    return {
-      total, active, inactive: total - active, records, planned, actual, pending,
-      avg: avg.toFixed(2),
-      completion: planned ? ((actual / planned) * 100).toFixed(1) : "0",
-      productivity: (50 + avg).toFixed(1),
-      efficiency: planned ? (((actual - pending) / planned) * 100).toFixed(1) : "0",
-    };
-  }, [filtered]);
+  const kpis = useMemo(() => kpiTotals(filtered), [filtered]);
 
   const sp = (n) => Array.from({ length: 10 }, (_, i) => 40 + Math.sin(i + n) * 25 + n * 3);
 
   // dept aggregation
-  const deptAgg = useMemo(() => {
-    const map = {};
-    filtered.forEach((r) => {
-      const d = (map[r.dept] ||= { dept: r.dept, count: 0, score: 0, planned: 0, actual: 0, pending: 0, onTime: 0, late: 0 });
-      d.count++; d.score += r.score; d.planned += r.planned; d.actual += r.actual;
-      d.pending += r.pending; d.onTime += r.onTime; d.late += r.late;
-    });
-    // Highest and lowest scoring doer per department (only doers with planned work).
-    const best = {}, worst = {};
-    empAgg.forEach((e) => {
-      if (!e.planned || !map[e.dept]) return;
-      if (!best[e.dept] || e.score > best[e.dept].score) best[e.dept] = e;
-      if (!worst[e.dept] || e.score < worst[e.dept].score) worst[e.dept] = e;
-    });
-    return Object.values(map).map((d) => ({
-      ...d, avg: calcScore(d.planned, d.onTime, d.late),
-      top: best[d.dept] || null,
-      low: worst[d.dept] || null,
-      completion: d.planned ? +((d.actual / d.planned) * 100).toFixed(1) : 0,
-      onTimePct: d.actual ? +((d.onTime / d.actual) * 100).toFixed(1) : 0,
-      latePct: d.actual ? +((d.late / d.actual) * 100).toFixed(1) : 0,
-    })).sort((a, b) => b.avg - a.avg);
-  }, [filtered, empAgg]);
+  const deptAgg = useMemo(() => aggregateDepartments(filtered, empAgg), [filtered, empAgg]);
 
   // One doer per department: highest scorer list and lowest scorer list (separate reports).
   const scorerRows = (key) => deptAgg.filter((d) => d[key]).map((d) => ({ ...d[key], dept: d.dept }));
@@ -3097,6 +2877,12 @@ export default function App() {
               )}
             </>
           )}
+          {/* AI assistant: sits above the Login and back-to-top buttons */}
+          <ChatPanel t={t} apiUrl={API_URL} page={tab} bottom={24 + (user.guest ? 56 : 0) + (showTop ? 56 : 0)}
+            filters={{
+              dept: fDept, status: fStatus, score: fScore, scoreMin, scoreMax, search,
+              start: dateRange.start ? fmtDate(dateRange.start) : "", end: dateRange.end ? fmtDate(dateRange.end) : ""
+            }} />
           {/* NEW: back-to-top button */}
           {showTop && (
             <button className={user.guest ? "lk-back-top lk-up" : "lk-back-top"} onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
