@@ -19,7 +19,7 @@ import {
   ChevronUp, ChevronDown, ArrowUpDown, Menu, ChevronLeft, ChevronRight,
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Phone, AtSign, Check,
-  Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn
+  Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
@@ -991,6 +991,7 @@ export default function App() {
   // filters
   const [fDept, setFDept] = useState([]);
   const [openDept, setOpenDept] = useState(null); // Department Score: row showing its rolled-out systems
+  const [allSystemsOpen, setAllSystemsOpen] = useState(false); // Department Score: every department's systems together
   const [fStatus, setFStatus] = useState([]);
   const [fScore, setFScore] = useState(""); // "" = All Scores, otherwise a SCORE_BANDS id, or "custom"
   const [scoreMin, setScoreMin] = useState(""); // custom range: typed by the user, "" = no limit
@@ -2184,7 +2185,23 @@ export default function App() {
           {/* TAB CONTENT */}
           {tab === "dept" && (
             <>
-              <Panel t={t} title="Department Performance Ranking" style={{ padding: 0 }}>
+              <Panel t={t} title="Department Performance Ranking" style={{ padding: 0 }} action={
+                <button onClick={() => setAllSystemsOpen(!allSystemsOpen)} aria-expanded={allSystemsOpen}
+                  title={allSystemsOpen ? "Hide all systems" : "Show the systems of all departments"}
+                  style={{
+                    display: "flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 20, cursor: "pointer",
+                    border: `1px solid ${allSystemsOpen ? t.primary : t.border}`, background: allSystemsOpen ? `${t.primary}1A` : t.card,
+                    color: t.primary, fontSize: 13, fontWeight: 600, fontFamily: "inherit"
+                  }}>
+                  <Layers size={16} /> All systems
+                  <ChevronDown size={15} style={{ transform: allSystemsOpen ? "rotate(180deg)" : "none", transition: ".2s" }} />
+                </button>
+              }>
+                {allSystemsOpen && (
+                  <div style={{ marginBottom: 18, border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
+                    <DepartmentSystems all api={api} t={t} />
+                  </div>
+                )}
                 <div className="lk-scroll" style={{ overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                     <thead><tr>
