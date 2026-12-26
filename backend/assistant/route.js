@@ -1,9 +1,10 @@
 // POST /assistant/chat -> one JSON object per line, sent as soon as it is ready:
-//   {t:"status"} {t:"text",v} {t:"reset"} {t:"done",kind,sources,asOf,table,suggestions} {t:"error",code,message}
+//   {t:"status"} {t:"text",v} {t:"reset"} {t:"done",kind,sources,asOf,table,chart,suggestions} {t:"error",code,message}
 import { config } from "./config.js";
 import { cleanFilters, createFunctions, describeFilters, describePeriod, todayIST } from "./functions.js";
 import { parseQuick, quickAnswer } from "./quick.js";
 import { createScript } from "./script.js";
+import { chartFromResult, chartFromTable, withoutChartWords } from "./chart.js";
 import { askGemini, AiError, systemPrompt } from "./gemini.js";
 import { fmtDate } from "../kpi.js";
 
@@ -63,21 +64,21 @@ export default function registerAssistantRoutes(app, store, { ai } = {}) {
         if (!quick) return false;
         log.functions = [quick.fn];
         onText(quick.text);
-        send({ t: "done", kind: "data", sources: [quick.meta], asOf: data.asOf });
+        send({ t: "done", kind: "data", sources: [quick.meta], asOf: data.asOf, table: quick.table, chart: quick.chart || undefined });
         return true;
       };
       const common = parseQuick(question);
       const filtered = describeFilters(filters) !== "none" || Boolean(filters.start || filters.end);
-      if (common && (filtered || !common.args.period) && sendQuick(common)) return;
+      if (common && !common.late && (filtered || !common.args.period) && sendQuick(common)) return;
 
       // 2. Ready-made answers. null means they are not sure.
       const name = typeof b.name === "string" ? b.name.replace(/[^\p{L}\p{M} .'-]/gu, "").trim().slice(0, 40) : ""; // for greetings only
-      const ready = await script(question, { name, hasAi: Boolean(ai || process.env.GEMINI_API_KEY) });
+      const ready = await script(withoutChartWords(question) || question, { name, hasAi: Boolean(ai || process.env.GEMINI_API_KEY) });
       if (ready) {
         Object.assign(log, { model: "script", functions: [ready.intent] });
         onText(ready.text);
         const sources = ready.table ? [{ source: "Scoring data", period: "as written in the answer", filters: filtered ? "screen filters not used" : "none" }] : [];
-        send({ t: "done", kind: ready.table ? "data" : "script", sources, asOf: data.asOf, table: ready.table, suggestions: ready.suggestions });
+        send({ t: "done", kind: ready.table ? "data" : "script", sources, asOf: data.asOf, table: ready.table, chart: chartFromTable(ready.table, ready.intent) || undefined, suggestions: ready.suggestions });
         return;
       }
       if (common && sendQuick(common)) return;
@@ -101,7 +102,7 @@ export default function registerAssistantRoutes(app, store, { ai } = {}) {
       const out = await askGemini({ question, history, prompt, run, signal: stop.signal, onText, onReset: () => { delete log.ms.firstText; send({ t: "reset" }); }, ai });
       Object.assign(log, { functions: out.functions, model: out.model, calls: out.calls });
       const sources = [...new Map(out.results.filter((r) => r.meta).map((r) => [JSON.stringify(r.meta), r.meta])).values()];
-      send({ t: "done", kind: sources.length ? "data" : out.functions.length ? "clarify" : "general", sources, asOf: data.asOf });
+      send({ t: "done", kind: sources.length ? "data" : out.functions.length ? "clarify" : "general", sources, asOf: data.asOf, chart: out.results.map((r, i) => chartFromResult(out.functions[i], r)).find(Boolean) });
     } catch (e) {
       if (stop.signal.aborted) log.stopped = true;
       else {

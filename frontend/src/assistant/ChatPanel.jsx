@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, X, Send, Square, Copy, Check, RotateCcw, Trash2, Mic, Volume2, VolumeX } from "lucide-react";
+import ChatChart from "./ChatChart";
 import { askAssistant } from "./chatApi";
 import { VOICE_LANGS, canListen, listen, createSpeaker } from "./voice";
 
-const SUGGESTIONS = ["Today's summary", "Lowest score department", "Total pending", "Top 5 employees"];
+const SUGGESTIONS = ["Today's summary", "Lowest score department", "Monthly trend", "Total pending", "Top 5 employees"];
 const MAX = 500;
 let nextId = 1;
 const saved = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -46,6 +47,23 @@ function ResultTable({ t, table }) {
         ))}</tbody>
       </table>
     </div>
+  );
+}
+
+// A chart with a table view behind it, or just the table when there is nothing to draw.
+function Result({ t, m }) {
+  const [view, setView] = useState("Chart");
+  if (!m.chart) return m.table ? <ResultTable t={t} table={m.table} /> : null;
+  const table = m.table || { columns: ["Name", m.chart.metric], rows: m.chart.points.map((p) => [p.x, p.s]) };
+  return (
+    <>
+      <div style={{ display: "flex", gap: 4, marginTop: 10 }}>
+        {["Chart", "Table"].map((v) => (
+          <button key={v} onClick={() => setView(v)} aria-pressed={view === v} style={{ ...iconBtn(t, view === v ? t.primary : t.sub), padding: "0 12px", background: view === v ? t.card : "transparent", border: `1px solid ${view === v ? t.border : "transparent"}` }}>{v}</button>
+        ))}
+      </div>
+      {view === "Chart" ? <ChatChart t={t} chart={m.chart} /> : <ResultTable t={t} table={table} />}
+    </>
   );
 }
 
@@ -103,7 +121,7 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
         onEvent: (e) => {
           if (e.t === "text") { answer += e.v; patch((m) => ({ text: m.text + e.v, state: "stream" })); speak(false); }
           else if (e.t === "reset") { answer = ""; speaker.current.stop(); patch({ text: "", state: "wait" }); }
-          else if (e.t === "done") { patch({ state: "done", kind: e.kind, sources: e.sources, asOf: e.asOf, table: e.table, suggestions: e.suggestions }); speak(true); }
+          else if (e.t === "done") { patch({ state: "done", kind: e.kind, sources: e.sources, asOf: e.asOf, table: e.table, chart: e.chart, suggestions: e.suggestions }); speak(true); }
           else if (e.t === "error") patch({ state: "error", error: e.message });
         },
       });
@@ -178,12 +196,12 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
         {msgs.map((m) => m.role === "user" ? (
           <div key={m.id} style={{ alignSelf: "flex-end", maxWidth: "85%", padding: "9px 13px", borderRadius: 14, background: `${t.primary}22`, fontSize: 13.5, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.text}</div>
         ) : (
-          <div key={m.id} style={{ alignSelf: "flex-start", maxWidth: "94%", minWidth: 0, ...(m.table ? { width: "94%" } : {}) }}>
+          <div key={m.id} style={{ alignSelf: "flex-start", maxWidth: "94%", minWidth: 0, ...(m.table || m.chart ? { width: "94%" } : {}) }}>
             <div style={{ padding: "10px 13px", borderRadius: 14, background: t.hover, fontSize: 13.5, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
               {m.state === "wait" ? <span style={{ color: t.sub }}>Checking data...</span> : m.text}
               {m.state === "error" && <div role="alert" style={{ color: t.danger, marginTop: m.text ? 8 : 0 }}>{m.error}</div>}
               {m.state === "stopped" && <div style={{ color: t.sub, marginTop: m.text ? 8 : 0 }}>Stopped</div>}
-              {m.table && <ResultTable t={t} table={m.table} />}
+              <Result t={t} m={m} />
               {m.state === "done" && <Sources t={t} m={m} />}
             </div>
             {m.state !== "wait" && m.state !== "stream" && (
