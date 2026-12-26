@@ -263,12 +263,14 @@ export function createFunctions(store, screenFilters, now = todayIST()) {
     getTrend(a) {
       const by = pick(a.by, ["month", "year"], "month");
       const sel = select(a, by === "month" ? "Monthly Analytics" : "Yearly Analytics");
+      const dated = a.period || a.from || sel.f.end; // no end date: stop at the current month or year
       const list = by === "month"
-        ? monthlyFrom(sel.rows).filter((m) => a.period || sel.f.end || m.y < now.getFullYear() || (m.y === now.getFullYear() && m.mo <= now.getMonth()))
+        ? monthlyFrom(sel.rows).filter((m) => dated || m.y < now.getFullYear() || (m.y === now.getFullYear() && m.mo <= now.getMonth()))
+          .filter((m) => m.activities || m.score) // a month with no planned work has no score
           .map((m) => ({ period: m.month, score: m.score, completed: nf(m.activities), completionRate: pct(m.completion) }))
-        : yearlyFrom(sel.rows).map((y) => ({ period: y.year, score: y.score, completed: nf(y.activities), completionRate: pct(y.productivity) }));
-      if (!a.period && !sel.f.end) delete sel.meta.note; // later periods were left out above
-      return done(sel, { scoreMeaning: WEIGHTED, rows: list.slice(-config.maxRows) });
+        : yearlyFrom(sel.rows).filter((y) => dated || Number(y.year) <= now.getFullYear()).filter((y) => y.activities || y.score).map((y) => ({ period: y.year, score: y.score, completed: nf(y.activities), completionRate: pct(y.productivity) }));
+      if (!dated && sel.meta.note) sel.meta.note = `The current ${by} includes work planned until the ${by} ends`; // later periods were left out above
+      return done(sel, { scoreMeaning: WEIGHTED, by, rows: list.slice(-config.maxRows) });
     },
     searchRecords(a) {
       const sel = select(a, "Daily records");
