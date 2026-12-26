@@ -845,7 +845,7 @@ function LoginPage({ onLogin, onBack }) {
    MAIN APP
 ----------------------------------------------------------------- */
 // Login page is skipped for now: the dashboard opens as a view-only guest.
-// Admin tools stay behind "Admin login" in the user menu.
+// Admin tools stay behind "Login" in the user menu.
 const GUEST = { username: "guest", fullName: "Guest", email: "View only", role: "Viewer", guest: true };
 
 export default function App() {
@@ -1675,8 +1675,6 @@ export default function App() {
           .lk-modal-actions{display:grid!important;grid-template-columns:1fr 1fr!important}
           .lk-modal-actions button{width:100%!important;min-height:44px}
           .lk-back-top{right:12px!important;bottom:12px!important;width:42px!important;height:42px!important}
-          .lk-back-top.lk-up{bottom:66px!important}
-          .lk-login-fab{right:12px!important;bottom:12px!important}
         }
 
         /* Small phones */
@@ -1695,6 +1693,7 @@ export default function App() {
         @media(max-width:360px){
           .lk-main,.lk-titlebar,.lk-header{padding-left:9px!important;padding-right:9px!important}
           .lk-header-actions button{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:0!important}
+          .lk-header-actions .lk-user-pop button{width:100%!important;height:auto!important;min-height:44px!important;padding:12px 16px!important}
           .lk-kpi-card{padding:13px!important}
         }
         .lk-score-table-wrap {
@@ -2024,7 +2023,7 @@ export default function App() {
               {dark ? <Sun size={17} /> : <Moon size={17} />}
             </button>
             <div style={{ position: "relative" }}>
-              <button onClick={() => setUserMenu(!userMenu)} style={{
+              <button onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} aria-label={user.guest ? "Account: login" : "Account: logout"} title={user.guest ? "Login" : "Account and logout"} style={{
                 display: "flex", alignItems: "center", gap: 8,
                 border: "none", background: "transparent", cursor: "pointer", padding: 0
               }}>
@@ -2056,11 +2055,11 @@ export default function App() {
                     <button onClick={() => { setUser(user.guest ? null : GUEST); setUserMenu(false); }} style={{
                       width: "100%",
                       display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", border: "none",
-                      background: "transparent", cursor: "pointer", color: t.danger, fontSize: 13.5, fontWeight: 500
+                      background: "transparent", cursor: "pointer", color: user.guest ? t.primary : t.danger, fontSize: 13.5, fontWeight: 500
                     }}
                       onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                       onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                      <LogOut size={16} /> {user.guest ? "Admin login" : "Sign out"}
+                      {user.guest ? <><LogIn size={16} /> Login</> : <><LogOut size={16} /> Logout</>}
                     </button>
                   </div>
                 </>
@@ -2894,36 +2893,23 @@ export default function App() {
               )}
             </>
           )}
-          {/* AI assistant: sits above the Login and back-to-top buttons */}
-          <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.guest ? "" : user.fullName} bottom={24 + (user.guest ? 56 : 0) + (showTop ? 56 : 0)}
+          {/* AI assistant: sits above the back-to-top button */}
+          <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.guest ? "" : user.fullName} bottom={24 + (showTop ? 56 : 0)}
             filters={{
               dept: fDept, status: fStatus, score: fScore, scoreMin, scoreMax, search,
               start: dateRange.start ? fmtDate(dateRange.start) : "", end: dateRange.end ? fmtDate(dateRange.end) : ""
             }} />
           {/* NEW: back-to-top button */}
           {showTop && (
-            <button className={user.guest ? "lk-back-top lk-up" : "lk-back-top"} onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            <button className="lk-back-top" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
               title="Back to top"
               style={{
-                position: "fixed", bottom: user.guest ? 80 : 24, right: 24,
+                position: "fixed", bottom: 24, right: 24,
                 width: 44, height: 44, borderRadius: "50%", border: "none", cursor: "pointer",
                 background: t.primary, color: "#fff", boxShadow: "0 6px 20px rgba(26,115,232,.4)",
                 display: "grid", placeItems: "center", zIndex: 40, animation: "popIn .2s both"
               }}>
               <ArrowUp size={20} />
-            </button>
-          )}
-          {/* Guest mode: login button, bottom-right */}
-          {user.guest && (
-            <button className="lk-login-fab" onClick={() => { setUserMenu(false); setUser(null); }}
-              title="Log in for admin tools"
-              style={{
-                position: "fixed", bottom: 24, right: 24, zIndex: 40,
-                display: "flex", alignItems: "center", gap: 7, padding: "11px 18px", borderRadius: 24,
-                border: "none", cursor: "pointer", background: t.primary, color: "#fff",
-                fontSize: 13.5, fontWeight: 600, boxShadow: "0 6px 20px rgba(26,115,232,.4)"
-              }}>
-              <LogIn size={16} /> Login
             </button>
           )}
         </main>

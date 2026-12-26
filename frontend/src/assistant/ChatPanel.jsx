@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, X, Send, Square, Copy, Check, RotateCcw, Trash2 } from "lucide-react";
+import { MessageCircle, X, Send, Square, Copy, Check, RotateCcw, Trash2, Mic, Volume2, VolumeX } from "lucide-react";
 import { askAssistant } from "./chatApi";
+import { VOICE_LANGS, canListen, listen, createSpeaker } from "./voice";
 
 const SUGGESTIONS = ["Today's summary", "Lowest score department", "Total pending", "Top 5 employees"];
 const MAX = 500;
 let nextId = 1;
+const saved = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const save = (key, v) => { try { localStorage.setItem(key, v); } catch { /* storage blocked: keep it for this visit only */ } };
 
 const asOfText = (iso) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -52,24 +55,44 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
   const [input, setInput] = useState("");
   const [copied, setCopied] = useState(null);
   const ctrl = useRef(null), listRef = useRef(null), inputRef = useRef(null), fabRef = useRef(null), stick = useRef(true);
+  const [voice] = useState(canListen);
+  const [lang, setLang] = useState(() => VOICE_LANGS.find(([l]) => l === saved("bsm-voice-lang"))?.[0] || "en-IN");
+  const [muted, setMuted] = useState(() => saved("bsm-voice-muted") === "1");
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [voiceNote, setVoiceNote] = useState("");
+  const mic = useRef(null), speaker = useRef(null), latest = useRef({});
+  latest.current = { msgs, muted };
   const busy = msgs.some((m) => m.state === "wait" || m.state === "stream");
 
   const last = msgs.at(-1);
   const chips = last?.state === "done" && last.suggestions?.length ? last.suggestions : SUGGESTIONS;
 
-  useEffect(() => () => ctrl.current?.abort(), []);
+  useEffect(() => {
+    speaker.current = createSpeaker({
+      onSpeaking: setSpeaking,
+      onNoVoice: (l) => setVoiceNote(`This device has no ${l} voice, so the answer is shown as text only.`),
+    });
+    const quiet = () => { mic.current?.cancel(); speaker.current.stop(); };
+    window.addEventListener("pagehide", quiet);
+    return () => { window.removeEventListener("pagehide", quiet); quiet(); ctrl.current?.abort(); };
+  }, []);
   useEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
   useEffect(() => { // follow the answer unless the user scrolled up
     if (open && stick.current && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [msgs, open]);
 
-  const close = () => { setOpen(false); setTimeout(() => fabRef.current?.focus(), 0); };
+  const cancelMic = () => { mic.current?.cancel(); mic.current = null; setListening(false); };
+  const close = () => { cancelMic(); speaker.current.stop(); setOpen(false); setTimeout(() => fabRef.current?.focus(), 0); };
 
-  const ask = async (question, before) => {
+  const ask = async (question, before, spoken = false) => {
     const q = question.trim();
     if (!q || ctrl.current) return;
     const c = new AbortController(), id = nextId++;
     ctrl.current = c; stick.current = true;
+    cancelMic(); speaker.current.stop(); setVoiceNote("");
+    let answer = "";
+    const speak = (done) => { if (spoken && !latest.current.muted && !c.signal.aborted) speaker.current.feed(answer, done); };
     const patch = (p) => setMsgs((l) => l.map((m) => (m.id === id ? { ...m, ...(typeof p === "function" ? p(m) : p) } : m)));
     const history = before.filter((m) => m.text && m.state === "done").slice(-6).map((m) => ({ role: m.role, text: m.text }));
     setMsgs([...before, { id: nextId++, role: "user", text: q, state: "done" }, { id, role: "assistant", text: "", state: "wait", question: q }]);
@@ -78,9 +101,9 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
       await askAssistant({
         apiUrl, signal: c.signal, body: { question: q, history, page, filters, name },
         onEvent: (e) => {
-          if (e.t === "text") patch((m) => ({ text: m.text + e.v, state: "stream" }));
-          else if (e.t === "reset") patch({ text: "", state: "wait" });
-          else if (e.t === "done") patch({ state: "done", kind: e.kind, sources: e.sources, asOf: e.asOf, table: e.table, suggestions: e.suggestions });
+          if (e.t === "text") { answer += e.v; patch((m) => ({ text: m.text + e.v, state: "stream" })); speak(false); }
+          else if (e.t === "reset") { answer = ""; speaker.current.stop(); patch({ text: "", state: "wait" }); }
+          else if (e.t === "done") { patch({ state: "done", kind: e.kind, sources: e.sources, asOf: e.asOf, table: e.table, suggestions: e.suggestions }); speak(true); }
           else if (e.t === "error") patch({ state: "error", error: e.message });
         },
       });
@@ -90,8 +113,20 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
       if (ctrl.current === c) ctrl.current = null;
     }
   };
-  const stop = () => ctrl.current?.abort();
-  const clear = () => { ctrl.current?.abort(); ctrl.current = null; setMsgs([]); inputRef.current?.focus(); };
+  const stop = () => { ctrl.current?.abort(); speaker.current.stop(); };
+  const tapMic = () => {
+    if (mic.current) { mic.current.stop(); return; } // second tap: send what was heard
+    stop(); setVoiceNote(""); setInput(""); setListening(true);
+    mic.current = listen({
+      lang, onText: (s) => setInput(s.slice(0, MAX)),
+      onEnd: (s, error) => {
+        mic.current = null; setListening(false);
+        if (s) ask(s.slice(0, MAX), latest.current.msgs, true); else setVoiceNote(error);
+      },
+    });
+  };
+  const toggleMute = () => { if (!muted) speaker.current.stop(); setMuted(!muted); save("bsm-voice-muted", muted ? "0" : "1"); };
+  const clear = () => { cancelMic(); speaker.current.stop(); setVoiceNote(""); setInput(""); ctrl.current?.abort(); ctrl.current = null; setMsgs([]); inputRef.current?.focus(); };
   const retry = (m) => ask(m.question, msgs.slice(0, msgs.findIndex((x) => x.id === m.id) - 1));
   const copy = async (m) => {
     try { await navigator.clipboard.writeText(m.text); setCopied(m.id); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard blocked: nothing to do */ }
@@ -112,11 +147,26 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
     }}>
       <style>{`
         .lk-chat button:focus-visible,.lk-chat textarea:focus-visible{outline:2px solid ${t.primary};outline-offset:1px}
+        @keyframes lkMic{50%{box-shadow:0 0 0 6px ${t.danger}33}}
+        .lk-chat .lk-mic-on{animation:lkMic 1.4s ease-in-out infinite}
+        @media(prefers-reduced-motion:reduce){.lk-chat .lk-mic-on{animation:none}}
         .lk-chat button:disabled{opacity:.45;cursor:default!important}
         @media(max-width:640px){.lk-chat{inset:0!important;width:auto!important;height:100dvh!important;border:none!important;border-radius:0!important;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}}
       `}</style>
       <header style={{ display: "flex", alignItems: "center", gap: 4, padding: "10px 10px 10px 16px", borderBottom: `1px solid ${t.border}` }}>
         <h3 style={{ margin: 0, flex: 1, fontSize: 15, fontWeight: 600 }}>BSM Assistant</h3>
+        {voice && (
+          <>
+            <select value={lang} disabled={listening} aria-label="Voice language" title="Language you will speak"
+              onChange={(e) => { setLang(e.target.value); save("bsm-voice-lang", e.target.value); }}
+              style={{ height: 32, padding: "0 4px", borderRadius: 8, border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 12, fontFamily: "inherit", cursor: "pointer" }}>
+              {VOICE_LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <button onClick={toggleMute} aria-pressed={muted} aria-label="Mute spoken answers" title={muted ? "Spoken answers are off" : "Spoken answers are on"} style={iconBtn(t)}>
+              {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+            </button>
+          </>
+        )}
         <button onClick={clear} disabled={!msgs.length} style={iconBtn(t)}><Trash2 size={14} /> Clear</button>
         <button onClick={close} aria-label="Close chat" style={iconBtn(t)}><X size={18} /></button>
       </header>
@@ -155,11 +205,17 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
             }}>{s}</button>
           ))}
         </div>
+        {speaking && <button onClick={() => speaker.current.stop()} style={{ ...iconBtn(t, t.danger), marginBottom: 8, border: `1px solid ${t.border}` }}><Square size={12} /> Stop speaking</button>}
+        <div role="status">{voiceNote && <div style={{ fontSize: 12.5, color: t.sub, lineHeight: 1.5, paddingBottom: 8 }}>{voiceNote}</div>}</div>
         <form onSubmit={(e) => { e.preventDefault(); ask(input, msgs); }} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
-          <textarea ref={inputRef} rows={1} value={input} maxLength={MAX} aria-label="Your question" placeholder="Type a question..."
-            onChange={(e) => setInput(e.target.value)}
+          <textarea ref={inputRef} rows={1} value={input} maxLength={MAX} aria-label="Your question" placeholder={listening ? "Listening..." : "Type a question..."}
+            onChange={(e) => { if (mic.current) cancelMic(); setInput(e.target.value); }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(input, msgs); } }}
             style={{ flex: 1, minWidth: 0, boxSizing: "border-box", height: 42, resize: "none", padding: "10px 13px", borderRadius: 12, border: `1px solid ${t.border}`, background: t.bg, color: t.text, fontSize: 16, lineHeight: "20px", fontFamily: "inherit" }} />
+          {voice && (
+            <button type="button" onClick={tapMic} className={listening ? "lk-mic-on" : undefined} aria-label={listening ? "Stop listening and send" : "Ask by voice"} title={listening ? "Stop listening and send" : "Ask by voice"}
+              style={{ ...iconBtn(t, listening ? "#fff" : t.primary), background: listening ? t.danger : t.hover, width: 42, height: 42, borderRadius: 12, flex: "none" }}><Mic size={18} /></button>
+          )}
           {busy
             ? <button type="button" onClick={stop} aria-label="Stop" title="Stop" style={{ ...iconBtn(t, "#fff"), background: t.danger, width: 42, height: 42, borderRadius: 12 }}><Square size={15} /></button>
             : <button type="submit" disabled={!input.trim()} aria-label="Send" title="Send" style={{ ...iconBtn(t, "#fff"), background: t.primary, width: 42, height: 42, borderRadius: 12 }}><Send size={16} /></button>}
