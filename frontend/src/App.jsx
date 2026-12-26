@@ -4,6 +4,7 @@ import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import ChatPanel from "./assistant/ChatPanel";
+import { Reveal, MenuIcon, CountUp, LoadingPage, switchTheme, motionCss } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
@@ -16,7 +17,7 @@ import {
   Search, Bell, Sun, Moon, Download, Users, UserCheck, UserX, Activity,
   CheckCircle2, Clock, Award, TrendingUp, TrendingDown, Filter, X,
   Building2, CalendarDays, CalendarRange, Trophy, Sparkles,
-  ChevronUp, ChevronDown, ArrowUpDown, Menu, ChevronLeft, ChevronRight,
+  ChevronUp, ChevronDown, ArrowUpDown, ChevronLeft, ChevronRight,
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Phone, AtSign, Check,
   Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers
@@ -82,13 +83,13 @@ async function api(action, payload = {}) {
 ----------------------------------------------------------------- */
 const TOKENS = {
   light: {
-    bg: "#F5F6F8", card: "#FFFFFF", border: "#DADCE0", primary: "#1A73E8",
+    bg: "#F5F6F8", card: "#FFFFFF", border: "#DADCE0", primary: "#1A73E8", onPrimary: "#FFFFFF",
     success: "#34A853", warning: "#FBBC04", danger: "#EA4335", text: "#202124",
     sub: "#5F6368", hover: "#F1F3F4", track: "#E8EAED",
     header: "#5F6368", // same as sub in light mode
   },
   dark: {
-    bg: "#1B1C1F", card: "#26282C", border: "#3C4043", primary: "#8AB4F8",
+    bg: "#1B1C1F", card: "#26282C", border: "#3C4043", primary: "#8AB4F8", onPrimary: "#202124",
     success: "#81C995", warning: "#FDD663", danger: "#F28B82", text: "#E8EAED",
     sub: "#9AA0A6", hover: "#303134", track: "#3C4043",
     header: "#D4AF37", // gold in dark mode
@@ -115,6 +116,10 @@ const RAG = {
   amber: { fg: "#B06000", bg: "rgba(251,188,4,.24)", label: "Amber" },
   red: { fg: "#C5221F", bg: "rgba(234,67,53,.20)", label: "Red" },
 };
+const RAG_TEXT = { light: ["#1E8E3E", "#B06000", "#C5221F"], dark: ["#81C995", "#FDD663", "#F28B82"] };
+function setRagTheme(dark) { // score text stays readable on dark cards
+  [RAG.green.fg, RAG.amber.fg, RAG.red.fg] = RAG_TEXT[dark ? "dark" : "light"];
+}
 // Default thirds for a 0..100 scale; replaced at runtime by setRagRange().
 let RAG_LOW = 33, RAG_HIGH = 66;
 function setRagRange(scores) {
@@ -168,14 +173,14 @@ function KpiCard({ t, icon: Icon, label, value, growth, spark, delay, valueColor
       background: t.card, border: `1px solid ${t.border}`, borderRadius: 16,
       padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10,
       boxShadow: "0 1px 2px rgba(60,64,67,.06), 0 2px 8px rgba(60,64,67,.04)",
-      animation: `rise .55s cubic-bezier(.4,0,.2,1) ${delay}ms both`,
+      animation: `rise .55s cubic-bezier(.4,0,.2,1) ${delay}ms backwards`,
       transition: "transform .25s cubic-bezier(.4,0,.2,1), box-shadow .25s cubic-bezier(.4,0,.2,1)", cursor: "default",
     }}
       onMouseEnter={(e) => { e.currentTarget.style.transform = "translateY(-4px)"; e.currentTarget.style.boxShadow = "0 12px 28px rgba(60,64,67,.14), 0 2px 8px rgba(60,64,67,.06)"; }}
       onMouseLeave={(e) => { e.currentTarget.style.transform = "none"; e.currentTarget.style.boxShadow = "0 1px 2px rgba(60,64,67,.06), 0 2px 8px rgba(60,64,67,.04)"; }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span style={{ fontSize: 12.5, color: t.header, fontWeight: 500, letterSpacing: ".1px" }}>{label}</span>
-        <div style={{
+        <div className="lk-kpi-icon" style={{
           width: 36, height: 36, borderRadius: 10, display: "grid", placeItems: "center",
           background: `linear-gradient(135deg, ${t.primary}1F, ${t.primary}10)`, color: t.primary
         }}>
@@ -183,7 +188,7 @@ function KpiCard({ t, icon: Icon, label, value, growth, spark, delay, valueColor
         </div>
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 9 }}>
-        <div className="lk-kpi-val" style={{ fontSize: "clamp(20px, 5vw, 28px)", fontWeight: 700, color: valueColor || t.text, letterSpacing: "-.8px", lineHeight: 1.05, wordBreak: "break-word", minWidth: 0 }}>{value}</div>
+        <div className="lk-kpi-val" style={{ fontSize: "clamp(20px, 5vw, 28px)", fontWeight: 700, color: valueColor || t.text, letterSpacing: "-.8px", lineHeight: 1.05, wordBreak: "break-word", minWidth: 0 }}><CountUp value={value} /></div>
         {ragLabel && (
           <span style={{
             padding: "2px 9px", borderRadius: 20, fontSize: 10.5, fontWeight: 700,
@@ -252,7 +257,7 @@ function MultiSelect({ t, label, options, selected, setSelected }) {
         </span>
         <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: ".2s" }} />
       </button>
-      {open && (
+      <Reveal open={open}>
         <div className="lk-multiselect-menu lk-pop" style={{
           position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 40, width: 240,
           background: t.card, border: `1px solid ${t.border}`, borderRadius: 10,
@@ -313,7 +318,7 @@ function MultiSelect({ t, label, options, selected, setSelected }) {
             </button>
           )}
         </div>
-      )}
+      </Reveal>
     </div>
   );
 }
@@ -451,7 +456,7 @@ function DateRangePicker({ t, range, setRange, min, max }) {
         <CalendarRange size={15} color={t.sub} /> {label}
         <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: ".2s" }} />
       </button>
-      {open && (
+      <Reveal open={open}>
         <div className="lk-daterange-pop" style={{
           position: "absolute", top: "calc(100% + 8px)", right: 0, zIndex: 70,
           background: t.card, border: `1px solid ${t.border}`, borderRadius: 12,
@@ -500,7 +505,7 @@ function DateRangePicker({ t, range, setRange, min, max }) {
             </div>
           </div>
         </div>
-      )}
+      </Reveal>
     </div>
   );
 }
@@ -724,7 +729,7 @@ function LoginPage({ onLogin, onBack }) {
 
             <button onClick={doLogin} disabled={busy} style={{
               width: "100%", marginTop: 10, padding: "13px",
-              border: "none", borderRadius: 10, background: t.primary, color: "#fff", fontSize: 14.5,
+              border: "none", borderRadius: 10, background: t.primary, color: t.onPrimary, fontSize: 14.5,
               fontWeight: 600, cursor: busy ? "wait" : "pointer", display: "flex", justifyContent: "center",
               alignItems: "center", gap: 9
             }}>
@@ -804,7 +809,7 @@ function LoginPage({ onLogin, onBack }) {
             <div style={{ display: "flex", gap: 10 }}>
               <button onClick={doSignup} disabled={busy} style={{
                 flex: 2, padding: "13px", border: "none",
-                borderRadius: 10, background: t.primary, color: "#fff", fontSize: 14.5, fontWeight: 600,
+                borderRadius: 10, background: t.primary, color: t.onPrimary, fontSize: 14.5, fontWeight: 600,
                 cursor: busy ? "wait" : "pointer", display: "flex", justifyContent: "center", alignItems: "center", gap: 9
               }}>
                 {busy && <span style={{
@@ -863,6 +868,7 @@ export default function App() {
   }, []);
   const [dark, setDark] = useState(false);
   const t = dark ? TOKENS.dark : TOKENS.light;
+  setRagTheme(dark);
   const [tab, setTab] = useState("dept");
   const [sidebar, setSidebar] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -950,7 +956,20 @@ export default function App() {
     return () => window.removeEventListener("scroll", onScroll);
   }, [tab]);
 
-  // Keyboard shortcut: "/" focuses search, "Esc" clears it.
+  // A press anywhere outside the header menus closes them.
+  useEffect(() => {
+    const onPress = (e) => {
+      const inside = e.target.closest?.(".lk-header-actions > div");
+      const keep = (cls) => inside?.querySelector(cls);
+      if (!keep(".lk-notification-pop")) setNotifOpen(false);
+      if (!keep(".lk-report-pop")) setReportOpen(false);
+      if (!keep(".lk-user-pop")) setUserMenu(false);
+    };
+    window.addEventListener("pointerdown", onPress);
+    return () => window.removeEventListener("pointerdown", onPress);
+  }, []);
+
+  // Keyboard shortcut: "/" focuses search, "Esc" closes open menus.
   useEffect(() => {
     const onKey = (e) => {
       const tag = (e.target.tagName || "").toLowerCase();
@@ -959,6 +978,7 @@ export default function App() {
         const el = document.getElementById("lk-search-input");
         if (el) el.focus();
       }
+      if (e.key === "Escape") { setSidebar(false); setNotifOpen(false); setReportOpen(false); setUserMenu(false); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1452,23 +1472,7 @@ export default function App() {
 
   if (!user) return <LoginPage onLogin={setUser} onBack={() => setUser(GUEST)} />;
 
-  if (loading) return (
-    <div style={{
-      minHeight: "100vh", display: "grid", placeItems: "center",
-      fontFamily: "'Inter',sans-serif", background: t.bg
-    }}>
-      <div style={{ textAlign: "center" }}>
-        <div style={{
-          width: 40, height: 40, border: `3px solid ${t.border}`,
-          borderTopColor: t.primary, borderRadius: "50%", animation: "spin .7s linear infinite",
-          margin: "0 auto 16px"
-        }} />
-        <div style={{ color: t.text, fontWeight: 600, fontSize: 16 }}>Loading data from Database…</div>
-        <div style={{ color: t.sub, fontSize: 13, marginTop: 6 }}>This may take a few seconds for large datasets</div>
-      </div>
-      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-    </div>
-  );
+  if (loading) return <LoadingPage t={t} />;
 
   // Renders an Employee-Performance-style table for a given list (period-scoped).
   const empDetailTable = (list) => (
@@ -1679,7 +1683,6 @@ export default function App() {
 
         /* Small phones */
         @media(max-width:460px){
-          .lk-kpis{grid-template-columns:1fr!important}
           .lk-header-actions{gap:4px!important}
           .lk-header-actions > div:nth-of-type(1){display:none!important}
           .lk-panel-body{padding:11px!important}
@@ -1764,7 +1767,8 @@ export default function App() {
   .lk-score-table tbody td {
     padding: 10px;
   }
-}`}</style>
+}
+${motionCss(t)}`}</style>
 
       {/* SIDEBAR */}
       <aside className={`lk-sidebar ${sidebar ? "open" : ""}`} style={{
@@ -1774,12 +1778,13 @@ export default function App() {
         overflowY: "auto", overflowX: "hidden", zIndex: 45,
         WebkitOverflowScrolling: "touch"
       }}>
+        <button className="lk-drawer-close" onClick={() => setSidebar(false)} aria-label="Close menu"><MenuIcon open={sidebar} /></button>
         <img src="/bhas2.png" alt="logo" style={{ height: 170, width: "auto", objectFit: "contain", display: "block", marginBottom: 8, marginTop: "-40px" }} />
         <span style={{
           fontSize: 10.5, fontWeight: 700, color: t.sub, letterSpacing: ".8px",
           textTransform: "uppercase", padding: "0 12px 6px", marginTop: "-50px"
         }}>Analytics</span>
-        {NAV.map((n) => {
+        {NAV.map((n, i) => {
           const on = tab === n.id;
 
           return (
@@ -1793,6 +1798,7 @@ export default function App() {
               }}
               className={n.sub ? "lk-nav-item lk-nav-sub" : "lk-nav-item"}
               style={{
+                "--i": i,
                 position: "relative",
                 display: "flex",
                 alignItems: "center",
@@ -1816,6 +1822,7 @@ export default function App() {
             >
               {on && (
                 <span
+                  className="lk-nav-mark"
                   style={{
                     position: "absolute",
                     left: 0,
@@ -1860,7 +1867,7 @@ export default function App() {
           <div style={{ marginTop: 6, fontWeight: 600, color: t.primary }}>Made by Shivam Sengar</div>
         </div>
       </aside>
-      {sidebar && <div onClick={() => setSidebar(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", backdropFilter: "blur(2px)", zIndex: 55 }} />}
+      <Reveal open={sidebar} ms={250}><div className="lk-backdrop" onClick={() => setSidebar(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", backdropFilter: "blur(2px)", zIndex: 55 }} /></Reveal>
 
       {/* MAIN */}
       <div className="lk-maincol" style={{
@@ -1873,8 +1880,8 @@ export default function App() {
           background: dark ? "rgba(38,40,44,.92)" : "rgba(255,255,255,.92)", backdropFilter: "blur(12px)",
           borderBottom: `1px solid ${t.border}`, position: "fixed", top: 0, left: 240, right: 0, zIndex: 50
         }}>
-          <button onClick={() => setSidebar(true)} className="lk-mobtog" style={{ border: "none", background: "transparent", color: t.text, cursor: "pointer", padding: 4 }}>
-            <Menu size={20} />
+          <button onClick={() => setSidebar(true)} aria-label="Open menu" aria-expanded={sidebar} className="lk-mobtog" style={{ border: "none", background: "transparent", color: t.text, cursor: "pointer", padding: 4 }}>
+            <MenuIcon open={sidebar} />
           </button>
           <div className="lk-search" style={{
             display: "flex", alignItems: "center", gap: 9, background: t.hover,
@@ -1902,7 +1909,7 @@ export default function App() {
             }}>
               <Clock3 size={13} /> {timeAgo(lastUpdated)}
             </span>
-            <button onClick={() => refreshData(true)} disabled={refreshing} title="Refresh data now"
+            <button className="lk-spin-hover" onClick={() => refreshData(true)} disabled={refreshing} title="Refresh data now"
               style={{
                 border: `1px solid ${t.border}`, background: t.card, color: t.text, cursor: refreshing ? "wait" : "pointer",
                 width: 36, height: 36, borderRadius: "50%", display: "grid", placeItems: "center"
@@ -1937,7 +1944,7 @@ export default function App() {
                 <Download size={15} /> <span className="lk-export-label">Export Report</span>
                 <ChevronDown size={14} style={{ transform: reportOpen ? "rotate(180deg)" : "none", transition: ".2s" }} />
               </button>
-              {reportOpen && (
+              <Reveal open={reportOpen}>
                 <>
                   <div onClick={() => setReportOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 59 }} />
                   <div className="lk-pop lk-report-pop" style={{
@@ -1972,10 +1979,10 @@ export default function App() {
                     ))}
                   </div>
                 </>
-              )}
+              </Reveal>
             </div>
             <div style={{ position: "relative" }}>
-              <button onClick={() => setNotifOpen(!notifOpen)} style={{
+              <button className="lk-bell" onClick={() => setNotifOpen(!notifOpen)} aria-label="Notifications" aria-expanded={notifOpen} style={{
                 position: "relative",
                 border: "none", background: "transparent", color: t.text, cursor: "pointer", padding: 4
               }}>
@@ -1985,7 +1992,7 @@ export default function App() {
                   borderRadius: "50%", background: t.danger
                 }} />
               </button>
-              {notifOpen && (
+              <Reveal open={notifOpen}>
                 <>
                   <div onClick={() => setNotifOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 59 }} />
                   <div className="lk-pop lk-notification-pop" style={{
@@ -2013,14 +2020,14 @@ export default function App() {
                     ))}
                   </div>
                 </>
-              )}
+              </Reveal>
             </div>
-            <button onClick={() => setDark(!dark)} style={{
+            <button onClick={(e) => switchTheme(e.currentTarget, () => setDark(!dark))} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} style={{
               border: "none", background: t.hover,
               color: t.text, cursor: "pointer", width: 36, height: 36, borderRadius: "50%",
               display: "grid", placeItems: "center"
             }}>
-              {dark ? <Sun size={17} /> : <Moon size={17} />}
+              <span key={dark ? "sun" : "moon"} className="lk-theme-icon">{dark ? <Sun size={17} /> : <Moon size={17} />}</span>
             </button>
             <div style={{ position: "relative" }}>
               <button onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} aria-label={user.guest ? "Account: login" : "Account: logout"} title={user.guest ? "Login" : "Account and logout"} style={{
@@ -2029,12 +2036,12 @@ export default function App() {
               }}>
                 <div style={{
                   width: 34, height: 34, borderRadius: "50%", background: t.primary,
-                  color: "#fff", display: "grid", placeItems: "center", fontWeight: 600, fontSize: 13
+                  color: t.onPrimary, display: "grid", placeItems: "center", fontWeight: 600, fontSize: 13
                 }}>
                   {(user.fullName || user.username || "?").charAt(0).toUpperCase()}
                 </div>
               </button>
-              {userMenu && (
+              <Reveal open={userMenu}>
                 <>
                   <div onClick={() => setUserMenu(false)} style={{ position: "fixed", inset: 0, zIndex: 59 }} />
                   <div className="lk-pop lk-user-pop" style={{
@@ -2063,7 +2070,7 @@ export default function App() {
                     </button>
                   </div>
                 </>
-              )}
+              </Reveal>
             </div>
           </div>
         </header>
@@ -2090,7 +2097,7 @@ export default function App() {
                 const n = fDept.length + fStatus.length + (fScore ? 1 : 0) + (search ? 1 : 0) + (dateRange.start ? 1 : 0);
                 return n ? <span style={{
                   marginLeft: 2, minWidth: 18, height: 18, borderRadius: 9, padding: "0 5px",
-                  background: t.primary, color: "#fff", fontSize: 11, fontWeight: 700,
+                  background: t.primary, color: t.onPrimary, fontSize: 11, fontWeight: 700,
                   display: "inline-flex", alignItems: "center", justifyContent: "center"
                 }}>{n}</span> : null;
               })()}
@@ -2182,6 +2189,7 @@ export default function App() {
           </Panel>
 
           {/* TAB CONTENT */}
+          <div key={tab} className="lk-page">
           {tab === "dept" && (
             <>
               <Panel t={t} title="Department Performance Ranking" style={{ padding: 0 }} action={
@@ -2722,7 +2730,7 @@ export default function App() {
                     <button onClick={() => setAdminForm({ ...blankForm })} disabled={adminBusy} style={{
                       display: "flex", alignItems: "center", gap: 6,
                       padding: "7px 14px", borderRadius: 20, border: "none", background: t.primary,
-                      color: "#fff", fontSize: 12.5, fontWeight: 600, cursor: adminBusy ? "wait" : "pointer"
+                      color: t.onPrimary, fontSize: 12.5, fontWeight: 600, cursor: adminBusy ? "wait" : "pointer"
                     }}>
                       <User size={14} /> Add User
                     </button>
@@ -2883,7 +2891,7 @@ export default function App() {
                       }}>Cancel</button>
                       <button onClick={saveUser} disabled={adminBusy} style={{
                         padding: "10px 22px", borderRadius: 9,
-                        border: "none", background: t.primary, color: "#fff", fontSize: 14, fontWeight: 600, cursor: adminBusy ? "wait" : "pointer"
+                        border: "none", background: t.primary, color: t.onPrimary, fontSize: 14, fontWeight: 600, cursor: adminBusy ? "wait" : "pointer"
                       }}>
                         {adminBusy ? "Saving…" : (adminForm._edit ? "Save Changes" : "Create User")}
                       </button>
@@ -2893,8 +2901,9 @@ export default function App() {
               )}
             </>
           )}
+          </div>
           {/* AI assistant: sits above the back-to-top button */}
-          <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.guest ? "" : user.fullName} bottom={24 + (showTop ? 56 : 0)}
+          <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.guest ? "" : user.fullName} raised={showTop}
             filters={{
               dept: fDept, status: fStatus, score: fScore, scoreMin, scoreMax, search,
               start: dateRange.start ? fmtDate(dateRange.start) : "", end: dateRange.end ? fmtDate(dateRange.end) : ""
@@ -2906,7 +2915,7 @@ export default function App() {
               style={{
                 position: "fixed", bottom: 24, right: 24,
                 width: 44, height: 44, borderRadius: "50%", border: "none", cursor: "pointer",
-                background: t.primary, color: "#fff", boxShadow: "0 6px 20px rgba(26,115,232,.4)",
+                background: t.primary, color: t.onPrimary, boxShadow: "0 6px 20px rgba(26,115,232,.4)",
                 display: "grid", placeItems: "center", zIndex: 40, animation: "popIn .2s both"
               }}>
               <ArrowUp size={20} />

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { calm } from "../motion";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 const FIRST = 10;
@@ -16,7 +17,7 @@ function Bars({ t, chart }) {
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", lineHeight: "24px" }}>{p.x}</span>
             <span aria-hidden="true" style={{ position: "relative", height: 14 }}>
               <span style={{ position: "absolute", top: -5, bottom: -5, left: `${pos(0)}%`, width: 1, background: t.border }} />
-              <span style={{ position: "absolute", top: 0, bottom: 0, left: `${pos(Math.min(0, p.v))}%`, width: `${pos(Math.abs(p.v) + lo)}%`, background: t.primary, borderRadius: p.v < 0 ? "4px 0 0 4px" : "0 4px 4px 0" }} />
+              <span className="lk-bar" style={{ transformOrigin: p.v < 0 ? "right" : "left", animationDelay: `${Math.min(i, 9) * 25}ms`, position: "absolute", top: 0, bottom: 0, left: `${pos(Math.min(0, p.v))}%`, width: `${pos(Math.abs(p.v) + lo)}%`, background: t.primary, borderRadius: p.v < 0 ? "4px 0 0 4px" : "0 4px 4px 0" }} />
             </span>
             <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{p.s}</span>
           </div>
@@ -48,7 +49,7 @@ function Trend({ t, chart }) {
         <XAxis dataKey="x" stroke={t.sub} fontSize={11} tickLine={false} minTickGap={14} interval="preserveStartEnd" />
         <YAxis stroke={t.sub} fontSize={11} tickLine={false} axisLine={false} width={36} domain={["auto", "auto"]} />
         <Tooltip content={<Tip t={t} metric={chart.metric} />} cursor={{ stroke: t.sub, strokeWidth: 1 }} />
-        <Line dataKey="v" type="linear" stroke={t.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" dot={dot} activeDot={{ r: 5, stroke: t.card, strokeWidth: 2 }} label={label} isAnimationActive={false} />
+        <Line dataKey="v" type="linear" stroke={t.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" dot={dot} activeDot={{ r: 5, stroke: t.card, strokeWidth: 2 }} label={label} isAnimationActive={!calm()} animationDuration={600} animationEasing="ease-out" />
       </LineChart>
     </ResponsiveContainer>
   );

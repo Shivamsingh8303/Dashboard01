@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, X, Send, Square, Copy, Check, RotateCcw, Trash2, Mic, Volume2, VolumeX } from "lucide-react";
 import ChatChart from "./ChatChart";
+import { Reveal } from "../motion";
 import { askAssistant } from "./chatApi";
 import { VOICE_LANGS, canListen, listen, createSpeaker } from "./voice";
 
@@ -50,6 +51,45 @@ function ResultTable({ t, table }) {
   );
 }
 
+const chatCss = (t) => `
+  @keyframes lkMic{50%{box-shadow:0 0 0 6px ${t.danger}33}}
+  @keyframes lkChatIn{from{opacity:0;clip-path:circle(24px at calc(100% - 24px) calc(100% + 36px));transform:translateY(16px)}30%{opacity:1}to{clip-path:circle(150% at calc(100% - 24px) calc(100% + 36px))}}
+  @keyframes lkChatOut{from{clip-path:circle(150% at calc(100% - 24px) calc(100% + 36px))}70%{opacity:1}to{opacity:0;clip-path:circle(24px at calc(100% - 24px) calc(100% + 36px));transform:translateY(16px)}}
+  @keyframes lkMsg{from{opacity:0;transform:translateY(10px) scale(.97)}}
+  @keyframes lkDot{40%{opacity:1;transform:translateY(-3px)}}
+  @keyframes lkHello{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(1.9)}}
+  @keyframes lkGrow{from{transform:scaleX(0)}}
+  .lk-fab{position:fixed;right:24px;bottom:24px;z-index:41;width:48px;height:48px;border:none;border-radius:50%;cursor:pointer;background:${t.primary};color:${t.onPrimary};box-shadow:0 6px 20px rgba(26,115,232,.4);display:grid;place-items:center;transition:transform .3s cubic-bezier(.16,1,.3,1),box-shadow .2s ease!important}
+  .lk-fab.open{z-index:76}
+  .lk-fab.raised:not(.open){transform:translateY(-56px)}
+  .lk-fab::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:${t.primary};opacity:0;animation:lkHello 1.2s ease-out 1.5s 2}
+  .lk-fab span{grid-area:1/1;display:grid;transition:transform .35s cubic-bezier(.34,1.4,.64,1),opacity .2s ease}
+  .lk-fab-x,.lk-fab.open .lk-fab-chat{opacity:0}
+  .lk-fab .lk-fab-x{transform:rotate(-135deg) scale(.3)}
+  .lk-fab.open .lk-fab-x{opacity:1;transform:none}
+  .lk-fab.open .lk-fab-chat{transform:rotate(135deg) scale(.3)}
+  .lk-fab:active span{scale:.85}
+  @media(hover:hover){.lk-fab:not(.open):hover .lk-fab-chat{transform:rotate(-12deg) scale(1.12)}}
+  .lk-chat{position:fixed;right:24px;bottom:84px;z-index:75;width:390px;height:min(620px,calc(100dvh - 108px));border-radius:16px;box-shadow:0 12px 40px rgba(60,64,67,.3);overflow:hidden;animation:lkChatIn .42s cubic-bezier(.4,0,.2,1) backwards}
+  .lk-closing>.lk-chat{animation:lkChatOut .26s cubic-bezier(.4,0,1,1) both}
+  .lk-msg,.lk-msg-me{animation:lkMsg .28s cubic-bezier(.16,1,.3,1) backwards}
+  .lk-msg{transform-origin:bottom left}.lk-msg-me{transform-origin:bottom right}
+  .lk-dots{display:inline-flex;gap:3px;margin-left:5px}
+  .lk-dots i{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.35;animation:lkDot 1.1s ease-in-out infinite}
+  .lk-dots i:nth-child(2){animation-delay:.15s}.lk-dots i:nth-child(3){animation-delay:.3s}
+  .lk-bar{animation:lkGrow .5s cubic-bezier(.16,1,.3,1) backwards}
+  .lk-chat button:focus-visible,.lk-chat textarea:focus-visible{outline:2px solid ${t.primary};outline-offset:1px}
+  .lk-chat .lk-mic-on{animation:lkMic 1.4s ease-in-out infinite}
+  .lk-chat button:disabled{opacity:.45;cursor:default!important}
+  @media(max-width:640px){
+    .lk-fab{right:12px;bottom:12px}
+    .lk-fab.open{visibility:hidden} /* the chat fills the screen and has its own close button */
+    .lk-chat{inset:0;width:auto;height:100dvh;border:none!important;border-radius:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+    @keyframes lkChatIn{from{opacity:.6;clip-path:circle(24px at calc(100% - 36px) calc(100% - 36px))}to{opacity:1;clip-path:circle(150% at calc(100% - 36px) calc(100% - 36px))}}
+    @keyframes lkChatOut{from{clip-path:circle(150% at calc(100% - 36px) calc(100% - 36px))}to{opacity:.6;clip-path:circle(24px at calc(100% - 36px) calc(100% - 36px))}}
+  }
+`;
+
 // A chart with a table view behind it, or just the table when there is nothing to draw.
 function Result({ t, m }) {
   const [view, setView] = useState("Chart");
@@ -67,7 +107,7 @@ function Result({ t, m }) {
   );
 }
 
-export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
+export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState([]); // { id, role, text, state: "wait"|"stream"|"done"|"stopped"|"error", ... }
   const [input, setInput] = useState("");
@@ -150,27 +190,18 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
     try { await navigator.clipboard.writeText(m.text); setCopied(m.id); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard blocked: nothing to do */ }
   };
 
-  if (!open) return (
-    <button ref={fabRef} onClick={() => setOpen(true)} aria-label="Open BSM Assistant" title="Ask BSM Assistant" style={{
-      position: "fixed", bottom, right: 24, zIndex: 41, width: 48, height: 48, borderRadius: "50%", border: "none",
-      cursor: "pointer", background: t.primary, color: "#fff", boxShadow: "0 6px 20px rgba(26,115,232,.4)", display: "grid", placeItems: "center",
-    }}><MessageCircle size={22} /></button>
-  );
-
   return (
-    <section className="lk-chat" role="dialog" aria-label="BSM Assistant" onKeyDown={(e) => { if (e.key === "Escape") close(); }} style={{
-      position: "fixed", right: 24, bottom: 24, zIndex: 75, width: 390, height: "min(620px, calc(100dvh - 48px))",
+    <>
+      <style>{chatCss(t)}</style>
+      <button ref={fabRef} className={`lk-fab${open ? " open" : ""}${raised ? " raised" : ""}`} onClick={() => (open ? close() : setOpen(true))}
+        aria-label={open ? "Close BSM Assistant" : "Open BSM Assistant"} aria-expanded={open} title={open ? "Close" : "Ask BSM Assistant"}>
+        <span className="lk-fab-chat"><MessageCircle size={22} /></span>
+        <span className="lk-fab-x"><X size={22} /></span>
+      </button>
+      <Reveal open={open} ms={260}>
+    <section className="lk-chat" role="dialog" aria-label="BSM Assistant" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }} style={{
       display: "flex", flexDirection: "column", background: t.card, color: t.text, border: `1px solid ${t.border}`,
-      borderRadius: 16, boxShadow: "0 12px 40px rgba(60,64,67,.3)", overflow: "hidden",
     }}>
-      <style>{`
-        .lk-chat button:focus-visible,.lk-chat textarea:focus-visible{outline:2px solid ${t.primary};outline-offset:1px}
-        @keyframes lkMic{50%{box-shadow:0 0 0 6px ${t.danger}33}}
-        .lk-chat .lk-mic-on{animation:lkMic 1.4s ease-in-out infinite}
-        @media(prefers-reduced-motion:reduce){.lk-chat .lk-mic-on{animation:none}}
-        .lk-chat button:disabled{opacity:.45;cursor:default!important}
-        @media(max-width:640px){.lk-chat{inset:0!important;width:auto!important;height:100dvh!important;border:none!important;border-radius:0!important;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}}
-      `}</style>
       <header style={{ display: "flex", alignItems: "center", gap: 4, padding: "10px 10px 10px 16px", borderBottom: `1px solid ${t.border}` }}>
         <h3 style={{ margin: 0, flex: 1, fontSize: 15, fontWeight: 600 }}>BSM Assistant</h3>
         {voice && (
@@ -194,11 +225,11 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
         style={{ flex: 1, overflowY: "auto", overscrollBehavior: "contain", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
         {!msgs.length && <p style={{ margin: 0, fontSize: 13.5, color: t.sub, lineHeight: 1.6 }}>Ask about scores, pending work or people, in English, Hindi or Gujarati. Answers use the filters on your screen.</p>}
         {msgs.map((m) => m.role === "user" ? (
-          <div key={m.id} style={{ alignSelf: "flex-end", maxWidth: "85%", padding: "9px 13px", borderRadius: 14, background: `${t.primary}22`, fontSize: 13.5, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.text}</div>
+          <div key={m.id} className="lk-msg-me" style={{ alignSelf: "flex-end", maxWidth: "85%", padding: "9px 13px", borderRadius: 14, background: `${t.primary}22`, fontSize: 13.5, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.text}</div>
         ) : (
-          <div key={m.id} style={{ alignSelf: "flex-start", maxWidth: "94%", minWidth: 0, ...(m.table || m.chart ? { width: "94%" } : {}) }}>
+          <div key={m.id} className="lk-msg" style={{ alignSelf: "flex-start", maxWidth: "94%", minWidth: 0, ...(m.table || m.chart ? { width: "94%" } : {}) }}>
             <div style={{ padding: "10px 13px", borderRadius: 14, background: t.hover, fontSize: 13.5, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-              {m.state === "wait" ? <span style={{ color: t.sub }}>Checking data...</span> : m.text}
+              {m.state === "wait" ? <span style={{ color: t.sub }}>Checking data<span className="lk-dots" aria-hidden="true"><i /><i /><i /></span></span> : m.text}
               {m.state === "error" && <div role="alert" style={{ color: t.danger, marginTop: m.text ? 8 : 0 }}>{m.error}</div>}
               {m.state === "stopped" && <div style={{ color: t.sub, marginTop: m.text ? 8 : 0 }}>Stopped</div>}
               <Result t={t} m={m} />
@@ -232,13 +263,15 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
             style={{ flex: 1, minWidth: 0, boxSizing: "border-box", height: 42, resize: "none", padding: "10px 13px", borderRadius: 12, border: `1px solid ${t.border}`, background: t.bg, color: t.text, fontSize: 16, lineHeight: "20px", fontFamily: "inherit" }} />
           {voice && (
             <button type="button" onClick={tapMic} className={listening ? "lk-mic-on" : undefined} aria-label={listening ? "Stop listening and send" : "Ask by voice"} title={listening ? "Stop listening and send" : "Ask by voice"}
-              style={{ ...iconBtn(t, listening ? "#fff" : t.primary), background: listening ? t.danger : t.hover, width: 42, height: 42, borderRadius: 12, flex: "none" }}><Mic size={18} /></button>
+              style={{ ...iconBtn(t, listening ? t.onPrimary : t.primary), background: listening ? t.danger : t.hover, width: 42, height: 42, borderRadius: 12, flex: "none" }}><Mic size={18} /></button>
           )}
           {busy
-            ? <button type="button" onClick={stop} aria-label="Stop" title="Stop" style={{ ...iconBtn(t, "#fff"), background: t.danger, width: 42, height: 42, borderRadius: 12 }}><Square size={15} /></button>
-            : <button type="submit" disabled={!input.trim()} aria-label="Send" title="Send" style={{ ...iconBtn(t, "#fff"), background: t.primary, width: 42, height: 42, borderRadius: 12 }}><Send size={16} /></button>}
+            ? <button type="button" onClick={stop} aria-label="Stop" title="Stop" style={{ ...iconBtn(t, t.onPrimary), background: t.danger, width: 42, height: 42, borderRadius: 12 }}><Square size={15} /></button>
+            : <button type="submit" disabled={!input.trim()} aria-label="Send" title="Send" style={{ ...iconBtn(t, t.onPrimary), background: t.primary, width: 42, height: 42, borderRadius: 12 }}><Send size={16} /></button>}
         </form>
       </div>
     </section>
+      </Reveal>
+    </>
   );
 }
