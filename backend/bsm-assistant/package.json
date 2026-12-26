@@ -1,0 +1,9 @@
+{
+  "name": "bsm-assistant",
+  "version": "1.0.0",
+  "description": "Script answers for the BSM AI Assistant (Bhaskar Silk Mills)",
+  "main": "src/index.js",
+  "scripts": { "test": "node test/test.js" },
+  "engines": { "node": ">=18" },
+  "private": true
+}
