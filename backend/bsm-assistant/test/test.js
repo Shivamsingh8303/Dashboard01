@@ -26,6 +26,9 @@ const bot = createAssistant({
   await expect('open requests', 'task_open');
   await expect('feedback this month', 'crm_summary');
   await expect('what is qc', 'qc');
+  for (const q of ['give the some details of bhaskar silk mills', 'company profile', 'company ki jankari do', 'about us', 'bhaskar silk mills']) await expect(q, 'about');
+  await expect('bhaskar silk mills address', 'location');
+  await expect('QC details november', 'report_dept');
   await expect('good morning', 'morning');
   await expect('shukriya', 'thanks');
   assert.strictEqual(await ask('what is the capital of France'), null);

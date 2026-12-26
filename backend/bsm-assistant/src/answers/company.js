@@ -1,6 +1,9 @@
 /** BSM Assistant - COMPANY answers. Facts checked Dec 2026; edit here if something changes. */
 module.exports = {
-about: { q: [/about (the |our )?(company|bhaskar|bsm)|(company|bhaskar silk mills?|bsm) (kya|ke bare|ke baare|kaisi)|what (is|does) (bsm|bhaskar)|tell me about bhaskar/i],
+about: { q: [/about (the |our )?(company|bhaskar|bsm)|(company|bhaskar silk mills?|bsm) (kya|ke bare|ke baare|kaisi)|what (is|does) (bsm|bhaskar)|tell me about bhaskar/i,
+  // "details of bhaskar silk mills", "company profile", "company ki jankari", "about us" - but not scores, address and so on
+  /^(?!.*\b(scor\w*|reports?|summary|pending|baa?ki|late|perform\w*|rank\w*|top|bottom|address|location|kahan|services?|kab|contact|phone|number|email|dep(ar)?t(ment)?s?)\b)(?=.*\b(bhaskar|bsm|company|mills?)\b).*\b(details?|info|information|profile|intro(duction)?|overview|ja+nka+ri|parichay)\b/i,
+  /^(about us|(the )?(bhaskar silk mills?|bhaskar|bsm)( pvt\.? ltd\.?)?)$/i],
 en: `Bhaskar Silk Mills Private Limited is a textile processing mill in Surat. We do fabric dyeing and printing as job work.
 We are a Surat-based dyeing and printing mill. Parties send us their fabric, and we process and return it finished.
 Bhaskar Silk Mills turns plain fabric into dyed, printed and finished fabric for its parties.`,
