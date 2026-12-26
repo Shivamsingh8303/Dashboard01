@@ -2878,7 +2878,7 @@ export default function App() {
             </>
           )}
           {/* AI assistant: sits above the Login and back-to-top buttons */}
-          <ChatPanel t={t} apiUrl={API_URL} page={tab} bottom={24 + (user.guest ? 56 : 0) + (showTop ? 56 : 0)}
+          <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.guest ? "" : user.fullName} bottom={24 + (user.guest ? 56 : 0) + (showTop ? 56 : 0)}
             filters={{
               dept: fDept, status: fStatus, score: fScore, scoreMin, scoreMax, search,
               start: dateRange.start ? fmtDate(dateRange.start) : "", end: dateRange.end ? fmtDate(dateRange.end) : ""

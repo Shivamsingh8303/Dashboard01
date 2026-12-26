@@ -29,13 +29,33 @@ function Sources({ t, m }) {
   );
 }
 
-export default function ChatPanel({ t, apiUrl, page, filters, bottom }) {
+function ResultTable({ t, table }) {
+  const cell = { padding: "6px 9px", whiteSpace: "nowrap", borderBottom: `1px solid ${t.border}` };
+  const numeric = (v) => /^-?[\d,.]+%?$/.test(String(v));
+  return (
+    <div tabIndex={0} role="region" aria-label="Result table" style={{ marginTop: 10, maxHeight: 260, overflow: "auto", border: `1px solid ${t.border}`, borderRadius: 8, background: t.card }}>
+      <table style={{ borderCollapse: "collapse", fontSize: 12, minWidth: "100%" }}>
+        <thead><tr>{table.columns.map((c, i) => (
+          <th key={i} scope="col" style={{ ...cell, position: "sticky", top: 0, background: t.card, color: t.sub, fontWeight: 600, textAlign: numeric(table.rows[0]?.[i]) ? "right" : "left" }}>{c}</th>
+        ))}</tr></thead>
+        <tbody>{table.rows.map((r, i) => (
+          <tr key={i}>{r.map((v, j) => <td key={j} style={{ ...cell, textAlign: numeric(v) ? "right" : "left", fontVariantNumeric: "tabular-nums" }}>{v}</td>)}</tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function ChatPanel({ t, apiUrl, page, name, filters, bottom }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState([]); // { id, role, text, state: "wait"|"stream"|"done"|"stopped"|"error", ... }
   const [input, setInput] = useState("");
   const [copied, setCopied] = useState(null);
   const ctrl = useRef(null), listRef = useRef(null), inputRef = useRef(null), fabRef = useRef(null), stick = useRef(true);
   const busy = msgs.some((m) => m.state === "wait" || m.state === "stream");
+
+  const last = msgs.at(-1);
+  const chips = last?.state === "done" && last.suggestions?.length ? last.suggestions : SUGGESTIONS;
 
   useEffect(() => () => ctrl.current?.abort(), []);
   useEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
@@ -56,11 +76,11 @@ export default function ChatPanel({ t, apiUrl, page, filters, bottom }) {
     setInput("");
     try {
       await askAssistant({
-        apiUrl, signal: c.signal, body: { question: q, history, page, filters },
+        apiUrl, signal: c.signal, body: { question: q, history, page, filters, name },
         onEvent: (e) => {
           if (e.t === "text") patch((m) => ({ text: m.text + e.v, state: "stream" }));
           else if (e.t === "reset") patch({ text: "", state: "wait" });
-          else if (e.t === "done") patch({ state: "done", kind: e.kind, sources: e.sources, asOf: e.asOf });
+          else if (e.t === "done") patch({ state: "done", kind: e.kind, sources: e.sources, asOf: e.asOf, table: e.table, suggestions: e.suggestions });
           else if (e.t === "error") patch({ state: "error", error: e.message });
         },
       });
@@ -108,11 +128,12 @@ export default function ChatPanel({ t, apiUrl, page, filters, bottom }) {
         {msgs.map((m) => m.role === "user" ? (
           <div key={m.id} style={{ alignSelf: "flex-end", maxWidth: "85%", padding: "9px 13px", borderRadius: 14, background: `${t.primary}22`, fontSize: 13.5, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.text}</div>
         ) : (
-          <div key={m.id} style={{ alignSelf: "flex-start", maxWidth: "94%", minWidth: 0 }}>
+          <div key={m.id} style={{ alignSelf: "flex-start", maxWidth: "94%", minWidth: 0, ...(m.table ? { width: "94%" } : {}) }}>
             <div style={{ padding: "10px 13px", borderRadius: 14, background: t.hover, fontSize: 13.5, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
               {m.state === "wait" ? <span style={{ color: t.sub }}>Checking data...</span> : m.text}
               {m.state === "error" && <div role="alert" style={{ color: t.danger, marginTop: m.text ? 8 : 0 }}>{m.error}</div>}
               {m.state === "stopped" && <div style={{ color: t.sub, marginTop: m.text ? 8 : 0 }}>Stopped</div>}
+              {m.table && <ResultTable t={t} table={m.table} />}
               {m.state === "done" && <Sources t={t} m={m} />}
             </div>
             {m.state !== "wait" && m.state !== "stream" && (
@@ -127,7 +148,7 @@ export default function ChatPanel({ t, apiUrl, page, filters, bottom }) {
 
       <div style={{ padding: "10px 12px 12px", borderTop: `1px solid ${t.border}` }}>
         <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 9 }}>
-          {SUGGESTIONS.map((s) => (
+          {chips.map((s) => (
             <button key={s} disabled={busy} onClick={() => ask(s, msgs)} style={{
               flex: "none", padding: "7px 12px", borderRadius: 16, border: `1px solid ${t.border}`, background: t.card,
               color: t.text, fontSize: 12, fontFamily: "inherit", cursor: "pointer",

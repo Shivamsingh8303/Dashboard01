@@ -86,8 +86,7 @@ const L = {
   },
 };
 
-export function quickAnswer(question, run) {
-  const q = parseQuick(question);
+export function quickAnswer(question, run, q = parseQuick(question)) {
   if (!q) return null;
   const result = run(q.fn, q.args), t = L[language(question)];
   if (result.error) return null;

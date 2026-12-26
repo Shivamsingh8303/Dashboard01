@@ -20,7 +20,7 @@ const rows = [
   row("26/12/2026", "Idle Person", "HR", 0, 0, 0, 0), row("10/11/2026", "Amit Shah", "MIS", 10, 10, 0, 0),
   row("05/01/2027", "Amit Shah", "MIS", 5, 0, 0, 5),
 ].map(normalizeRow);
-const store = { rows, asOf: "2026-12-26T09:00:00.000Z" };
+const store = { rows, version: "v1", asOf: "2026-12-26T09:00:00.000Z" };
 const run = (f = {}) => createFunctions(store, cleanFilters(f), now);
 
 test("periods", () => {
@@ -104,18 +104,33 @@ async function chat(t, replies, body, st = store) {
   const events = (await r.text()).trim().split("\n").map((x) => JSON.parse(x));
   return { events, seen, last: events.at(-1), said: events.filter((e) => e.t === "text").map((e) => e.v).join("") };
 }
+test("ready-made answers come before the AI, with a table", async (t) => {
+  const r = await chat(t, [500], { question: "Amit Shah score november 2026" });
+  assert.equal(r.seen.length, 0); assert.equal(r.last.kind, "data");
+  assert.ok(r.last.table.rows.some((x) => x[0] === "Nov 2026" && x[1] === "0"));
+  assert.equal((await chat(t, [500], { question: "hi", name: "Asha <b>" })).last.kind, "script");
+});
+test("no period or an active filter: the answer follows the screen", async (t) => {
+  assert.equal((await chat(t, [500], { question: "total pending" })).last.sources[0].period, "All dates");
+  const f = await chat(t, [500], { question: "top 5 employees", filters: { dept: ["MIS"] } });
+  assert.match(f.last.sources[0].filters, /MIS/);
+});
+test("why questions and unknown names go to the AI", async (t) => {
+  for (const question of ["why is MIS score low november 2026", "how does digital printing work"]) assert.equal((await chat(t, [answer(["ok"])], { question })).said, "ok", question);
+});
+test("data freshness shows the sheet sync time", async (t) => assert.match((await chat(t, [500], { question: "last updated" })).said, /26 Dec 2026, 02:30 PM/));
 test("function call round trip", async (t) => {
-  const r = await chat(t, [callFn, answer(["Score ", "-70"])], { question: "Amit Patel score", history: [{ role: "user", text: "hi" }, { role: "assistant", text: "hello" }] });
+  const r = await chat(t, [callFn, answer(["Score ", "-70"])], { question: "why is Amit Patel score low", history: [{ role: "user", text: "hi" }, { role: "assistant", text: "hello" }] });
   assert.equal(r.said, "Score -70"); assert.equal(r.last.kind, "data"); assert.equal(r.events[0].t, "status");
   assert.equal(r.seen.length, 2); assert.equal(r.seen[0].store, false);
   const [thought, call, result] = r.seen[1].input.slice(-3);
   assert.equal(thought.signature, "SIG"); assert.deepEqual(call.arguments, { employee: "Amit Patel", period: "all" });
   assert.equal(result.call_id, "c1"); assert.equal(JSON.parse(result.result).score, -70);
 });
-test("general answer is marked", async (t) => assert.equal((await chat(t, [answer(["Hi"])], { question: "what is dyeing" })).last.kind, "general"));
+test("general answer is marked", async (t) => assert.equal((await chat(t, [answer(["Hi"])], { question: "what is the capital of France" })).last.kind, "general"));
 test("quick answer makes no AI call", async (t) => { const r = await chat(t, [500], { question: "total pending" }); assert.equal(r.seen.length, 0); assert.equal(r.last.kind, "data"); });
-test("one retry on a temporary error", async (t) => { const r = await chat(t, [503, answer(["ok"])], { question: "what is dyeing" }); assert.equal(r.said, "ok"); assert.equal(r.seen.length, 2); });
-test("rate limit is not retried", async (t) => { const r = await chat(t, [429], { question: "what is dyeing" }); assert.equal(r.last.code, "rate_limit"); assert.equal(r.seen.length, 1); });
+test("one retry on a temporary error", async (t) => { const r = await chat(t, [503, answer(["ok"])], { question: "what is the capital of France" }); assert.equal(r.said, "ok"); assert.equal(r.seen.length, 2); });
+test("rate limit is not retried", async (t) => { const r = await chat(t, [429], { question: "what is the capital of France" }); assert.equal(r.last.code, "rate_limit"); assert.equal(r.seen.length, 1); });
 test("bad input and data still loading", async (t) => {
   assert.equal((await chat(t, [500], { question: "x".repeat(501) })).last.code, "bad_input");
   assert.equal((await chat(t, [500], { question: "total pending" }, null)).last.code, "loading");

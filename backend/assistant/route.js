@@ -1,8 +1,9 @@
 // POST /assistant/chat -> one JSON object per line, sent as soon as it is ready:
-//   {t:"status"} {t:"text",v} {t:"reset"} {t:"done",kind,sources,asOf} {t:"error",code,message}
+//   {t:"status"} {t:"text",v} {t:"reset"} {t:"done",kind,sources,asOf,table,suggestions} {t:"error",code,message}
 import { config } from "./config.js";
 import { cleanFilters, createFunctions, describeFilters, describePeriod, todayIST } from "./functions.js";
-import { quickAnswer } from "./quick.js";
+import { parseQuick, quickAnswer } from "./quick.js";
+import { createScript } from "./script.js";
 import { askGemini, AiError, systemPrompt } from "./gemini.js";
 import { fmtDate } from "../kpi.js";
 
@@ -25,6 +26,7 @@ export function createLimiter(max, windowMs = 60_000) {
 
 export default function registerAssistantRoutes(app, store, { ai } = {}) {
   const visitorOk = createLimiter(config.perVisitorPerMinute), ipOk = createLimiter(config.perIpPerMinute);
+  const script = createScript(store);
   const daily = { day: "", count: 0 }; // kept in memory: starts again if the server restarts
 
   app.post("/assistant/chat", async (req, res) => {
@@ -55,13 +57,32 @@ export default function registerAssistantRoutes(app, store, { ai } = {}) {
       log.ms.data = 0;
       const run = (name, args) => { const s = performance.now(); try { return runFn(name, args); } finally { log.ms.data += Math.round(performance.now() - s); } };
 
-      const quick = quickAnswer(question, run);
-      if (quick) {
+      // 1. Common questions that must follow the screen: no period was named, or a filter is on.
+      const sendQuick = (parsed) => {
+        const quick = quickAnswer(question, run, parsed);
+        if (!quick) return false;
         log.functions = [quick.fn];
         onText(quick.text);
         send({ t: "done", kind: "data", sources: [quick.meta], asOf: data.asOf });
+        return true;
+      };
+      const common = parseQuick(question);
+      const filtered = describeFilters(filters) !== "none" || Boolean(filters.start || filters.end);
+      if (common && (filtered || !common.args.period) && sendQuick(common)) return;
+
+      // 2. Ready-made answers. null means they are not sure.
+      const name = typeof b.name === "string" ? b.name.replace(/[^\p{L}\p{M} .'-]/gu, "").trim().slice(0, 40) : ""; // for greetings only
+      const ready = await script(question, { name, hasAi: Boolean(ai || process.env.GEMINI_API_KEY) });
+      if (ready) {
+        Object.assign(log, { model: "script", functions: [ready.intent] });
+        onText(ready.text);
+        const sources = ready.table ? [{ source: "Scoring data", period: "as written in the answer", filters: filtered ? "screen filters not used" : "none" }] : [];
+        send({ t: "done", kind: ready.table ? "data" : "script", sources, asOf: data.asOf, table: ready.table, suggestions: ready.suggestions });
         return;
       }
+      if (common && sendQuick(common)) return;
+
+      // 3. Everything else goes to the AI.
 
       const today = fmtDate(now);
       if (daily.day !== today) Object.assign(daily, { day: today, count: 0 });

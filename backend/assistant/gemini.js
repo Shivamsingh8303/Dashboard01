@@ -18,7 +18,8 @@ export class AiError extends Error {
 }
 
 const DEEP = /\b(why|reason|reasons|explain|analyse|analyze|analysis|root cause|improve|kyu|kyun|kyon|kyo|wajah|karan|kem|shu karan)\b|क्यों|वजह|कारण|विश्लेषण|सुधार|કેમ|કારણ|વિશ્લેષણ|સુધાર/iu;
-export const pickModel = (q) => (DEEP.test(q) ? config.models.deep : config.models.fast);
+export const isWhy = (q) => DEEP.test(q);
+export const pickModel = (q) => (isWhy(q) ? config.models.deep : config.models.fast);
 
 export function systemPrompt({ date, page, filters, departments }) {
   return `You are the BSM Dashboard Assistant for Bhaskar Silk Mills.
