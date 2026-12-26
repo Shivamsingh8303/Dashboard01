@@ -1,5 +1,5 @@
 // Shared motion for the dashboard. Everything here is visual only.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 export const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -43,6 +43,50 @@ export function CountUp({ value }) {
   }, [target]);
   if (now === null) return text;
   return now.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + (text.endsWith("%") ? "%" : "");
+}
+
+const SPARKS = Array.from({ length: 14 }, (_, i) => i);
+
+// A bar with an icon. The cards stay hidden until it is pressed, fly out of the icon, and fly back into it.
+export function CardDeck({ title, hint, children }) {
+  const [phase, setPhase] = useState("closed"); // closed | open | closing
+  const [presses, setPresses] = useState(0);
+  const icon = useRef(null), grid = useRef(null);
+  const open = phase === "open";
+  useLayoutEffect(() => { // tell every card where the icon is
+    if (phase === "closed" || !grid.current) return;
+    const from = icon.current.getBoundingClientRect(), box = grid.current.getBoundingClientRect(), cards = [...grid.current.children];
+    cards.forEach((c, i) => { // offsets ignore any animation that is still running
+      c.style.setProperty("--dx", `${from.left + from.width / 2 - (box.left + c.offsetLeft + c.offsetWidth / 2)}px`);
+      c.style.setProperty("--dy", `${from.top + from.height / 2 - (box.top + c.offsetTop + c.offsetHeight / 2)}px`);
+      c.style.setProperty("--i", i);
+      c.style.setProperty("--back", cards.length - 1 - i);
+    });
+  }, [phase]);
+  useEffect(() => {
+    if (phase !== "closing") return;
+    const id = setTimeout(() => setPhase("closed"), calm() ? 0 : 680);
+    return () => clearTimeout(id);
+  }, [phase]);
+  return (
+    <section className={`lk-deck ${phase}`}>
+      <button className="lk-deck-bar" onClick={() => { setPhase(open ? "closing" : "open"); setPresses(presses + 1); }} aria-expanded={open}>
+        <span ref={icon} className="lk-deck-icon" aria-hidden="true">
+          <span className="lk-tiles"><i /><i /><i /><i /></span>
+          {presses > 0 && <span key={presses} className="lk-sparks">{SPARKS.map((i) => <i key={i} style={{ "--a": `${(360 / SPARKS.length) * i}deg` }} />)}</span>}
+        </span>
+        <span style={{ minWidth: 0 }}>
+          <span className="lk-deck-title">{title}</span>
+          <span className="lk-deck-hint">{open ? "Tap to hide" : hint}</span>
+        </span>
+      </button>
+      {phase !== "closed" && (
+        <div className="lk-deck-body"><div className="lk-deck-inner" aria-hidden={open ? undefined : true}>
+          <div ref={grid} className="lk-kpis" style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill,minmax(215px,1fr))" }}>{children}</div>
+        </div></div>
+      )}
+    </section>
+  );
 }
 
 // Changes the theme with a circle that grows out of the pressed button.
@@ -116,11 +160,56 @@ export const motionCss = (t) => `
   .lk-drawer-close{display:none}
 
   .lk-page{display:flex;flex-direction:column;gap:20px;min-width:0;animation:lkPage .35s cubic-bezier(.16,1,.3,1) backwards}
-  .lk-kpi-val{font-variant-numeric:tabular-nums}
+
+  /* summary cards */
+  @keyframes lkDeal{0%{opacity:0;transform:perspective(900px) translate(var(--dx,0),var(--dy,0)) scale(.08) rotateZ(-40deg) rotateY(180deg)}25%{opacity:1}70%{transform:perspective(900px) translate(0,0) scale(1.05) rotateZ(2deg) rotateY(-12deg)}100%{transform:perspective(900px) translate(0,0) scale(1) rotateZ(0) rotateY(0)}}
+  @keyframes lkGather{0%{transform:perspective(900px) translate(0,0) scale(1) rotateZ(0) rotateY(0)}18%{transform:perspective(900px) translate(0,0) scale(1.05) rotateZ(-2deg) rotateY(0)}80%{opacity:1}100%{opacity:0;transform:perspective(900px) translate(var(--dx,0),var(--dy,0)) scale(.05) rotateZ(50deg) rotateY(-120deg)}}
+  @keyframes lkRowsOpen{from{grid-template-rows:0fr;padding-top:0}}
+  @keyframes lkRowsClose{to{grid-template-rows:0fr;padding-top:0}}
+  @keyframes lkCardShine{to{transform:translateX(130%) skewX(-18deg)}}
+  @keyframes lkSpark{0%{opacity:1;transform:rotate(var(--a)) translateY(-14px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-58px) scale(.2)}}
+  @keyframes lkHalo{0%,55%{opacity:0;transform:scale(1)}60%{opacity:.5}100%{opacity:0;transform:scale(1.55)}}
+  @keyframes lkTileWave{0%,70%,100%{scale:1}80%{scale:.55}90%{scale:1.15}}
+  @keyframes lkGulp{0%,45%{transform:scale(1)}75%{transform:scale(1.22)}100%{transform:scale(1)}}
+  .lk-deck{position:relative;z-index:2}
+  .lk-deck-bar{position:relative;display:flex;align-items:center;gap:14px;width:100%;padding:12px 16px;border:1px solid ${t.border};border-radius:16px;background:linear-gradient(110deg,${t.primary}1C,${t.card} 55%);color:${t.text};text-align:left;cursor:pointer;box-shadow:0 1px 2px rgba(60,64,67,.06),0 2px 8px rgba(60,64,67,.04)}
+  .lk-deck-title{display:block;font-size:15px;font-weight:600;letter-spacing:-.2px}
+  .lk-deck-hint{display:block;margin-top:2px;font-size:12.5px;color:${t.sub}}
+  .lk-deck-icon{position:relative;flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:${t.primary};color:${t.onPrimary};transition:border-radius .5s ease,transform .5s cubic-bezier(.34,1.56,.64,1)}
+  .lk-deck.open .lk-deck-icon{border-radius:50%;transform:rotate(180deg)}
+  .lk-deck.closing .lk-deck-icon{animation:lkGulp .68s ease}
+  .lk-deck-icon::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid ${t.primary};opacity:0;pointer-events:none}
+  .lk-deck.closed .lk-deck-icon::before{animation:lkHalo 3.2s ease-out infinite}
+  .lk-tiles{position:relative;width:20px;height:20px}
+  .lk-tiles i{position:absolute;width:8px;height:8px;left:6px;top:6px;border-radius:2.5px;background:currentColor;transition:transform .5s cubic-bezier(.34,1.56,.64,1),border-radius .3s ease}
+  .lk-tiles i:nth-child(1){transform:translate(-5.5px,-5.5px)}
+  .lk-tiles i:nth-child(2){transform:translate(5.5px,-5.5px)}
+  .lk-tiles i:nth-child(3){transform:translate(-5.5px,5.5px)}
+  .lk-tiles i:nth-child(4){transform:translate(5.5px,5.5px)}
+  .lk-deck.closed .lk-tiles i{animation:lkTileWave 3.2s ease-in-out infinite}
+  .lk-deck.closed .lk-tiles i:nth-child(2){animation-delay:.1s}.lk-deck.closed .lk-tiles i:nth-child(3){animation-delay:.2s}.lk-deck.closed .lk-tiles i:nth-child(4){animation-delay:.3s}
+  .lk-deck.open .lk-tiles i{border-radius:1px}
+  .lk-deck.open .lk-tiles i:nth-child(1){transform:translate(-3.2px,-3.2px) rotate(45deg) scale(1.3,.32)}
+  .lk-deck.open .lk-tiles i:nth-child(2){transform:translate(3.2px,-3.2px) rotate(-45deg) scale(1.3,.32)}
+  .lk-deck.open .lk-tiles i:nth-child(3){transform:translate(-3.2px,3.2px) rotate(-45deg) scale(1.3,.32)}
+  .lk-deck.open .lk-tiles i:nth-child(4){transform:translate(3.2px,3.2px) rotate(45deg) scale(1.3,.32)}
+  .lk-sparks{position:absolute;left:50%;top:50%;pointer-events:none}
+  .lk-sparks i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:${t.primary};opacity:0;animation:lkSpark .7s cubic-bezier(.16,1,.3,1) both}
+  .lk-sparks i:nth-child(3n){background:${t.success}}
+  .lk-sparks i:nth-child(3n+1){background:${t.warning}}
+  .lk-deck-body{display:grid;grid-template-rows:1fr;padding-top:16px;animation:lkRowsOpen .5s cubic-bezier(.16,1,.3,1) backwards}
+  .lk-deck.closing .lk-deck-body{pointer-events:none;animation:lkRowsClose .36s ease-in .3s both}
+  .lk-deck-inner{min-height:0;min-width:0}
+  .lk-deck-inner .lk-kpis{position:relative}
+  .lk-deck .lk-kpi-card{position:relative;overflow:hidden;animation:lkDeal .8s cubic-bezier(.22,1,.36,1) calc(var(--i,0)*60ms) backwards!important}
+  .lk-deck.closing .lk-kpi-card{animation:lkGather .42s cubic-bezier(.5,0,.75,0) calc(var(--back,0)*28ms) both!important}
+  .lk-deck .lk-kpi-card::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 35%,${t.primary}38 50%,transparent 65%);transform:translateX(-130%) skewX(-18deg);animation:lkCardShine .8s ease-out calc(var(--i,0)*60ms + .6s) backwards}
+  .lk-kpi-val{white-space:nowrap;font-variant-numeric:tabular-nums}
   .lk-kpi-icon,.lk-nav-item svg,.lk-spin-hover svg{transition:transform .3s cubic-bezier(.16,1,.3,1)}
   .lk-nav-mark{animation:lkBar .25s cubic-bezier(.16,1,.3,1) backwards}
   .lk-theme-icon{display:grid;animation:lkTurnIn .4s cubic-bezier(.16,1,.3,1) backwards}
   @media(hover:hover){
+    .lk-deck.closed .lk-deck-bar:hover .lk-deck-icon{transform:scale(1.1) rotate(-8deg)}
     .lk-kpi-card:hover .lk-kpi-icon{transform:scale(1.12) rotate(-6deg)}
     .lk-nav-item:hover svg{transform:scale(1.15)}
     .lk-spin-hover:hover:enabled svg{transform:rotate(90deg)}

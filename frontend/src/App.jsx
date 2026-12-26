@@ -4,7 +4,7 @@ import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import ChatPanel from "./assistant/ChatPanel";
-import { Reveal, MenuIcon, CountUp, LoadingPage, switchTheme, motionCss } from "./motion";
+import { Reveal, MenuIcon, CardDeck, CountUp, LoadingPage, switchTheme, motionCss } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
@@ -187,8 +187,8 @@ function KpiCard({ t, icon: Icon, label, value, growth, spark, delay, valueColor
           <Icon size={18} />
         </div>
       </div>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 9 }}>
-        <div className="lk-kpi-val" style={{ fontSize: "clamp(20px, 5vw, 28px)", fontWeight: 700, color: valueColor || t.text, letterSpacing: "-.8px", lineHeight: 1.05, wordBreak: "break-word", minWidth: 0 }}><CountUp value={value} /></div>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 9px" }}>
+        <div className="lk-kpi-val" style={{ fontSize: "clamp(20px, 5vw, 28px)", fontWeight: 700, color: valueColor || t.text, letterSpacing: "-.8px", lineHeight: 1.05, minWidth: 0 }}><CountUp value={value} /></div>
         {ragLabel && (
           <span style={{
             padding: "2px 9px", borderRadius: 20, fontSize: 10.5, fontWeight: 700,
@@ -2157,10 +2157,7 @@ ${motionCss(t)}`}</style>
             position: "relative"
           }}>
           {/* KPI GRID */}
-          <div className="lk-kpis" style={{
-            display: "grid", gap: 16,
-            gridTemplateColumns: "repeat(auto-fill,minmax(215px,1fr))"
-          }}>
+          <CardDeck title="Overview" hint="Tap to see all 8 numbers">
             <KpiCard t={t} icon={Users} label="Total Employees" value={fmt(kpis.total)} growth={4.2} spark={sp(1)} delay={0} />
             <KpiCard t={t} icon={UserCheck} label="Active Employees" value={fmt(kpis.active)} growth={2.8} spark={sp(2)} delay={40} />
             <KpiCard t={t} icon={UserX} label="Inactive Employees" value={fmt(kpis.inactive)} growth={-1.5} spark={sp(3)} delay={80} />
@@ -2170,7 +2167,7 @@ ${motionCss(t)}`}</style>
             <KpiCard t={t} icon={Award} label="Average Score" value={kpis.avg} growth={1.9} spark={sp(7)} delay={240}
               valueColor={scoreColor(parseFloat(kpis.avg))} ragLabel={ragBand(parseFloat(kpis.avg)).label} />
             <KpiCard t={t} icon={TrendingUp} label="Completion Rate" value={`${kpis.completion}%`} growth={5.0} spark={sp(8)} delay={280} />
-          </div>
+          </CardDeck>
 
           {/* AI INSIGHTS */}
           <Panel t={t} title={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><Sparkles size={16} color={t.primary} /> AI Analytics</span>}>
