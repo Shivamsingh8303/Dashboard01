@@ -1,0 +1,17 @@
+// Settings for the AI assistant. The key itself is only read from GEMINI_API_KEY.
+export const config = {
+  models: {
+    fast: { name: process.env.GEMINI_MODEL_FAST || "gemini-3.5-flash-lite", thinking: "minimal" },
+    deep: { name: process.env.GEMINI_MODEL_DEEP || "gemini-3.8-flash", thinking: "low" }, // "why" / multi-step questions
+  },
+  timeoutMs: 10_000,         // per Gemini call
+  maxOutputTokens: 1000,
+  maxQuestionChars: 500,
+  maxHistory: 6,             // messages sent back to Gemini
+  maxRows: 20,               // rows in any function result
+  perVisitorPerMinute: 10,
+  perIpPerMinute: 60,        // one office shares one IP
+  aiQuestionsPerDay: Number(process.env.ASSISTANT_DAILY_LIMIT || 500), // all visitors together
+  syncCheckMs: 60_000,       // how often to look for a newer sheet sync
+  maxAgeMs: 60 * 60_000,     // reload at least hourly, in case rows were edited directly in MongoDB
+};
