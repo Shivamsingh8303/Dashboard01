@@ -1,6 +1,9 @@
 // Gemini through the Interactions API: call 1 picks functions, call 2 writes the answer.
 import { config } from "./config.js";
 import { definitions } from "./functions.js";
+import { systemDefinitions } from "./systems.js";
+
+const TOOLS = [...definitions, ...systemDefinitions];
 
 let client = null;
 async function getClient() {
@@ -39,7 +42,9 @@ Departments: ${departments.join(", ")}.
 11. Say which score you mean: "average score" (card) or "weighted score". Never calculate; if a figure is not in a result, call another function. Mention a result's note if there is one.
 12. User accounts, passwords, emails, phone numbers and employee assessments are not available to you. Say so if asked.
 13. If a result has needChoice, ask which one. If it has notFound, say so and offer the suggestions.
-14. Plain text only: short lines starting with "- " are fine, no tables, no markdown headings.`;
+14. Plain text only: short lines starting with "- " are fine, no tables, no markdown headings.
+15. For how scoring, the master sheet, FMS, system stages or employee sheets work, call getGuide and answer only from it; up to 200 words is fine. If the guide does not cover it, say you do not know.
+16. For an FMS, checklist or system, call getSystems or getSystemDetail. A system's score and a person's score are different: say which one you mean, and give the period in the result.`;
 }
 
 const text = (t) => [{ type: "text", text: t }];
@@ -110,7 +115,7 @@ export async function askGemini({ question, history, prompt, run, signal, onText
     const last = n === maxCalls;
     let spoke = false;
     const steps = await call(ai, {
-      model: model.name, system_instruction: prompt, input, tools: definitions,
+      model: model.name, system_instruction: prompt, input, tools: TOOLS,
       generation_config: { thinking_level: model.thinking, max_output_tokens: config.maxOutputTokens, ...(last ? { tool_choice: "none" } : {}) },
     }, signal, (t) => { spoke = true; onText(t); });
     const wanted = steps.filter((s) => s.type === "function_call");
@@ -121,7 +126,7 @@ export async function askGemini({ question, history, prompt, run, signal, onText
     if (spoke) onReset(); // drop "let me check" text; the real answer comes next
     input.push(...steps);
     for (const s of wanted) {
-      const result = run(s.name, s.arguments);
+      const result = await run(s.name, s.arguments);
       functions.push(s.name); results.push(result);
       input.push({ type: "function_result", name: s.name, call_id: s.id, result: JSON.stringify(result) });
     }

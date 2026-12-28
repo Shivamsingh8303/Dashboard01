@@ -6,6 +6,8 @@ import { parseQuick, quickAnswer } from "./quick.js";
 import { createScript } from "./script.js";
 import { chartFromResult, chartFromTable, withoutChartWords } from "./chart.js";
 import { askGemini, AiError, systemPrompt } from "./gemini.js";
+import { createSystemsStore, isSystemFunction, runSystemFunction } from "./systems.js";
+import { mentionsSystem, systemsAnswer } from "./systemsQuick.js";
 import { fmtDate } from "../kpi.js";
 
 const PAGES = {
@@ -25,7 +27,15 @@ export function createLimiter(max, windowMs = 60_000) {
   };
 }
 
-export default function registerAssistantRoutes(app, store, { ai } = {}) {
+// Says so when the scores come from an old sheet sync, so nobody compares them with today's sheet unknowingly.
+export function withSyncAge(sources, asOf, now = Date.now()) {
+  const hours = Math.floor((now - Date.parse(asOf)) / 3600_000);
+  if (!(hours >= config.staleSyncHours)) return sources;
+  const old = `Last sheet sync was ${hours < 48 ? `${hours} hours` : `${Math.floor(hours / 24)} days`} ago; later entries are not included`;
+  return sources.map((s) => (s.readAt ? s : { ...s, note: s.note ? `${s.note}. ${old}` : old }));
+}
+
+export default function registerAssistantRoutes(app, store, { ai, getSystems = createSystemsStore() } = {}) {
   const visitorOk = createLimiter(config.perVisitorPerMinute), ipOk = createLimiter(config.perIpPerMinute);
   const script = createScript(store);
   const daily = { day: "", count: 0 }; // kept in memory: starts again if the server restarts
@@ -58,27 +68,45 @@ export default function registerAssistantRoutes(app, store, { ai } = {}) {
       log.ms.data = 0;
       const run = (name, args) => { const s = performance.now(); try { return runFn(name, args); } finally { log.ms.data += Math.round(performance.now() - s); } };
 
+      // 0. Systems (FMS, checklists) and how things work. These never depend on the screen filters.
+      const aboutSystem = mentionsSystem(question);
+      let sys = null;
+      try { sys = await systemsAnswer(withoutChartWords(question) || question, getSystems); } catch (e) {
+        log.systems = e.message;
+        if (aboutSystem) throw new AiError("systems", "The System Details sheet could not be read right now. Please retry in a minute.", e);
+      }
+      if (sys) {
+        Object.assign(log, { model: "systems", functions: [sys.fn] });
+        onText(sys.text);
+        send({ t: "done", kind: sys.meta ? "data" : "script", sources: sys.meta ? [sys.meta] : [], asOf: sys.meta?.readAt || data.asOf, table: sys.table, suggestions: sys.suggestions });
+        return;
+      }
+
       // 1. Common questions that must follow the screen: no period was named, or a filter is on.
       const sendQuick = (parsed) => {
         const quick = quickAnswer(question, run, parsed);
         if (!quick) return false;
         log.functions = [quick.fn];
         onText(quick.text);
-        send({ t: "done", kind: "data", sources: [quick.meta], asOf: data.asOf, table: quick.table, chart: quick.chart || undefined });
+        send({ t: "done", kind: "data", sources: withSyncAge([quick.meta], data.asOf), asOf: data.asOf, table: quick.table, chart: quick.chart || undefined });
         return true;
       };
-      const common = parseQuick(question);
+      const common = aboutSystem ? null : parseQuick(question);
       const filtered = describeFilters(filters) !== "none" || Boolean(filters.start || filters.end);
       if (common && !common.late && (filtered || !common.args.period) && sendQuick(common)) return;
 
       // 2. Ready-made answers. null means they are not sure.
       const name = typeof b.name === "string" ? b.name.replace(/[^\p{L}\p{M} .'-]/gu, "").trim().slice(0, 40) : ""; // for greetings only
-      const ready = await script(withoutChartWords(question) || question, { name, hasAi: Boolean(ai || process.env.GEMINI_API_KEY) });
+      let ready = await script(withoutChartWords(question) || question, { name, hasAi: Boolean(ai || process.env.GEMINI_API_KEY) });
+      // Those answers know people and departments only, so they would misread a question about a system.
+      // Only "how do I raise a request" is safe there.
+      if (aboutSystem && (ready?.table || !/\b(requests?|correction|tickets?)\b/i.test(question))) ready = null;
+      if (common && ready?.intent === "not_found") ready = null; // "today's summary": already understood below
       if (ready) {
         Object.assign(log, { model: "script", functions: [ready.intent] });
         onText(ready.text);
         const sources = ready.table ? [{ source: "Scoring data", period: "as written in the answer", filters: filtered ? "screen filters not used" : "none" }] : [];
-        send({ t: "done", kind: ready.table ? "data" : "script", sources, asOf: data.asOf, table: ready.table, chart: chartFromTable(ready.table, ready.intent) || undefined, suggestions: ready.suggestions });
+        send({ t: "done", kind: ready.table ? "data" : "script", sources: withSyncAge(sources, data.asOf), asOf: data.asOf, table: ready.table, chart: chartFromTable(ready.table, ready.intent) || undefined, suggestions: ready.suggestions });
         return;
       }
       if (common && sendQuick(common)) return;
@@ -99,10 +127,10 @@ export default function registerAssistantRoutes(app, store, { ai } = {}) {
         filters: safe(`Period: ${describePeriod(filters.start, filters.end)} | ${describeFilters(filters)}`),
         departments: [...new Set(data.rows.map((r) => r.dept.toUpperCase()))].filter(Boolean).sort(),
       });
-      const out = await askGemini({ question, history, prompt, run, signal: stop.signal, onText, onReset: () => { delete log.ms.firstText; send({ t: "reset" }); }, ai });
+      const out = await askGemini({ question, history, prompt, run: (n, a) => (isSystemFunction(n) ? runSystemFunction(getSystems, n, a) : run(n, a)), signal: stop.signal, onText, onReset: () => { delete log.ms.firstText; send({ t: "reset" }); }, ai });
       Object.assign(log, { functions: out.functions, model: out.model, calls: out.calls });
       const sources = [...new Map(out.results.filter((r) => r.meta).map((r) => [JSON.stringify(r.meta), r.meta])).values()];
-      send({ t: "done", kind: sources.length ? "data" : out.functions.length ? "clarify" : "general", sources, asOf: data.asOf, chart: out.results.map((r, i) => chartFromResult(out.functions[i], r)).find(Boolean) });
+      send({ t: "done", kind: sources.length ? "data" : out.functions.length ? "clarify" : "general", sources: withSyncAge(sources, data.asOf), asOf: (sources.length && sources.every((s) => s.readAt)) ? sources[0].readAt : data.asOf, chart: out.results.map((r, i) => chartFromResult(out.functions[i], r)).find(Boolean) });
     } catch (e) {
       if (stop.signal.aborted) log.stopped = true;
       else {

@@ -5,7 +5,7 @@ import { Reveal } from "../motion";
 import { askAssistant } from "./chatApi";
 import { VOICE_LANGS, canListen, listen, createSpeaker } from "./voice";
 
-const SUGGESTIONS = ["Today's summary", "Lowest score department", "Monthly trend", "Total pending", "Top 5 employees"];
+const SUGGESTIONS = ["Today's summary", "Lowest score department", "Monthly trend", "Total pending", "Top 5 employees", "System status", "Most pending FMS", "Score formula"];
 const MAX = 500;
 let nextId = 1;
 const saved = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -223,7 +223,7 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
       <div ref={listRef} aria-live="polite" aria-busy={busy}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}
         style={{ flex: 1, overflowY: "auto", overscrollBehavior: "contain", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-        {!msgs.length && <p style={{ margin: 0, fontSize: 13.5, color: t.sub, lineHeight: 1.6 }}>Ask about scores, pending work or people, in English, Hindi or Gujarati. Answers use the filters on your screen.</p>}
+        {!msgs.length && <p style={{ margin: 0, fontSize: 13.5, color: t.sub, lineHeight: 1.6 }}>Ask about scores, pending work, people, FMS and systems, or how scoring works, in English, Hindi or Gujarati. Score answers use the filters on your screen.</p>}
         {msgs.map((m) => m.role === "user" ? (
           <div key={m.id} className="lk-msg-me" style={{ alignSelf: "flex-end", maxWidth: "85%", padding: "9px 13px", borderRadius: 14, background: `${t.primary}22`, fontSize: 13.5, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.text}</div>
         ) : (

@@ -1,0 +1,61 @@
+---
+name: bsm-scoring-fms
+description: Use when working on BSM scoring, the Scoring Master sheet, FMS or checklist sheets, System Creation FMS, the sheet sync, or the dashboard's AI assistant, or when a score looks wrong or differs between the sheet and the dashboard.
+---
+
+# BSM scoring and FMS
+
+Verified against the live sheets on 28 Dec 2026. Explanations shown to users live in `backend/assistant/knowledge.js`; keep both in step.
+
+## Data flow
+
+```
+FMS / checklist (Planned, Actual per step)
+  -> employee's own sheet: DataJobs -> Feeder Sheet -> Performance-Daily (A:H = daily total)
+  -> "Auto Data Importer-MIS Scoring N" (Index tab lists each copy and its last run)
+  -> Scoring Master sheet, tab DATA (E:L; other columns are formulas)
+  -> backend/sheetSync.js -> MongoDB autoscore.scoring -> dashboard and assistant
+```
+
+FMS scores take a separate path: each FMS's "Data Feeder" tab -> IMPORTRANGE -> "System Details" tab in System Creation FMS.
+
+## Score
+
+`((onTime + late / 2) / planned - 1) * 100`. 0 is best, -100 is lowest.
+
+- On time: Actual date <= Planned date. Late: Actual date after it. Pending: no Actual.
+- For a period or department, add up the activities first, then apply the formula once. Never average the scores.
+- Exception: the "Average Score" card is the simple average of row scores. Always say which one is meant.
+- Nothing planned = no score, not 0.
+
+## Sheets
+
+| Sheet | ID | Notes |
+|---|---|---|
+| Scoring Master sheet | `1OUGIjQle3Gx1cQcRJZ4a6UpsxfRK0xUGJoT889LSpOM` | `DATA`: B name, C dept, E from, G planned, H done, I late, J on time, K pending, L score, P active. `EMPLOYEE LIST`: B active, C name. `MIS score`: totals for the period in L2:M2 |
+| System Creation FMS | `1vb3cFYqx3GYUDhJK7AZZF8Ty5HFlgcHH0XLZuFKmDuY` | `System Details`: headers row 6, data from row 7, period in AU4:AV4, C score, AY:BC counts |
+
+The service account can open only these two. Any other sheet must be shared with it (Viewer) by its owner first.
+Never open or quote the `pass` / `password` tabs.
+
+## FMS layout
+
+Top rows are What, Who, How, When, then the headers. Each step has Planned, Actual, Status, Time Delay and usually Remarks. Selecting a Status fills Actual with that day's date. "Not Required" is not counted.
+
+## A score differs from the sheet
+
+1. Compare the last sync time (`sync_logs`, or "Data as of" in the chat) with the sheet. An old sync is the usual cause.
+2. Check the person is Active in `EMPLOYEE LIST`. Inactive people are left out of the dashboard.
+3. Compare the same dates. `MIS score` uses L2:M2.
+4. If the master sheet itself is wrong, check the importer's Index tab, then DataJobs in the employee's sheet, for the last run and errors.
+
+On 28 Dec 2026, scores calculated from the live `DATA` tab matched `MIS score` for all 50 active people with planned work.
+
+## Assistant rules
+
+- Numbers come from code (`functions.js`, `systems.js`), never from the model.
+- Order in `route.js`: systems and guides, common questions, ready-made answers, Gemini.
+- A system's score and a person's score are different things.
+- If a header in `System Details` moves, `parseSystems` throws on purpose. Update `COLS`.
+- The chat is open to guests, so do not add private data to it.
+- Run `npm test` in `backend` after any change.
