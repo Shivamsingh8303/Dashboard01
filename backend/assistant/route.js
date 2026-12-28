@@ -1,5 +1,5 @@
 // POST /assistant/chat -> one JSON object per line, sent as soon as it is ready:
-//   {t:"status"} {t:"text",v} {t:"reset"} {t:"done",kind,sources,asOf,table,chart,suggestions} {t:"error",code,message}
+//   {t:"status"} {t:"text",v} {t:"reset"} {t:"done",kind,sources,asOf,table,chart,report,suggestions} {t:"error",code,message}
 import { config } from "./config.js";
 import { cleanFilters, createFunctions, describeFilters, describePeriod, todayIST } from "./functions.js";
 import { parseQuick, quickAnswer } from "./quick.js";
@@ -8,6 +8,8 @@ import { chartFromResult, chartFromTable, withoutChartWords } from "./chart.js";
 import { askGemini, AiError, systemPrompt } from "./gemini.js";
 import { createSystemsStore, isSystemFunction, runSystemFunction } from "./systems.js";
 import { mentionsSystem, systemsAnswer } from "./systemsQuick.js";
+import { answerReport, buildReport, dataUpTo, cleanSelection, reportMeta, runReportFunction } from "./report.js";
+import { isIndic, toHinglish } from "./hindi.js";
 import { fmtDate } from "../kpi.js";
 
 const PAGES = {
@@ -37,8 +39,19 @@ export function withSyncAge(sources, asOf, now = Date.now()) {
 
 export default function registerAssistantRoutes(app, store, { ai, getSystems = createSystemsStore() } = {}) {
   const visitorOk = createLimiter(config.perVisitorPerMinute), ipOk = createLimiter(config.perIpPerMinute);
+  const filterOk = createLimiter(config.reportsPerMinute);
   const script = createScript(store);
   const daily = { day: "", count: 0 }; // kept in memory: starts again if the server restarts
+
+  // The filters inside a report's dashboard.
+  app.post("/assistant/report", (req, res) => {
+    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+    if (!filterOk(ip)) return res.status(429).json({ ok: false, error: "Too many changes right now. Try again in a minute." });
+    const data = store.get();
+    if (!data) return res.json({ ok: false, error: "Data is loading, please retry." });
+    const report = buildReport(data.rows, cleanSelection(req.body, data.rows), dataUpTo(data.asOf, todayIST()), req.body?.lang === "en" ? "en" : "hing");
+    res.json({ ok: true, report, asOf: data.asOf, sources: withSyncAge([reportMeta(report)], data.asOf) });
+  });
 
   app.post("/assistant/chat", async (req, res) => {
     const t0 = performance.now(), since = () => Math.round(performance.now() - t0);
@@ -51,7 +64,8 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
 
     try {
       const b = req.body && typeof req.body === "object" ? req.body : {};
-      const question = typeof b.question === "string" ? b.question.trim() : "";
+      const asked = typeof b.question === "string" ? b.question.trim() : "";
+      let question = asked;
       if (!question) throw new AiError("bad_input", "Please type a question.");
       if (question.length > config.maxQuestionChars) throw new AiError("bad_input", `Please keep the question under ${config.maxQuestionChars} characters.`);
       log.question = question;
@@ -62,6 +76,8 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
 
       const data = store.get();
       if (!data) throw new AiError("loading", "Data is loading, please wait a few seconds and retry.");
+      // Questions in Hindi or Gujarati letters, which is how the mic writes them. The AI still gets the original.
+      if (isIndic(asked) && !parseQuick(asked)) log.read = question = toHinglish(asked, [...new Set(data.rows.map((r) => r.name))]);
       const now = todayIST();
       const filters = cleanFilters(b.filters);
       const runFn = createFunctions(data, filters, now);
@@ -82,7 +98,16 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
         return;
       }
 
-      // 1. Common questions that must follow the screen: no period was named, or a filter is on.
+      // 1. Performance of a doer, a department or everyone: total, table, reasons, actions, dashboard.
+      const report = aboutSystem ? null : answerReport(withoutChartWords(question) || question, data.rows, now, filters, dataUpTo(data.asOf, now));
+      if (report) {
+        Object.assign(log, { model: "report", functions: [report.type] });
+        onText(report.text);
+        send({ t: "done", kind: "data", sources: withSyncAge([reportMeta(report)], data.asOf), asOf: data.asOf, report });
+        return;
+      }
+
+      // 2. Common questions that must follow the screen: no period was named, or a filter is on.
       const sendQuick = (parsed) => {
         const quick = quickAnswer(question, run, parsed);
         if (!quick) return false;
@@ -95,7 +120,7 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
       const filtered = describeFilters(filters) !== "none" || Boolean(filters.start || filters.end);
       if (common && !common.late && (filtered || !common.args.period) && sendQuick(common)) return;
 
-      // 2. Ready-made answers. null means they are not sure.
+      // 3. Ready-made answers. null means they are not sure.
       const name = typeof b.name === "string" ? b.name.replace(/[^\p{L}\p{M} .'-]/gu, "").trim().slice(0, 40) : ""; // for greetings only
       let ready = await script(withoutChartWords(question) || question, { name, hasAi: Boolean(ai || process.env.GEMINI_API_KEY) });
       // Those answers know people and departments only, so they would misread a question about a system.
@@ -111,7 +136,7 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
       }
       if (common && sendQuick(common)) return;
 
-      // 3. Everything else goes to the AI.
+      // 4. Everything else goes to the AI.
 
       const today = fmtDate(now);
       if (daily.day !== today) Object.assign(daily, { day: today, count: 0 });
@@ -127,10 +152,18 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
         filters: safe(`Period: ${describePeriod(filters.start, filters.end)} | ${describeFilters(filters)}`),
         departments: [...new Set(data.rows.map((r) => r.dept.toUpperCase()))].filter(Boolean).sort(),
       });
-      const out = await askGemini({ question, history, prompt, run: (n, a) => (isSystemFunction(n) ? runSystemFunction(getSystems, n, a) : run(n, a)), signal: stop.signal, onText, onReset: () => { delete log.ms.firstText; send({ t: "reset" }); }, ai });
+      let shown; // the dashboard for the last report the AI asked for
+      const runAny = (n, a) => {
+        if (isSystemFunction(n)) return runSystemFunction(getSystems, n, a);
+        if (n !== "getPerformanceReport") return run(n, a);
+        const x = runReportFunction(data.rows, a, dataUpTo(data.asOf, now), filters);
+        shown = x.report ?? shown;
+        return x.result;
+      };
+      const out = await askGemini({ question: asked, history, prompt, run: runAny, signal: stop.signal, onText, onReset: () => { delete log.ms.firstText; send({ t: "reset" }); }, ai });
       Object.assign(log, { functions: out.functions, model: out.model, calls: out.calls });
       const sources = [...new Map(out.results.filter((r) => r.meta).map((r) => [JSON.stringify(r.meta), r.meta])).values()];
-      send({ t: "done", kind: sources.length ? "data" : out.functions.length ? "clarify" : "general", sources: withSyncAge(sources, data.asOf), asOf: (sources.length && sources.every((s) => s.readAt)) ? sources[0].readAt : data.asOf, chart: out.results.map((r, i) => chartFromResult(out.functions[i], r)).find(Boolean) });
+      send({ t: "done", kind: sources.length ? "data" : out.functions.length ? "clarify" : "general", sources: withSyncAge(sources, data.asOf), asOf: (sources.length && sources.every((s) => s.readAt)) ? sources[0].readAt : data.asOf, report: shown, chart: shown ? undefined : out.results.map((r, i) => chartFromResult(out.functions[i], r)).find(Boolean) });
     } catch (e) {
       if (stop.signal.aborted) log.stopped = true;
       else {

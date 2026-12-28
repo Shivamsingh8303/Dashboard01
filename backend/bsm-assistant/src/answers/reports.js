@@ -592,15 +592,10 @@ Khushi hui ki kaam aaya, {user}.
 Dhanyawad! Kya behtar karun, yeh bhi bataiye.
 Bahut shukriya! Aage kya dekhna hai?
 Thank you ji! Iska credit MIS team ko jata hai.` },
-who_made: { q: [/who (made|built|created|developed) (you|this)|kisne bana/i],
-en: `I was built by the MIS team at Bhaskar Silk Mills.
-The company's own MIS team made me.
-Our MIS team created me to make the scoring data easy to read.
-MIS built me, and your questions help them improve me.`,
-hi: `Mujhe Bhaskar Silk Mills ki MIS team ne banaya hai.
-Mujhe company ki apni MIS team ne taiyaar kiya hai.
-MIS team ne banaya, taaki scoring data padhna aasaan ho.
-MIS ne banaya hai, aur aapke sawalon se main behtar hota hoon.` },
+// Company first, then the maker. One line each, so the answer is always the same.
+who_made: { q: [/who.{0,12}\b(made|make|built|created?|developed|designed)\b.{0,12}\b(you|this|bsm|assistant|dashboard|bot|app|website)|who.{0,12}\b(your|the) (creator|maker|developer)|(made|built|created|developed) by who|kisne.{0,20}\b(bana\w*|develop\w*|design\w*)|(bana\w*|develop\w*) kisne|\b(tumhe|aapko|tumko)\b.{0,12}\bkaun bana|(aapka|tumhara|tera) (creator|developer|maker)/i],
+en: `Bhaskar Silk Mills Private Limited is a textile processing mill in Tantithaiya, Surat, incorporated on 6 May 2004, doing fabric dyeing, printing and finishing as job work. I was made by Shivam Sengar.`,
+hi: `Bhaskar Silk Mills Private Limited, Tantithaiya, Surat ki textile processing mill hai, jo 6 May 2004 ko register hui thi aur fabric dyeing, printing aur finishing ka job work karti hai. Mujhe Shivam Sengar ne banaya hai.` },
 okay: { q: [/^(ok(ay)?|k|hmm+|achh?a|thik hai|theek hai|haan|yes|done|sure)[.! ]*$/i],
 en: `Great. What would you like next?
 Okay! Send me a name or a department when you're ready.

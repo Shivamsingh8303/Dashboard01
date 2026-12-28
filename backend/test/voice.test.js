@@ -29,3 +29,8 @@ test("a minus score is said as minus, dates and ranges are left alone", () => {
   assert.equal(forSpeech("स्कोर -8%", "hi-IN"), "स्कोर माइनस 8%");
   assert.equal(forSpeech("01-12-2026 to 5-7", "en-IN"), "01-12-2026 to 5-7");
 });
+
+test("Hinglish gets the Hindi voice, employee codes are not read out", () => {
+  assert.equal(speechLang("Roshani ka score kam hai"), "hi-IN");
+  assert.deepEqual(spokenSentences("Roshani_10847 (MDO) ka score -15.5 hai.", true), ["Roshani (MDO) ka score -15.5 hai."]);
+});

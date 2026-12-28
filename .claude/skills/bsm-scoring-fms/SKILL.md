@@ -59,3 +59,4 @@ On 28 Dec 2026, scores calculated from the live `DATA` tab matched `MIS score` f
 - If a header in `System Details` moves, `parseSystems` throws on purpose. Update `COLS`.
 - The chat is open to guests, so do not add private data to it.
 - Run `npm test` in `backend` after any change.
+- Performance questions ("X ka score kyu kam hai", "month wise score", "X vs Y score") are answered by `backend/assistant/report.js`, in this order: total score, table, reasons, actions, dashboard. Reasons come only from daily counts. Task names, delay days and Remarks are not in the scoring data, so say that instead of guessing.

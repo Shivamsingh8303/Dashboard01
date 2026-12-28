@@ -56,7 +56,7 @@ test("a mistyped date never reaches the note", () => {
 });
 test("quick questions are strict", () => {
   assert.equal(parseQuick("Today's summary").args.period, "today");
-  assert.equal(parseQuick("sabse kam score wala department"), null);
+  assert.equal(parseQuick("sabse kam score wala department").fn, "getTopBottom");
   assert.equal(parseQuick("sabse kam score department").fn, "getTopBottom");
   assert.equal(parseQuick("આજે કેટલા કામ બાકી છે?").fn, "getPendingItems");
   assert.equal(parseQuick("आज कितना काम बाकी है?").fn, "getPendingItems");
@@ -107,7 +107,7 @@ async function chat(t, replies, body, st = store) {
 test("ready-made answers come before the AI, with a table", async (t) => {
   const r = await chat(t, [500], { question: "Amit Shah score november 2026" });
   assert.equal(r.seen.length, 0); assert.equal(r.last.kind, "data");
-  assert.ok(r.last.table.rows.some((x) => x[0] === "Nov 2026" && x[1] === "0"));
+  assert.equal(r.last.report.total.score, 0); assert.match(r.said, /^Amit Shah \(MIS\): total score 0\.00/);
   assert.equal((await chat(t, [500], { question: "hi", name: "Asha <b>" })).last.kind, "script");
 });
 test("no period or an active filter: the answer follows the screen", async (t) => {
@@ -116,11 +116,11 @@ test("no period or an active filter: the answer follows the screen", async (t) =
   assert.match(f.last.sources[0].filters, /MIS/);
 });
 test("why questions and unknown names go to the AI", async (t) => {
-  for (const question of ["why is MIS score low november 2026", "how does digital printing work"]) assert.equal((await chat(t, [answer(["ok"])], { question })).said, "ok", question);
+  for (const question of ["what is block printing on silk", "how does digital printing work"]) assert.equal((await chat(t, [answer(["ok"])], { question })).said, "ok", question);
 });
 test("data freshness shows the sheet sync time", async (t) => assert.match((await chat(t, [500], { question: "last updated" })).said, /26 Dec 2026, 02:30 PM/));
 test("function call round trip", async (t) => {
-  const r = await chat(t, [callFn, answer(["Score ", "-70"])], { question: "why is Amit Patel score low", history: [{ role: "user", text: "hi" }, { role: "assistant", text: "hello" }] });
+  const r = await chat(t, [callFn, answer(["Score ", "-70"])], { question: "please think deeply about Amit Patel and his future", history: [{ role: "user", text: "hi" }, { role: "assistant", text: "hello" }] });
   assert.equal(r.said, "Score -70"); assert.equal(r.last.kind, "data"); assert.equal(r.events[0].t, "status");
   assert.equal(r.seen.length, 2); assert.equal(r.seen[0].store, false);
   const [thought, call, result] = r.seen[1].input.slice(-3);

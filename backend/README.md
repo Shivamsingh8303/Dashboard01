@@ -69,3 +69,5 @@ For production, hash them with bcrypt.
 - `assistant/knowledge.js` holds the explanations of scoring, the master sheet, FMS structure and system steps. Update it when a sheet's structure changes.
 - Score answers come from the last sheet sync. If it is more than 6 hours old, the answer says so.
 - `GEMINI_API_KEY` is needed for free-form questions. Without it, only the common questions work.
+
+- `assistant/report.js` builds the performance report (total score, table, reasons, actions, dashboard) for a doer, a department or everyone, without an AI call. Rating uses 100 + score: 90+ Excellent, 75+ Good, 60+ Average, below that Poor. Work planned after the last sheet sync is not counted. `POST /assistant/report` serves the filters inside the dashboard.

@@ -4,7 +4,7 @@ import { chartFromResult, trendTable } from "./chart.js";
 
 const words = (s) => new Set(s.split(" "));
 const FILL = words("the is are what whats what's s me show tell give of for a an how many much please in my our all total overall count number do we have " +
-  "ka ki ke kya hai hain kitna kitne kitni batao bataiye dikhao mujhe kul sabse " +
+  "wala wale wali ka ki ke kya hai hain kitna kitne kitni batao bataiye dikhao mujhe kul sabse " +
   "का की के क्या है हैं कितना कितने कितनी बताओ बताइए दिखाओ मुझे कुल सबसे " +
   "નું ની નો ના શું છે કેટલા કેટલી કેટલું બતાવો જણાવો મને કુલ સૌથી");
 const PERIOD = [
