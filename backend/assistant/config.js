@@ -4,10 +4,11 @@ export const config = {
     fast: { name: process.env.GEMINI_MODEL_FAST || "gemini-3.5-flash-lite", thinking: "minimal" },
     deep: { name: process.env.GEMINI_MODEL_DEEP || "gemini-3.8-flash", thinking: "low" }, // "why" / multi-step questions
   },
-  timeoutMs: 10_000,         // per Gemini call
-  maxOutputTokens: 1000,
+  timeoutMs: 25_000,         // per Gemini call
+  maxOutputTokens: 3000,
+  maxCalls: { fast: 4, deep: 5 }, // Gemini calls for one question, the last one writes the answer
   maxQuestionChars: 500,
-  maxHistory: 6,             // messages sent back to Gemini
+  maxHistory: 12,            // messages sent back to Gemini
   maxRows: 20,               // rows in any function result
   perVisitorPerMinute: 10,
   reportsPerMinute: 120,     // filter changes inside a report, per office IP

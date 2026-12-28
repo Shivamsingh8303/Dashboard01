@@ -192,7 +192,7 @@ export function buildComparison(all, sels, now, lang = "en") {
 /* ---------- understanding the question ---------- */
 const set = (s) => new Set(s.split(" "));
 const FILL = set("the a an is are was were of for in on to me my please show tell give what whats what's how did do does has have with it its and by total overall full complete detail details " +
-  "kitna kitne kitni nikla wala wale wali ka ki ke ko kya hai hain ho tha the thi me mein se batao bataiye bata do dikhao dikhaiye mujhe kaisa kaise kaisi raha rahi aaya aayi aya hua hui abhi tak poora pura liye kare karo karna karein chahiye doer doers employee employees sab sabhi all everyone company");
+  "kitna kitne kitni nikla wala wale wali ka ki ke ko kya hai hain ho tha the thi me mein se batao bataiye bata do dikhao dikhaiye mujhe kaisa kaise kaisi raha rahi aaya aayi aya hua hui abhi tak poora pura liye kare karo karna karein chahiye doer doers employee employees sab sabhi all everyone company overall");
 const SCORE = set("score scores scoring performance perform performing report dashboard result analysis analyse analyze");
 const WHY = set("why kyu kyun kyon kyo reason reasons wajah karan improve improvement sudhar sudhaar");
 const JUDGE = set("achha accha acha good bad kharab low high kam zyada jyada so itna itni poor weak");
@@ -211,6 +211,7 @@ export function parseReport(question, rows, now) {
   const periods = [], names = [[]], years = [], months = [];
   for (let i = 0; i < words.length; i++) {
     const w = words[i], next = words[i + 1];
+    if (/^(aaj|kal|today|yesterday|week|hafta|hafte)$/.test(w)) return null; // days and weeks are answered elsewhere; "kal" is not Kalpesh
     const wise = WISE.find(([, a, b]) => (a.test(w) && /^(wise|war|vise)$/.test(next || "")) || b.test(w));
     if (wise) { if (by) return null; by = wise[0]; asks = true; if (wise[1].test(w)) i++; continue; }
     const rel = /^(this|is|current)$/.test(w) ? 0 : /^(last|pichle|pichla|pichhle|pichhla|previous)$/.test(w) ? 1 : -1;

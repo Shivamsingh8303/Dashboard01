@@ -10,6 +10,8 @@ const answers = createRequire(import.meta.url);
 const FIXED = new Set(["date", "time", "unclear", "error", ...["company", "welcome", "scoring", "reports"].flatMap((f) =>
   Object.entries(answers(`../bsm-assistant/src/answers/${f}.js`)).filter(([, a]) => f === "welcome" || a.q).map(([k]) => k))]);
 export const holdsScores = (intent) => !FIXED.has(intent);
+const COMPANY = new Set(Object.keys(answers("../bsm-assistant/src/answers/company.js")));
+export const aboutCompany = (intent) => COMPANY.has(intent);
 
 const FRESH = /\d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} [AP]M/g;
 const syncTime = (iso) => {

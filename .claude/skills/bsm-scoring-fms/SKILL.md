@@ -58,6 +58,8 @@ On 28 Dec 2026, scores calculated from the live `DATA` tab matched `MIS score` f
 - Left out on purpose, because guests can open the chat: party names, phone numbers, claim limits, voucher amounts, and the approval chain of vendor payment and Rokad.
 - The Google service account allows 60 reads a minute, shared with the live app. Do not loop over many sheets with it.
 - Order in `route.js`: systems and guides, common questions, ready-made answers, Gemini.
+- `understand.js` corrects spelling, joins follow-ups and asks when a name fits several people. The question as typed is always tried before the corrected one. Never add small common words to `FIXES`, or names get "corrected".
+- With the AI on, a ready-made answer is used only when every word is understood.
 - A system's score and a person's score are different things.
 - If a header in `System Details` moves, `parseSystems` throws on purpose. Update `COLS`.
 - The chat is open to guests, so do not add private data to it.
