@@ -95,11 +95,11 @@ test("an old sync is mentioned, live sheet data is not marked", () => {
 /* ---------- through the real route ---------- */
 const rows = [normalizeRow({ date: "26/12/2026", name: "Roshani", dept: "MDO", planned: 10, actual: 8, onTime: 8, late: 0, pending: 2, score: -20, active: "Active", monthYear: "12/2026", year: "2026" }, 0)];
 const listen = (h) => new Promise((r) => { const s = http.createServer(h).listen(0, "127.0.0.1", () => r(s)); });
-async function chat(t, question, { getSystems = get, ai } = {}) {
+async function chat(t, question, { getSystems = get, ai, off } = {}) {
   const app = express(); app.use(express.json());
   registerAssistantRoutes(app, { get: () => ({ rows, version: "v", asOf: new Date().toISOString() }) }, { getSystems, ai });
   const srv = await listen(app); t.after(() => { srv.closeAllConnections(); srv.close(); });
-  const r = await fetch(`http://127.0.0.1:${srv.address().port}/assistant/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }) });
+  const r = await fetch(`http://127.0.0.1:${srv.address().port}/assistant/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, off }) });
   const ev = (await r.text()).trim().split("\n").map((x) => JSON.parse(x));
   return { last: ev.at(-1), said: ev.filter((e) => e.t === "text").map((e) => e.v).join("") };
 }
@@ -127,4 +127,19 @@ test("route: the AI can call a system function", async (t) => {
   assert.equal(r.said, "-43.7"); assert.equal(r.last.kind, "data"); assert.equal(r.last.asOf, data.readAt);
   assert.equal(JSON.parse(seen[1].input.at(-1).result).pending, 43);
   assert.ok(seen[0].tools.some((x) => x.name === "getGuide"));
+});
+test("route: a connector that is off is not used, everything else still works", async (t) => {
+  const code = async (q, off) => (await chat(t, q, { off })).last.code;
+  for (const q of ["total pending", "Performance report", "Roshani ka score", "Top 5 employees", "MDO ka score kitna hai"]) assert.equal(await code(q, ["scoring"]), "connector_off", q);
+  assert.equal(await code("Part Payment FMS ka score", ["systems"]), "connector_off");
+  assert.equal(await code("flurb zork blat quux", ["ai"]), "connector_off");
+  assert.match((await chat(t, "who made you", { off: ["scoring", "systems", "ai"] })).said, /Shivam Sengar/);
+  assert.match((await chat(t, "scoring kaise hoti hai", { off: ["scoring", "systems", "ai"] })).said, /planned/);
+  assert.match((await chat(t, "total pending", { off: ["systems", "ai", "constructor", 5] })).said, /2/);
+});
+test("route: connector status is real", async (t) => {
+  const app = express(); registerAssistantRoutes(app, { get: () => ({ rows, version: "v", asOf: "x" }) }, { getSystems: async () => { throw new Error("403"); }, ai: {} });
+  const srv = await listen(app); t.after(() => { srv.closeAllConnections(); srv.close(); });
+  const { connectors: c } = await (await fetch(`http://127.0.0.1:${srv.address().port}/assistant/connectors`)).json();
+  assert.deepEqual([c.scoring.connected, c.scoring.count, c.systems.connected, c.ai.connected], [true, 1, false, true]);
 });

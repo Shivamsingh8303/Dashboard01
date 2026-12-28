@@ -1,8 +1,15 @@
 // Ready-made answers (backend/bsm-assistant) filled with the dashboard's own rows.
+import { createRequire } from "node:module";
 import bsm from "../bsm-assistant/src/index.js";
 import { fmtDate } from "../kpi.js";
 import { todayIST } from "./functions.js";
 import { isWhy } from "./gemini.js";
+
+// Answers that hold no scores: company facts, greetings, help. They still work with the Scoring data connector off.
+const answers = createRequire(import.meta.url);
+const FIXED = new Set(["date", "time", "unclear", "error", ...["company", "welcome", "scoring", "reports"].flatMap((f) =>
+  Object.entries(answers(`../bsm-assistant/src/answers/${f}.js`)).filter(([, a]) => f === "welcome" || a.q).map(([k]) => k))]);
+export const holdsScores = (intent) => !FIXED.has(intent);
 
 const FRESH = /\d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} [AP]M/g;
 const syncTime = (iso) => {

@@ -71,3 +71,10 @@ For production, hash them with bcrypt.
 - `GEMINI_API_KEY` is needed for free-form questions. Without it, only the common questions work.
 
 - `assistant/report.js` builds the performance report (total score, table, reasons, actions, dashboard) for a doer, a department or everyone, without an AI call. Rating uses 100 + score: 90+ Excellent, 75+ Good, 60+ Average, below that Poor. Work planned after the last sheet sync is not counted. `POST /assistant/report` serves the filters inside the dashboard.
+
+## Assistant: voices, chat history, connectors and plugins
+
+- Voices: `frontend/src/assistant/voice.js` has four personas (Arjun, Kabir, Meera, Anaya) that use the voices of the browser. If a language has no voice of that gender, another one is used in a changed tone and the Voice tab says so.
+- History: `history.js` saves up to 50 chats per dashboard user in the browser's localStorage. Nothing is saved on the server.
+- Connectors: `GET /assistant/connectors` gives the real state of Scoring data, System Details and Gemini. The chat sends the ones switched off as `off`, and `route.js` then does not use them.
+- Plugins: listed in `modules.js`. Each adds buttons and `/` commands. A new command must be a question the assistant can answer.

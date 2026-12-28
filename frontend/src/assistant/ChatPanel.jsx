@@ -1,17 +1,28 @@
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, X, Send, Square, Copy, Check, RotateCcw, Trash2, Mic, Volume2, VolumeX, Maximize2, Minimize2 } from "lucide-react";
+import { MessageCircle, X, Send, Square, Copy, Check, RotateCcw, Mic, Volume2, VolumeX, Maximize2, Minimize2, History, SquarePen, SlidersHorizontal, Download } from "lucide-react";
 import ChatChart from "./ChatChart";
 import ReportView, { reportText } from "./ReportView";
 import { Reveal } from "../motion";
 import { askAssistant } from "./chatApi";
-import { VOICE_LANGS, canListen, listen, createSpeaker } from "./voice";
+import { VOICE_LANGS, canListen, inAppView, listen, createSpeaker, personaOf } from "./voice";
+import { loadChats, saveChat } from "./history";
+import { downloadCsv, matchCommands, suggestionsOf, tableOf } from "./modules";
+import HistoryPane from "./HistoryPane";
+import CustomizePane from "./CustomizePane";
 
-const SUGGESTIONS = ["Performance report", "Today's summary", "Lowest score department", "Monthly trend", "Total pending", "Top 5 employees", "System status", "Most pending FMS", "Score formula"];
 const MAX = 500;
 const HEAD = "linear-gradient(100deg,#1A73E8,#174EA6)"; // the dashboard's blue; white text is readable on it in both themes
 let nextId = 1;
 const saved = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const save = (key, v) => { try { localStorage.setItem(key, v); } catch { /* storage blocked: keep it for this visit only */ } };
+
+const newChatId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+const readPrefs = () => {
+  let p = {};
+  try { p = JSON.parse(saved("bsm-chat-prefs")) || {}; } catch { /* damaged: use the defaults */ }
+  const ids = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+  return { persona: personaOf(p.persona).id, offConnectors: ids(p.offConnectors), offPlugins: ids(p.offPlugins) };
+};
 
 const asOfText = (iso) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -75,6 +86,13 @@ const chatCss = (t) => `
   .lk-chat{position:fixed;right:24px;bottom:84px;z-index:75;width:390px;height:min(620px,calc(100dvh - 108px));border-radius:16px;box-shadow:0 12px 40px rgba(60,64,67,.3);overflow:hidden;animation:lkChatIn .42s cubic-bezier(.4,0,.2,1) backwards}
   .lk-chat.wide{width:min(960px,calc(100vw - 48px));height:calc(100dvh - 108px)}
   .lk-closing>.lk-chat{animation:lkChatOut .26s cubic-bezier(.4,0,1,1) both}
+  .lk-side{position:absolute;inset:0 auto 0 0;z-index:3;width:min(300px,100%);box-sizing:border-box;display:flex;flex-direction:column;box-shadow:8px 0 24px rgba(60,64,67,.25);animation:lkSide .22s cubic-bezier(.16,1,.3,1)}
+  @media(min-width:641px){.lk-chat.wide .lk-side{position:static;flex:none;width:260px;box-shadow:none}}
+  @keyframes lkSide{from{transform:translateX(-24px);opacity:0}}
+  .lk-chatrow{display:flex;align-items:center}
+  .lk-chatrow:hover,.lk-cmd:hover,.lk-cmd.on{background:${t.hover}}
+  .lk-rowbtns{display:flex;flex:none}
+  @media(hover:hover){.lk-chatrow:not(:hover):not(:focus-within) .lk-rowbtns{position:absolute;opacity:0;pointer-events:none}}
   .lk-logo{position:absolute;left:50%;top:50%;width:min(320px,88%);height:auto;transform:translate(-50%,-43%);pointer-events:none;user-select:none;transition:opacity .3s ease}
   .lk-msg,.lk-msg-me{animation:lkMsg .28s cubic-bezier(.16,1,.3,1) backwards}
   .lk-msg{transform-origin:bottom left}.lk-msg-me{transform-origin:bottom right}
@@ -82,7 +100,7 @@ const chatCss = (t) => `
   .lk-dots i{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.35;animation:lkDot 1.1s ease-in-out infinite}
   .lk-dots i:nth-child(2){animation-delay:.15s}.lk-dots i:nth-child(3){animation-delay:.3s}
   .lk-bar{animation:lkGrow .5s cubic-bezier(.16,1,.3,1) backwards}
-  .lk-chat button:focus-visible,.lk-chat textarea:focus-visible{outline:2px solid ${t.primary};outline-offset:1px}
+  .lk-chat button:focus-visible,.lk-chat textarea:focus-visible,.lk-chat input:focus-visible,.lk-chat select:focus-visible{outline:2px solid ${t.primary};outline-offset:1px}
   .lk-chat header button:focus-visible,.lk-chat header select:focus-visible{outline:2px solid #FFFFFF;outline-offset:1px}
   .lk-chat header button:not(:disabled):hover{background:rgba(255,255,255,.18)!important}
   .lk-chat .lk-mic-on{animation:lkMic 1.4s ease-in-out infinite}
@@ -114,7 +132,7 @@ function Result({ t, m }) {
   );
 }
 
-export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
+export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filters, raised }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState([]); // { id, role, text, state: "wait"|"stream"|"done"|"stopped"|"error", ... }
   const [input, setInput] = useState("");
@@ -122,6 +140,14 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
   const [wide, setWide] = useState(false);
   const shownReport = useRef(null);
   const ctrl = useRef(null), listRef = useRef(null), inputRef = useRef(null), fabRef = useRef(null), stick = useRef(true);
+  const [chats, setChats] = useState(() => loadChats(user));
+  const [chatId, setChatId] = useState(newChatId);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [side, setSide] = useState(false);     // chat history open
+  const [custom, setCustom] = useState(null);  // open tab of Customize: "voice" | "connectors" | "plugins"
+  const [prefs, setPrefs] = useState(readPrefs);
+  const [cmdAt, setCmdAt] = useState(0);
+  const opened = useRef(null); // messages of a chat just opened: nothing new to save yet
   const [voice] = useState(canListen);
   const [lang, setLang] = useState(() => VOICE_LANGS.find(([l]) => l === saved("bsm-voice-lang"))?.[0] || "en-IN");
   const [muted, setMuted] = useState(() => saved("bsm-voice-muted") === "1");
@@ -129,21 +155,34 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
   const [speaking, setSpeaking] = useState(false);
   const [voiceNote, setVoiceNote] = useState("");
   const mic = useRef(null), speaker = useRef(null), latest = useRef({});
-  latest.current = { msgs, muted };
+  latest.current = { msgs, muted, persona: personaOf(prefs.persona) };
   const busy = msgs.some((m) => m.state === "wait" || m.state === "stream");
 
   const last = msgs.at(-1);
-  const chips = last?.state === "done" && last.suggestions?.length ? last.suggestions : SUGGESTIONS;
+  const chips = last?.state === "done" && last.suggestions?.length ? last.suggestions : suggestionsOf(prefs.offPlugins);
+  const commands = matchCommands(input, prefs.offPlugins), cmd = commands[Math.min(cmdAt, commands.length - 1)];
+  const setPref = (key, v) => setPrefs((p) => { const next = { ...p, [key]: v }; save("bsm-chat-prefs", JSON.stringify(next)); return next; });
 
   useEffect(() => {
     speaker.current = createSpeaker({
-      onSpeaking: setSpeaking,
+      onSpeaking: setSpeaking, getPersona: () => latest.current.persona,
       onNoVoice: (l) => setVoiceNote(`This device has no ${l} voice, so the answer is shown as text only.`),
     });
     const quiet = () => { mic.current?.cancel(); speaker.current.stop(); };
     window.addEventListener("pagehide", quiet);
     return () => { window.removeEventListener("pagehide", quiet); quiet(); ctrl.current?.abort(); };
   }, []);
+  useEffect(() => { // saved when a question is sent and again when its answer is complete
+    if (!msgs.length || msgs === opened.current || msgs.at(-1).state === "stream") return;
+    const list = saveChat(user, chatId, msgs);
+    setSaveFailed(!list);
+    if (list) setChats(list);
+  }, [msgs, chatId, user]);
+  useEffect(() => { // another tab changed the saved chats
+    const sync = (e) => { if (e.key === `bsm-chats:${user}`) setChats(loadChats(user)); };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [user]);
   useEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
   useEffect(() => { // follow the answer unless the user scrolled up
     const m = msgs.at(-1);
@@ -163,6 +202,7 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
     const c = new AbortController(), id = nextId++;
     ctrl.current = c; stick.current = true;
     cancelMic(); speaker.current.stop(); setVoiceNote("");
+    setCustom(null); if (!wide || innerWidth <= 640) setSide(false); // the answer must be in view
     let answer = "";
     const speak = (done) => { if (spoken && !latest.current.muted && !c.signal.aborted) speaker.current.feed(answer, done); };
     const patch = (p) => setMsgs((l) => l.map((m) => (m.id === id ? { ...m, ...(typeof p === "function" ? p(m) : p) } : m)));
@@ -171,7 +211,7 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
     setInput("");
     try {
       await askAssistant({
-        apiUrl, signal: c.signal, body: { question: q, history, page, filters, name },
+        apiUrl, signal: c.signal, body: { question: q, history, page, filters, name, off: prefs.offConnectors },
         onEvent: (e) => {
           if (e.t === "text") { answer += e.v; patch((m) => ({ text: m.text + e.v, state: "stream" })); speak(false); }
           else if (e.t === "reset") { answer = ""; speaker.current.stop(); patch({ text: "", state: "wait" }); }
@@ -198,7 +238,20 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
     });
   };
   const toggleMute = () => { if (!muted) speaker.current.stop(); setMuted(!muted); save("bsm-voice-muted", muted ? "0" : "1"); };
-  const clear = () => { cancelMic(); speaker.current.stop(); setVoiceNote(""); setInput(""); ctrl.current?.abort(); ctrl.current = null; setMsgs([]); inputRef.current?.focus(); };
+  const show = (id, list) => { // switch the panel to another chat
+    cancelMic(); speaker.current.stop(); setVoiceNote(""); setInput("");
+    ctrl.current?.abort(); ctrl.current = null; stick.current = true;
+    opened.current = list; setChatId(id); setMsgs(list);
+    setCustom(null); if (!wide || innerWidth <= 640) setSide(false);
+    inputRef.current?.focus();
+  };
+  const newChat = () => show(newChatId(), []);
+  const openChat = (c) => { if (c.id === chatId) setSide(wide && innerWidth > 640); else show(c.id, c.msgs.map((m) => ({ ...m, id: nextId++ }))); };
+  const runCommand = (c) => { setCmdAt(0); ask(c.ask, msgs); };
+  const preview = (p) => {
+    cancelMic(); speaker.current.stop(); setVoiceNote(""); latest.current.persona = p; setPref("persona", p.id);
+    speaker.current.feed({ "en-IN": `Hello, I am ${p.name}. I will read your answers.`, "hi-IN": `नमस्ते, मैं ${p.name} हूँ। मैं आपके जवाब पढ़कर ${p.gender === "male" ? "सुनाऊँगा" : "सुनाऊँगी"}।`, "gu-IN": `નમસ્તે, હું ${p.name} છું. હું તમારા જવાબ વાંચી સંભળાવીશ.` }[lang], true);
+  };
   const readAloud = (m) => { cancelMic(); speaker.current.stop(); setVoiceNote(""); speaker.current.feed(m.text, true, 12); };
   const retry = (m) => ask(m.question, msgs.slice(0, msgs.findIndex((x) => x.id === m.id) - 1));
   const copy = async (m) => {
@@ -214,35 +267,30 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
         <span className="lk-fab-x"><X size={22} /></span>
       </button>
       <Reveal open={open} ms={260}>
-    <section className={`lk-chat${wide ? " wide" : ""}`} role="dialog" aria-label="BSM Assistant" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }} style={{
+    <section className={`lk-chat${wide ? " wide" : ""}`} role="dialog" aria-label="BSM Assistant" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); if (custom) setCustom(null); else if (side) setSide(false); else close(); } }} style={{
       display: "flex", flexDirection: "column", background: t.card, color: t.text, border: `1px solid ${t.border}`,
     }}>
-      <header style={{ display: "flex", alignItems: "center", gap: 4, padding: "12px 10px 12px 16px", background: HEAD, color: "#FFFFFF" }}>
-        <h3 style={{ margin: 0, flex: 1, fontSize: 15.5, fontWeight: 700, color: "inherit" }}>BSM Assistant</h3>
-        {voice && (
-          <>
-            <select value={lang} disabled={listening} aria-label="Voice language" title="Language you will speak"
-              onChange={(e) => { setLang(e.target.value); save("bsm-voice-lang", e.target.value); }}
-              style={{ height: 32, padding: "0 4px", borderRadius: 8, border: "1px solid rgba(255,255,255,.45)", background: "rgba(255,255,255,.14)", color: "#FFFFFF", fontSize: 12, fontFamily: "inherit", cursor: "pointer" }}>
-              {VOICE_LANGS.map(([v, l]) => <option key={v} value={v} style={{ background: t.card, color: t.text }}>{l}</option>)}
-            </select>
-            <button onClick={toggleMute} aria-pressed={muted} aria-label="Mute spoken answers" title={muted ? "Spoken answers are off" : "Spoken answers are on"} style={iconBtn(t, "#FFFFFF")}>
-              {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
-            </button>
-          </>
-        )}
-        <button onClick={clear} disabled={!msgs.length} style={iconBtn(t, "#FFFFFF")}><Trash2 size={14} /> Clear</button>
+      <header style={{ display: "flex", alignItems: "center", gap: 4, padding: "12px 10px", background: HEAD, color: "#FFFFFF" }}>
+        <button onClick={() => { setCustom(null); setSide(!side); }} aria-expanded={side} aria-label="Chat history" title="Chat history" style={iconBtn(t, "#FFFFFF")}><History size={17} /></button>
+        <h3 style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 700, color: "inherit", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>BSM Assistant</h3>
+        {voice && <button onClick={toggleMute} aria-pressed={muted} aria-label="Mute spoken answers" title={muted ? "Spoken answers are off" : "Spoken answers are on"} style={iconBtn(t, "#FFFFFF")}>{muted ? <VolumeX size={17} /> : <Volume2 size={17} />}</button>}
+        <button onClick={newChat} disabled={!msgs.length} aria-label="New chat" title="New chat" style={iconBtn(t, "#FFFFFF")}><SquarePen size={16} /></button>
+        <button onClick={() => { setSide(false); setCustom(custom ? null : "voice"); }} aria-expanded={!!custom} aria-label="Customize: voice, connectors, plugins" title="Voice, connectors, plugins" style={iconBtn(t, "#FFFFFF")}><SlidersHorizontal size={16} /></button>
         <button onClick={() => setWide(!wide)} className="lk-wide" aria-pressed={wide} aria-label="Wide chat" title={wide ? "Make the chat smaller" : "Make the chat wider"} style={iconBtn(t, "#FFFFFF")}>{wide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
         <button onClick={close} aria-label="Close chat" style={iconBtn(t, "#FFFFFF")}><X size={18} /></button>
       </header>
 
       <div style={{ flex: 1, minHeight: 0, position: "relative", display: "flex" }}>
+      {side && <HistoryPane t={t} user={user} chats={chats} setChats={setChats} current={chatId} onOpen={openChat} onNew={newChat} onClose={() => setSide(false)} btn={iconBtn(t)} />}
+      {custom && <CustomizePane t={t} apiUrl={apiUrl} tab={custom} setTab={setCustom} prefs={prefs} setPref={setPref} onClose={() => setCustom(null)} btn={iconBtn(t)}
+        lang={lang} setLang={(v) => { setLang(v); save("bsm-voice-lang", v); }} muted={muted} toggleMute={toggleMute} onPreview={preview} speaking={speaking} onStop={() => speaker.current.stop()} />}
+      <div style={{ flex: 1, minWidth: 0, position: "relative", display: "flex" }}>
       {/* company logo behind the messages: full colour in an empty chat, faint once there is text to read */}
       <img src="/bhas2.png" alt="" aria-hidden="true" className="lk-logo" style={{ opacity: msgs.length ? 0.16 : 1 }} />
       <div ref={listRef} aria-live="polite" aria-busy={busy}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}
         style={{ flex: 1, minWidth: 0, position: "relative", overflowY: "auto", overscrollBehavior: "contain", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-        {!msgs.length && <p style={{ margin: 0, fontSize: 13.5, color: t.sub, lineHeight: 1.6 }}>Ask about scores, pending work, people, FMS and systems, or how scoring works, in English, Hindi or Gujarati. Score answers use the filters on your screen.</p>}
+        {!msgs.length && <p style={{ margin: 0, fontSize: 13.5, color: t.sub, lineHeight: 1.6 }}>Ask about scores, pending work, people, FMS and systems, or how scoring works, in English, Hindi or Gujarati. Type / for commands. Score answers use the filters on your screen.</p>}
         {msgs.map((m) => m.role === "user" ? (
           <div key={m.id} className="lk-msg-me" style={{ alignSelf: "flex-end", maxWidth: "85%", padding: "9px 13px", borderRadius: 14, background: `${t.primary}22`, fontSize: 13.5, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.text}</div>
         ) : (
@@ -259,11 +307,13 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
               <div style={{ display: "flex", marginTop: 2 }}>
                 {m.text && <button onClick={() => copy(m)} style={iconBtn(t)}>{copied === m.id ? <Check size={13} /> : <Copy size={13} />}{copied === m.id ? "Copied" : "Copy"}</button>}
                 {m.text && <button onClick={() => readAloud(m)} title="Read this answer aloud" style={iconBtn(t)}><Volume2 size={13} /> Listen</button>}
+                {m.state === "done" && !prefs.offPlugins.includes("excel") && !inAppView() && tableOf(m) && <button onClick={() => downloadCsv(m)} title="Download the table for Excel" style={iconBtn(t)}><Download size={13} /> Download</button>}
                 <button onClick={() => retry(m)} disabled={busy} style={iconBtn(t)}><RotateCcw size={13} /> Retry</button>
               </div>
             )}
           </div>
         ))}
+      </div>
       </div>
       </div>
 
@@ -278,10 +328,23 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
         </div>
         {speaking && <button onClick={() => speaker.current.stop()} style={{ ...iconBtn(t, t.danger), marginBottom: 8, border: `1px solid ${t.border}` }}><Square size={12} /> Stop speaking</button>}
         <div role="status">{voiceNote && <div style={{ fontSize: 12.5, color: t.sub, lineHeight: 1.5, paddingBottom: 8 }}>{voiceNote}</div>}</div>
-        <form onSubmit={(e) => { e.preventDefault(); ask(input, msgs); }} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
-          <textarea ref={inputRef} rows={1} value={input} maxLength={MAX} aria-label="Your question" placeholder={listening ? "Listening..." : "Type a question..."}
-            onChange={(e) => { if (mic.current) cancelMic(); setInput(e.target.value); }}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(input, msgs); } }}
+        {saveFailed && <div role="alert" style={{ fontSize: 12.5, color: t.danger, paddingBottom: 8 }}>This chat could not be saved in this browser.</div>}
+        {commands.length > 0 && !busy && (
+          <div role="listbox" aria-label="Commands" style={{ maxHeight: 200, overflowY: "auto", marginBottom: 8, border: `1px solid ${t.border}`, borderRadius: 10, background: t.card }}>
+            {commands.map((c) => (
+              <button key={c.cmd} type="button" role="option" aria-selected={c === cmd} className={`lk-cmd${c === cmd ? " on" : ""}`} onClick={() => runCommand(c)} style={{ display: "flex", gap: 10, width: "100%", padding: "9px 12px", border: "none", ...(c === cmd ? {} : { backgroundColor: "transparent" }), color: t.text, fontSize: 13, fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}>
+                <span style={{ color: t.primary, fontWeight: 600 }}>/{c.cmd}</span><span style={{ color: t.sub }}>{c.ask}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <form onSubmit={(e) => { e.preventDefault(); if (cmd) runCommand(cmd); else ask(input, msgs); }} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+          <textarea ref={inputRef} rows={1} value={input} maxLength={MAX} aria-label="Your question" placeholder={listening ? `Listening in ${VOICE_LANGS.find(([l]) => l === lang)[1]}...` : "Type a question..."}
+            onChange={(e) => { if (mic.current) cancelMic(); setCmdAt(0); setInput(e.target.value); }}
+            onKeyDown={(e) => {
+              if (commands.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); setCmdAt((cmdAt + (e.key === "ArrowDown" ? 1 : commands.length - 1)) % commands.length); return; }
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (cmd) runCommand(cmd); else ask(input, msgs); }
+            }}
             style={{ flex: 1, minWidth: 0, boxSizing: "border-box", height: 42, resize: "none", padding: "10px 13px", borderRadius: 12, border: `1px solid ${t.primary}55`, background: t.card, color: t.text, fontSize: 16, lineHeight: "20px", fontFamily: "inherit" }} />
           {voice && (
             <button type="button" onClick={tapMic} className={listening ? "lk-mic-on" : undefined} aria-label={listening ? "Stop listening and send" : "Ask by voice"} title={listening ? "Stop listening and send" : "Ask by voice"}

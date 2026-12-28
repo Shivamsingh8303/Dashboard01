@@ -15,6 +15,14 @@ export async function fetchReport(apiUrl, body) {
   return out;
 }
 
+// Which data sources are really connected right now.
+export async function fetchConnectors(apiUrl) {
+  const res = await fetch(`${apiUrl}/assistant/connectors`);
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error || `HTTP ${res.status}`);
+  return out.connectors;
+}
+
 export async function askAssistant({ apiUrl, body, signal, onEvent }) {
   const res = await fetch(`${apiUrl}/assistant/chat`, {
     method: "POST", signal,
