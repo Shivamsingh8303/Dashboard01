@@ -3,7 +3,7 @@
 import { config } from "./config.js";
 import { cleanFilters, createFunctions, describeFilters, describePeriod, todayIST } from "./functions.js";
 import { parseQuick, quickAnswer } from "./quick.js";
-import { createScript } from "./script.js";
+import { createScript, holdsScores } from "./script.js";
 import { chartFromResult, chartFromTable, withoutChartWords } from "./chart.js";
 import { askGemini, AiError, systemPrompt } from "./gemini.js";
 import { createSystemsStore, isSystemFunction, runSystemFunction } from "./systems.js";
@@ -37,6 +37,10 @@ export function withSyncAge(sources, asOf, now = Date.now()) {
   return sources.map((s) => (s.readAt ? s : { ...s, note: s.note ? `${s.note}. ${old}` : old }));
 }
 
+// Data sources a person can switch off in the chat (Customize > Connectors).
+const CONNECTORS = { scoring: "Scoring data", systems: "System Details (FMS)", ai: "Gemini AI" };
+const isOff = (id) => new AiError("connector_off", `The ${CONNECTORS[id]} connector is off. Turn it on in Customize > Connectors.`);
+
 export default function registerAssistantRoutes(app, store, { ai, getSystems = createSystemsStore() } = {}) {
   const visitorOk = createLimiter(config.perVisitorPerMinute), ipOk = createLimiter(config.perIpPerMinute);
   const filterOk = createLimiter(config.reportsPerMinute);
@@ -51,6 +55,18 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
     if (!data) return res.json({ ok: false, error: "Data is loading, please retry." });
     const report = buildReport(data.rows, cleanSelection(req.body, data.rows), dataUpTo(data.asOf, todayIST()), req.body?.lang === "en" ? "en" : "hing");
     res.json({ ok: true, report, asOf: data.asOf, sources: withSyncAge([reportMeta(report)], data.asOf) });
+  });
+
+  // Real state of each data source, for the Connectors list.
+  app.get("/assistant/connectors", async (req, res) => {
+    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+    if (!filterOk(ip)) return res.status(429).json({ ok: false, error: "Too many requests right now. Try again in a minute." });
+    const data = store.get(), sys = await getSystems().catch(() => null);
+    res.json({ ok: true, connectors: {
+      scoring: data ? { connected: true, count: data.rows.length, asOf: data.asOf } : { connected: false, reason: "Data is loading" },
+      systems: sys ? { connected: true, count: sys.systems.length, asOf: sys.readAt } : { connected: false, reason: "The sheet could not be read" },
+      ai: ai || process.env.GEMINI_API_KEY ? { connected: true } : { connected: false, reason: "API key is not set on the server" },
+    } });
   });
 
   app.post("/assistant/chat", async (req, res) => {
@@ -82,12 +98,16 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
       const filters = cleanFilters(b.filters);
       const runFn = createFunctions(data, filters, now);
       log.ms.data = 0;
+      const off = new Set((Array.isArray(b.off) ? b.off : []).filter((x) => typeof x === "string" && Object.hasOwn(CONNECTORS, x)));
+      if (off.size) log.off = [...off];
+      const readSystems = off.has("systems") ? async () => { throw isOff("systems"); } : getSystems;
       const run = (name, args) => { const s = performance.now(); try { return runFn(name, args); } finally { log.ms.data += Math.round(performance.now() - s); } };
 
       // 0. Systems (FMS, checklists) and how things work. These never depend on the screen filters.
       const aboutSystem = mentionsSystem(question);
       let sys = null;
-      try { sys = await systemsAnswer(withoutChartWords(question) || question, getSystems); } catch (e) {
+      try { sys = await systemsAnswer(withoutChartWords(question) || question, readSystems); } catch (e) {
+        if (aboutSystem && e.code === "connector_off") throw e;
         log.systems = e.message;
         if (aboutSystem) throw new AiError("systems", "The System Details sheet could not be read right now. Please retry in a minute.", e);
       }
@@ -100,6 +120,7 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
 
       // 1. Performance of a doer, a department or everyone: total, table, reasons, actions, dashboard.
       const report = aboutSystem ? null : answerReport(withoutChartWords(question) || question, data.rows, now, filters, dataUpTo(data.asOf, now));
+      if (report && off.has("scoring")) throw isOff("scoring");
       if (report) {
         Object.assign(log, { model: "report", functions: [report.type] });
         onText(report.text);
@@ -117,16 +138,18 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
         return true;
       };
       const common = aboutSystem ? null : parseQuick(question);
+      if (common && off.has("scoring")) throw isOff("scoring");
       const filtered = describeFilters(filters) !== "none" || Boolean(filters.start || filters.end);
       if (common && !common.late && (filtered || !common.args.period) && sendQuick(common)) return;
 
       // 3. Ready-made answers. null means they are not sure.
       const name = typeof b.name === "string" ? b.name.replace(/[^\p{L}\p{M} .'-]/gu, "").trim().slice(0, 40) : ""; // for greetings only
-      let ready = await script(withoutChartWords(question) || question, { name, hasAi: Boolean(ai || process.env.GEMINI_API_KEY) });
+      let ready = await script(withoutChartWords(question) || question, { name, hasAi: !off.has("ai") && Boolean(ai || process.env.GEMINI_API_KEY) });
       // Those answers know people and departments only, so they would misread a question about a system.
       // Only "how do I raise a request" is safe there.
       if (aboutSystem && (ready?.table || !/\b(requests?|correction|tickets?)\b/i.test(question))) ready = null;
       if (common && ready?.intent === "not_found") ready = null; // "today's summary": already understood below
+      if (ready && off.has("scoring") && holdsScores(ready.intent)) throw isOff("scoring");
       if (ready) {
         Object.assign(log, { model: "script", functions: [ready.intent] });
         onText(ready.text);
@@ -137,6 +160,7 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
       if (common && sendQuick(common)) return;
 
       // 4. Everything else goes to the AI.
+      if (off.has("ai")) throw isOff("ai");
 
       const today = fmtDate(now);
       if (daily.day !== today) Object.assign(daily, { day: today, count: 0 });
@@ -154,7 +178,9 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
       });
       let shown; // the dashboard for the last report the AI asked for
       const runAny = (n, a) => {
-        if (isSystemFunction(n)) return runSystemFunction(getSystems, n, a);
+        const from = isSystemFunction(n) ? "systems" : "scoring";
+        if (off.has(from) && n !== "getGuide") return { error: isOff(from).message };
+        if (isSystemFunction(n)) return runSystemFunction(readSystems, n, a);
         if (n !== "getPerformanceReport") return run(n, a);
         const x = runReportFunction(data.rows, a, dataUpTo(data.asOf, now), filters);
         shown = x.report ?? shown;
