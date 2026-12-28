@@ -35,7 +35,7 @@ FMS scores take a separate path: each FMS's "Data Feeder" tab -> IMPORTRANGE -> 
 | Scoring Master sheet | `1OUGIjQle3Gx1cQcRJZ4a6UpsxfRK0xUGJoT889LSpOM` | `DATA`: B name, C dept, E from, G planned, H done, I late, J on time, K pending, L score, P active. `EMPLOYEE LIST`: B active, C name. `MIS score`: totals for the period in L2:M2 |
 | System Creation FMS | `1vb3cFYqx3GYUDhJK7AZZF8Ty5HFlgcHH0XLZuFKmDuY` | `System Details`: headers row 6, data from row 7, period in AU4:AV4, C score, AY:BC counts |
 
-The service account can open these two and the MIS Ultimate Checklist (see `mis-checklist-analyst`). Any other sheet must be shared with it (Viewer) by its owner first.
+The service account can open these two and, on 28 Dec 2026, the MIS, HR and House Keeping checklists. Any other sheet must be shared with it (Viewer) by its owner first.
 Never open or quote the `pass` / `password` tabs.
 
 ## FMS layout
@@ -63,4 +63,4 @@ On 28 Dec 2026, scores calculated from the live `DATA` tab matched `MIS score` f
 - The chat is open to guests, so do not add private data to it.
 - Run `npm test` in `backend` after any change.
 - Performance questions ("X ka score kyu kam hai", "month wise score", "X vs Y score") are answered by `backend/assistant/report.js`, in this order: total score, table, reasons, actions, dashboard. Reasons come only from daily counts. Task names, delay days and Remarks are not in the scoring data, so say that instead of guessing.
-- Pending and score inside the MIS checklist come from `backend/assistant/misChecklist.js` (live sheet, 1 minute cache), before every other answer. The question must say both "MIS" and "checklist". Other checklists still use System Details.
+- Pending and score inside a department checklist come from `backend/assistant/misChecklist.js` (live sheet, 1 minute cache), before every other answer. The question must name the checklist ("HR checklist"). All 17 are listed in `CHECKLISTS` there; one that is not shared with the service account, or has another layout, falls back to System Details and is tried again every 10 minutes.

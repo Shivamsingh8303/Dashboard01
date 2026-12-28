@@ -9,7 +9,7 @@ import { askGemini, AiError, systemPrompt } from "./gemini.js";
 import { createSystemsStore, isSystemFunction, runSystemFunction } from "./systems.js";
 import { mentionsSystem, systemsAnswer } from "./systemsQuick.js";
 import { answerReport, buildReport, dataUpTo, cleanSelection, reportMeta, runReportFunction } from "./report.js";
-import { buildMisReport, cleanMisSelection, createMisStore, misAnswer, misMeta, parseMisQuestion, runMisFunction } from "./misChecklist.js";
+import { buildMisReport, checklistKey, cleanMisSelection, createMisStore, misAnswer, misMeta, parseMisQuestion, runMisFunction } from "./misChecklist.js";
 import { isIndic, toHinglish } from "./hindi.js";
 import { fmtDate } from "../kpi.js";
 
@@ -54,8 +54,8 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
     if (!filterOk(ip)) return res.status(429).json({ ok: false, error: "Too many changes right now. Try again in a minute." });
     const reportLang = req.body?.lang === "en" ? "en" : "hing";
     if (req.body?.type === "checklist") {
-      const mis = await getMis().catch(() => null);
-      if (!mis) return res.json({ ok: false, error: "The MIS checklist sheet could not be read right now. Please retry in a minute." });
+      const mis = await getMis(checklistKey(req.body)).catch(() => null);
+      if (!mis) return res.json({ ok: false, error: "The checklist sheet could not be read right now. Please retry in a minute." });
       const report = buildMisReport(mis, cleanMisSelection(req.body, mis), todayIST(), reportLang);
       return res.json({ ok: true, report, asOf: mis.readAt, sources: [misMeta(report)] });
     }
@@ -111,12 +111,12 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
       const readSystems = off.has("systems") ? async () => { throw isOff("systems"); } : getSystems;
       const run = (name, args) => { const s = performance.now(); try { return runFn(name, args); } finally { log.ms.data += Math.round(performance.now() - s); } };
 
-      // 0a. Pending tasks and score inside the MIS checklist.
+      // 0a. Pending tasks and score inside one checklist.
       const plain = withoutChartWords(question) || question;
       if (parseMisQuestion(plain, now)) {
         if (off.has("systems")) throw isOff("systems");
         let mis;
-        try { mis = await misAnswer(plain, getMis, now); } catch (e) { throw new AiError("systems", "The MIS checklist sheet could not be read right now. Please retry in a minute.", e); }
+        try { mis = await misAnswer(plain, getMis, now); } catch (e) { throw new AiError("systems", "The checklist sheet could not be read right now. Please retry in a minute.", e); }
         if (mis) {
           Object.assign(log, { model: "mis", functions: [mis.view || "choice"] });
           onText(mis.text);

@@ -16,6 +16,7 @@ export const config = {
   syncCheckMs: 60_000,       // how often to look for a newer sheet sync
   maxAgeMs: 60 * 60_000,     // reload at least hourly, in case rows were edited directly in MongoDB
   systemsCacheMs: 5 * 60_000, // how long the System Details sheet is reused before reading it again
-  misCacheMs: 60_000,        // the MIS checklist sheet: short, because its tasks are marked Done all day
+  misCacheMs: 60_000,        // a checklist sheet: short, because its tasks are marked Done all day
+  misRetryMs: 10 * 60_000,   // a checklist that is not shared yet: when to try again
   staleSyncHours: 6,         // older than this: say so in the answer (the server syncs every 3 hours)
 };

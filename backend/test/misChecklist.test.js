@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import express from "express";
 import registerAssistantRoutes from "../assistant/route.js";
-import { buildMisReport, cleanMisSelection, createMisStore, misAnswer, parseMis, parseMisQuestion, reasonKind, runMisFunction, tone } from "../assistant/misChecklist.js";
+import { CHECKLISTS, buildMisReport, cleanMisSelection, createMisStore, misAnswer, parseMis, parseMisQuestion, reasonKind, runMisFunction, tone } from "../assistant/misChecklist.js";
 import { toHinglish } from "../assistant/hindi.js";
 import { todayIST } from "../assistant/functions.js";
 import { normalizeRow } from "../kpi.js";
@@ -60,7 +60,7 @@ test("questions about the MIS checklist, and only those", () => {
     ["MIS checklist me November 2025 ka score", "score||2025|11|"], ["last month MIS checklist score", "score||2026|11|"], ["MIS checklist me kaunse task pending hain", "pending|task|||"],
     ["MIS ultimate checklist me Sahil ka score kyu kharab hai", "score||2026|12|sahil"], ["MIS checklist me kitne task not done hain", "score||2026|12|"],
   ]) assert.equal(view(q), want, q);
-  for (const q of ["total pending", "MIS score", "MIS department ka pending", "QC checklist score", "MIS checklist kya hai"]) assert.equal(view(q), null, q);
+  for (const q of ["total pending", "MIS score", "MIS department ka pending", "MIS checklist kya hai"]) assert.equal(view(q), null, q);
 });
 test("names: any spelling, a choice when two fit, unknown goes to the next layer", async () => {
   assert.equal((await misAnswer("mis checklist me ankit ka pending", get, now)).sel.doer, "ANKIT");
@@ -68,8 +68,17 @@ test("names: any spelling, a choice when two fit, unknown goes to the next layer
   assert.equal(await misAnswer("mis checklist ka pc kaun hai", get, now), null);
   assert.equal((await misAnswer(toHinglish("एमआईएस चेकलिस्ट में पेंडिंग कितना है", []), get, now)).total.pending, 3);
 });
+test("every checklist by its own name; one that is not shared goes to the next layer", async () => {
+  const key = (q) => { const x = parseMisQuestion(q, now); return x && `${x.key}|${x.name}`; };
+  for (const [q, want] of [["HR checklist pending", "hr|"], ["HR checklist me Ayush ka pending", "hr|ayush"], ["house keeping check list ka score", "housekeeping|"], ["Accounts checklist score", "account|"], ["QC department ki checklist me pending", "qc|"], ["5s audit checklist score", "5s|"], ["checklist me MDO ka pending", "mdo|"], ["checklist pending", null], ["HR score", null], ["HR checklist ka pc kaun hai", "hr|pc"]]) assert.equal(key(q), want === "hr|pc" ? null : want, q);
+  const store = createMisStore(async (id) => { if (id !== CHECKLISTS.hr.id) throw Object.assign(new Error("no permission"), { code: 403 }); return sheet; });
+  const r = await misAnswer("HR checklist pending", store, now); assert.match(r.text, /^HR checklist: 3 tasks/); assert.equal(r.sel.checklist, "hr");
+  assert.equal(await misAnswer("QC checklist pending", store, now), null);
+  assert.match((await runMisFunction(store, { checklist: "QC", view: "pending" }, now)).result.error, /not shared/);
+  assert.equal(new Set(Object.values(CHECKLISTS).map((c) => c.id)).size, Object.keys(CHECKLISTS).length);
+});
 test("a moved column stops the answer; the last good copy survives a failed read", async () => {
-  assert.throws(() => parseMis([sheet[0], [["", "Email", "Dept", "Task ID", "Freq", "Task", "Actual", "Plan"]]]), /no longer "plan"/);
+  assert.throws(() => parseMis([sheet[0], [["", "Email", "Dept", "Task ID", "Freq", "Task", "Actual", "Plan"]]]), /column 7 is not/);
   await assert.rejects(createMisStore(async () => { throw new Error("403"); })());
   let n = 0; const store = createMisStore(async () => { n++; return sheet; });
   await Promise.all([store(), store()]); await store(); assert.equal(n, 1);

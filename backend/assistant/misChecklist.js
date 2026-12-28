@@ -1,4 +1,4 @@
-// Pending tasks and score of the MIS Ultimate Checklist, read live from its Google Sheet (read-only).
+// Pending tasks and score of the Ultimate Checklists (MIS, HR, House Keeping, ...), read live from their Google Sheets (read-only).
 // Every number and reason is counted here from the rows. Nothing is guessed.
 // The chat is open to guests: emails are never kept, and remarks are shown only as a kind of reason (leave, holiday, ...),
 // because people also write private things there.
@@ -10,11 +10,33 @@ import { soundsLike } from "./hindi.js";
 import { matchName } from "./functions.js";
 import { reportLang } from "./report.js";
 
-const SPREADSHEET_ID = "1ZbafSWIBOVcoibjnmcZtnlp4DDC8pV2DNxqESOFQjGM";
+// say: how people name it. A sheet works once it is shared with the service account (Viewer); until then the
+// question goes on to the System Details answer.
+export const CHECKLISTS = {
+  "mis": { name: "MIS", id: "1ZbafSWIBOVcoibjnmcZtnlp4DDC8pV2DNxqESOFQjGM", say: "mis" },
+  "hr": { name: "HR", id: "12syPIqlYR9pwOcCDeNK2LJUsO-SuRKdNoex7BdMT_d0", say: "hr" },
+  "housekeeping": { name: "House Keeping", id: "11WfiovGgr_URtxIQr5c5VMWtjCC33g0YirN8ra4KRlM", say: "house keeping|housekeeping" },
+  "qc": { name: "QC", id: "1G9XxKmueR3Z4P46Izn3Kv8do_dViTj5moXJc0dinxDc", say: "qc" },
+  "ac": { name: "AC", id: "15CXeYTdVsFarcR3lEdszQGiCvecMZMQ88S7f7aAK1Pw", say: "ac" },
+  "account": { name: "Account", id: "1ACOnkf24VJI9kGQHq57XY58r7tEl8byhJvt_gh1llns", say: "account|accounts" },
+  "mdo": { name: "MDO", id: "1vIr7UtPObPLD9nNufDcYKEm6C1a97ZpN87tlKWr3Chc", say: "mdo" },
+  "admin": { name: "Admin", id: "1pl1fARJIzh7oD-KVlp2okWsc1rTgv-h9oJ1LNgxTWcc", say: "admin" },
+  "production": { name: "Production", id: "1X77BnCmLLkbZQ2wTL4rlrccLgP2V8wVsj8PybN656yc", say: "production" },
+  "marketing": { name: "Marketing", id: "1_eqTIEbcXhM00Pm0C7OVbIADoCKtHjvVfeYNM1WC3nc", say: "marketing" },
+  "energy": { name: "Energy", id: "1jgDs3MSzJKDUopuwAkGzpOlk3iJq4SF36Oy3llCs3Uw", say: "energy saving|energy" },
+  "cstore": { name: "C Store", id: "1nTkucs-mlAVKgX28QDMOVLSnHLqjs0FD0YlmetR6xag", say: "c store|cstore" },
+  "crr": { name: "CRR", id: "1uX8eCIr3FyNBujTeVLo93YhKwHdY467Cddl8Spk1Rsg", say: "crr visit|crr" },
+  "5s": { name: "5s Audit", id: "15pB3IGxJ5W7EjVlM7iQ8wQcR89nNL9-sEPOEXNFrN7U", say: "5s area audit|5s audit|5s" },
+  "ayush": { name: "Ayush", id: "125sarIdVG7-aHcS2zj0LneEiirD6r4NZ7YumUcQF_0k", say: "ca ayush|ayush" },
+  "chandrapal": { name: "Chandrapal ji", id: "1DH5QLFQbsonnEuzNPVQM6jdhClTs1FKklJ_Iu99JYyY", say: "chandrapal ji|chandrapal" },
+  "rajesh": { name: "Rajesh Panchal", id: "1M3tSKttVL4MaF9jRw7T13oKF79IHuKELv_6cUYK5QZE", say: "rajesh panchal" },
+};
+const LABELS = Object.values(CHECKLISTS).map((c) => c.name);
+const keyOf = (v) => (Object.hasOwn(CHECKLISTS, v) ? v : Object.keys(CHECKLISTS).find((k) => CHECKLISTS[k].name === v) || "mis");
 const RANGES = ["'For PC'!A1:G", "'Master'!A1:J"];
 // column: header that must be there. A moved column stops the answer instead of giving a wrong one.
-const PC_HEAD = { 0: "name", 3: "task id", 5: "task", 6: "planned" };
-const MASTER_HEAD = { 3: "task id", 5: "task", 6: "plan", 7: "actual", 9: "remark" }; // the name column has no header
+const PC_HEAD = { 3: /^task id$/, 5: /^task$/, 6: /^(plan|planned)?$/ }; // some sheets leave the date header blank
+const MASTER_HEAD = { 3: /^task id$/, 5: /^task$/, 6: /^(plan|planned)$/, 7: /^actual$/, 9: /^remarks?$/ }; // the name header differs
 
 const DAY = 864e5;
 const int = (n) => Math.round(n).toLocaleString("en-IN");
@@ -42,7 +64,7 @@ export function reasonKind(remark) {
 
 export function parseMis([pc, master]) {
   for (const [tab, values, heads] of [["For PC", pc, PC_HEAD], ["Master", master, MASTER_HEAD]]) {
-    for (const [i, title] of Object.entries(heads)) if (same(values?.[0]?.[i]) !== title) throw new Error(`MIS checklist, ${tab} tab: column ${+i + 1} is no longer "${title}"`);
+    for (const [i, title] of Object.entries(heads)) if (!title.test(same(values?.[0]?.[i]))) throw Object.assign(new Error(`${tab} tab: column ${+i + 1} is not ${title.source}`), { unusable: true });
   }
   const names = new Map(); // "ANKIT" and "Ankit " are one person
   const nameOf = (v) => { const k = same(v); if (!names.has(k)) names.set(k, String(v ?? "").trim() || "No name"); return names.get(k); };
@@ -61,27 +83,33 @@ export function parseMis([pc, master]) {
     const plan = parseDay(r[6]);
     if (plan == null) undated++; else open.push({ name: nameOf(r[0]), task: clean(r[5]) || "No task name", plan, kind: kinds.get(key(r)) || "" });
   }
-  if (!rows.length) throw new Error("The Master tab of the MIS checklist has no tasks");
+  if (!rows.length) throw new Error("The Master tab has no tasks");
   return { rows, open, undated, doers: [...new Set([...rows, ...open].map((r) => r.name))].sort((a, b) => a.localeCompare(b)) };
 }
 
-async function readSheet() {
+async function readSheet(id) {
   const sheets = google.sheets({ version: "v4", auth: googleAuth() });
-  const res = await sheets.spreadsheets.values.batchGet({ spreadsheetId: SPREADSHEET_ID, ranges: RANGES }, { timeout: 20_000 });
+  const res = await sheets.spreadsheets.values.batchGet({ spreadsheetId: id, ranges: RANGES }, { timeout: 20_000 });
   return res.data.valueRanges.map((r) => r.values || []);
 }
 
 // One read serves everyone for a minute. If Google fails, the last good copy is used and its time is shown.
+// A sheet that is not shared, or has another layout, gives an error with .unusable and is tried again after ten minutes.
 export function createMisStore(read = readSheet) {
-  let cache = null, running = null;
-  return async function get() {
-    if (cache && Date.now() - Date.parse(cache.readAt) < config.misCacheMs) return cache;
-    running ||= read().then((v) => { cache = { ...parseMis(v), readAt: new Date().toISOString() }; }).finally(() => { running = null; });
-    try { await running; } catch (e) {
-      console.error("[mis checklist]", e.message);
-      if (!cache) throw e;
+  const all = new Map();
+  return async function get(key = "mis") {
+    if (!all.has(key)) all.set(key, { cache: null, running: null, bad: null });
+    const s = all.get(key);
+    if (s.cache && Date.now() - Date.parse(s.cache.readAt) < config.misCacheMs) return s.cache;
+    if (!s.cache && s.bad && Date.now() - s.bad.at < config.misRetryMs) throw s.bad.error;
+    s.running ||= read(CHECKLISTS[key].id).then((v) => { s.cache = { ...parseMis(v), key, readAt: new Date().toISOString() }; }).finally(() => { s.running = null; });
+    try { await s.running; } catch (e) {
+      console.error(`[checklist ${key}]`, e.message);
+      if ([400, 403, 404].includes(Number(e.code ?? e.status))) e.unusable = true;
+      if (e.unusable) s.bad = { at: Date.now(), error: e };
+      if (!s.cache) throw e;
     }
-    return cache;
+    return s.cache;
   };
 }
 
@@ -106,9 +134,9 @@ function reasonLine(rows, t) {
   return t(`Remark me likhi wajah: ${parts.join(", ")}.`, `Reasons in Remark: ${parts.join(", ")}.`) + (n[""] ? t(` Baaki ${int(n[""])} task ki wajah sheet mein likhi nahi hai.`, ` For the other ${int(n[""])} tasks no reason is written in the sheet.`) : "");
 }
 
-/** sel: { view: "pending"|"score", doer, year, month, by, best }. today is a Date (IST). */
+/** data.key says which checklist it is. sel: { view: "pending"|"score", doer, year, month, by, best }. today is a Date (IST). */
 export function buildMisReport(data, sel, today, lang = "en") {
-  const t = (hing, en) => (lang === "en" ? en : hing), now = dayOf(today), thisYm = ymOf(now);
+  const t = (hing, en) => (lang === "en" ? en : hing), now = dayOf(today), thisYm = ymOf(now), key = data.key || "mis", CL = `${CHECKLISTS[key].name} checklist`;
   const view = sel.view === "score" ? "score" : "pending", { doer } = sel;
   const month = sel.month || null, year = sel.year || (month ? Math.floor(thisYm / 100) - (month > thisYm % 100 ? 1 : 0) : null);
   const inPeriod = (r) => { const ym = ymOf(r.plan); return (!year || Math.floor(ym / 100) === year) && (!month || ym % 100 === month); };
@@ -194,34 +222,34 @@ export function buildMisReport(data, sel, today, lang = "en") {
   let text;
   if (view === "pending") {
     text = pend.length
-      ? t(`${doer ? `${doer} ke MIS checklist me` : "MIS checklist me"} total ${int(pend.length)} task pending hain: ${int(late.length)} overdue aur ${int(dueToday)} aaj due.`, `MIS checklist${doer ? `, ${doer}` : ""}: ${int(pend.length)} tasks pending, ${int(late.length)} overdue and ${int(dueToday)} due today.`)
-      : t(`MIS checklist me ${doer || "kisi"} ka koi task pending nahi hai.`, `MIS checklist: ${doer || "nobody"} has ${doer ? "no " : ""}pending tasks.`);
+      ? t(`${doer ? `${doer} ke ${CL} me` : `${CL} me`} total ${int(pend.length)} task pending hain: ${int(late.length)} overdue aur ${int(dueToday)} aaj due.`, `${CL}${doer ? `, ${doer}` : ""}: ${int(pend.length)} tasks pending, ${int(late.length)} overdue and ${int(dueToday)} due today.`)
+      : t(`${CL} me ${doer || "kisi"} ka koi task pending nahi hai.`, `${CL}: ${doer || "nobody"} has ${doer ? "no " : ""}pending tasks.`);
     if (!doer && doersLate.length) text += t(`\nSabse zyada overdue: ${doersLate[0].name} (${int(doersLate[0].list.length)}).`, `\nMost overdue: ${doersLate[0].name} (${int(doersLate[0].list.length)}).`);
-  } else if (!s.planned) text = t(`MIS checklist: ${who}, is period mein koi task nahi.`, `MIS checklist: ${who} had no tasks in this period.`);
+  } else if (!s.planned) text = t(`${CL}: ${who}, is period mein koi task nahi.`, `${CL}: ${who} had no tasks in this period.`);
   else {
-    text = t(`MIS checklist score, ${who}: % not done ${pct(s.notDonePct)}, % not on time ${s.done ? pct(s.notOnTimePct) : "nahi nikla, koi task pura nahi hua"}. 0 sabse achha hai.`, `MIS checklist score, ${who}: % not done ${pct(s.notDonePct)}, % not on time ${s.done ? pct(s.notOnTimePct) : "not available, no task was done"}. 0 is best.`)
+    text = t(`${CL} score, ${who}: % not done ${pct(s.notDonePct)}, % not on time ${s.done ? pct(s.notOnTimePct) : "nahi nikla, koi task pura nahi hua"}. 0 sabse achha hai.`, `${CL} score, ${who}: % not done ${pct(s.notDonePct)}, % not on time ${s.done ? pct(s.notOnTimePct) : "not available, no task was done"}. 0 is best.`)
       + t(`\nPlanned ${int(s.planned)}, done ${int(s.done)}, on time ${int(s.onTime)}, late ${int(s.late)}, not done ${int(s.notDone)}.`, `\nPlanned ${int(s.planned)}, done ${int(s.done)}, on time ${int(s.onTime)}, late ${int(s.late)}, not done ${int(s.notDone)}.`);
     if (!doer && doersScore.length > 1) text += t(`\nSabse kharab ${doersScore[0].name}, sabse achha ${doersScore.at(-1).name} (dono % milakar).`, `\nWorst: ${doersScore[0].name}. Best: ${doersScore.at(-1).name} (both % together).`);
   }
   text += `\nPeriod: ${period}.`;
 
   return {
-    type: "checklist", view, lang, who, period, text, readAt: data.readAt, total: { pending: pend.length, overdue: late.length, dueToday, ...s },
+    type: "checklist", checklist: CHECKLISTS[key].name, view, lang, who, period, text, readAt: data.readAt, total: { pending: pend.length, overdue: late.length, dueToday, ...s },
     table: table.rows.length ? table : null, good, bad, actions, issues, dashboard,
-    sel: { type: "checklist", view, by: sel.by || "", doer: doer || "", year: year || "", month: month || "" },
+    sel: { type: "checklist", checklist: key, view, by: sel.by || "", doer: doer || "", year: year || "", month: month || "" },
     options: { years: [...new Set(data.rows.filter((r) => r.plan <= now).map((r) => Math.floor(ymOf(r.plan) / 100)))].sort((a, b) => b - a), doers: data.doers },
   };
 }
 
 export function misMeta(r) {
   const time = new Date(r.readAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", hour: "numeric", minute: "2-digit" });
-  return { source: "MIS Ultimate Checklist", period: r.period, filters: r.sel.doer ? `Doer: ${r.sel.doer}` : "none", note: `Read from the sheet on ${time}`, readAt: r.readAt };
+  return { source: `${r.checklist} Ultimate Checklist`, period: r.period, filters: r.sel.doer ? `Doer: ${r.sel.doer}` : "none", note: `Read from the sheet on ${time}`, readAt: r.readAt };
 }
 
 /* ---------- understanding the question ---------- */
 const set = (s) => new Set(s.split(" "));
 const FILL = set("the a an is are was were of for in on to my me please show tell give what whats which who whose how many much did do does has have with it its and by total overall full complete list count number all everyone still there most more now today aaj abhi " +
-  "ka ki ke ko kya hai hain ho tha thi the mein se batao bataiye bata dikhao dikhaiye mujhe raha rahi rahe hua hui hue huye tak kitna kitne kitni kul kiska kiski kiske kis kisne kaun kaunsa kaunse kaunsi konsa konse kon sabse zyada jyada aur sab sabhi saare poora pura pure wala wale wali jo liye doer doers employee employees person log logon ultimate v6 1 kaam work din ek apna");
+  "ka ki ke ko kya hai hain ho tha thi the mein se batao bataiye bata dikhao dikhaiye mujhe raha rahi rahe hua hui hue huye tak kitna kitne kitni kul kiska kiski kiske kis kisne kaun kaunsa kaunse kaunsi konsa konse kon sabse zyada jyada aur sab sabhi saare poora pura pure wala wale wali jo liye doer doers employee employees person log logon ultimate v6 1 kaam work din ek apna department dept");
 const PENDING = set("pending overdue due baki baaki bacha bache adhura adhure incomplete");
 const SCORE = set("score scores scoring performance perform report dashboard analysis result late delay delayed der done ontime time");
 const WHY = set("why kyu kyun kyon kyo reason reasons wajah karan");
@@ -232,15 +260,25 @@ const monthOf = (w) => LONG.findIndex((m) => w === m || w === m.slice(0, 3) || (
 const WISE = [["month", /^(month|mahina|mahine)$/, /^(monthwise|monthly)$/], ["year", /^(year|saal)$/, /^(yearwise|yearly)$/], ["doer", /^(doer|employee|person|name|naam)$/, /^(doerwise|employeewise)$/], ["task", /^task$/, /^taskwise$/]];
 
 // Strict, like the other parsers: a word that is not understood gives null and another layer answers.
-// -> { view, by, year, month, best, name } or null. "MIS checklist" must be named, so "MIS score" keeps its own answer.
+// -> { key, view, by, year, month, best, name } or null. The checklist must be named ("HR checklist"), so "HR score" keeps its own answer.
+const SAY = Object.entries(CHECKLISTS).flatMap(([key, c]) => c.say.split("|").map((say) => [say, key])).sort((a, b) => b[0].length - a[0].length);
+function takeChecklist(text) { // -> [key, the other words]. The name just before "checklist" wins: in "HR checklist me Ayush", Ayush is a doer.
+  for (const [say, key] of SAY) { const re = new RegExp(`(^| )${say}(?= (?:(?:ultimate|department|dept|ki|ka|ke) )*checklists?( |$))`); if (re.test(text)) return [key, text.replace(re, " ")]; }
+  const found = SAY.filter(([say]) => ` ${text} `.includes(` ${say} `)), keys = [...new Set(found.map(([, k]) => k))];
+  return keys.length === 1 ? [keys[0], ` ${text} `.replace(` ${found[0][0]} `, " ")] : [];
+}
 export function parseMisQuestion(question, today) {
-  const words = question.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]+/gu, " ").trim().split(/\s+/);
-  if (words.length > 22 || !words.includes("mis") || !words.some((w) => /^checklists?$/.test(w))) return null;
-  const q = { view: "", by: "", year: null, month: null, best: false, name: "" }, names = [];
+  const text = question.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]+/gu, " ").replace(/\s+/g, " ").replace(/\bcheck lists?\b/g, "checklist").trim();
+  if (!/(^| )checklists?( |$)/.test(text)) return null;
+  const [key, rest] = takeChecklist(text);
+  if (!key) return null;
+  const words = rest.trim().split(/\s+/);
+  if (words.length > 22) return null;
+  const q = { key, view: "", by: "", year: null, month: null, best: false, name: "" }, names = [];
   let pending = false, score = false, why = false, judge = false, which = false, task = false;
   for (let i = 0; i < words.length; i++) {
     const w = words[i], next = words[i + 1] || "";
-    if (w === "mis" || /^checklists?$/.test(w) || w === "me") continue;
+    if (/^checklists?$/.test(w) || w === "me") continue;
     const wise = WISE.find(([, a, b]) => (a.test(w) && /^(wise|war|vise)$/.test(next)) || b.test(w));
     if (wise) { if (q.by) return null; q.by = wise[0]; if (wise[1].test(w)) i++; continue; }
     const rel = /^(this|is|current)$/.test(w) ? 0 : /^(last|pichle|pichla|pichhle|pichhla|previous)$/.test(w) ? 1 : -1;
@@ -284,12 +322,15 @@ function findDoer(name, doers) {
 export async function misAnswer(question, getMis, today) {
   const q = parseMisQuestion(question, today);
   if (!q) return null;
-  const data = await getMis(), lang = reportLang(question), d = findDoer(q.name, data.doers);
+  let data;
+  try { data = await getMis(q.key); } catch (e) { if (e.unusable) return null; throw e; }
+  const lang = reportLang(question), d = findDoer(q.name, data.doers);
   if (d.none) return null;
-  if (d.choices) return { text: lang === "en" ? `Which doer do you mean: ${d.choices.join(" or ")}?` : `Kaunsa doer: ${d.choices.join(" ya ")}?`, suggestions: d.choices.slice(0, 3).map((n) => `MIS checklist ${n} ${q.view}`) };
+  if (d.choices) return { text: lang === "en" ? `Which doer do you mean: ${d.choices.join(" or ")}?` : `Kaunsa doer: ${d.choices.join(" ya ")}?`, suggestions: d.choices.slice(0, 3).map((n) => `${CHECKLISTS[q.key].name} checklist ${n} ${q.view}`) };
   return buildMisReport(data, { ...q, doer: d.hit }, today, lang);
 }
 
+export const checklistKey = (body) => keyOf(body?.checklist);
 // Filters picked in the chat dashboard. Unknown names or dates are ignored, never guessed.
 export function cleanMisSelection(b, data) {
   const o = b && typeof b === "object" ? b : {}, y = Number(o.year), m = Number(o.month);
@@ -298,17 +339,18 @@ export function cleanMisSelection(b, data) {
 
 export const misDefinition = {
   type: "function", name: "getMisChecklist",
-  description: "Pending tasks or score of the MIS Ultimate Checklist, by doer, with reasons. Only for the MIS checklist, not for other checklists or the company score. The table and dashboard are shown to the user automatically.",
+  description: "Pending tasks or score inside one department checklist, by doer, with reasons. Not for an FMS or the company score. If it cannot be read, use getSystemDetail. The table and dashboard are shown to the user automatically.",
   parameters: { type: "object", properties: {
+    checklist: { type: "string", enum: LABELS },
     view: { type: "string", enum: ["pending", "score"] }, doer: { type: "string", description: "Doer name in English letters" },
     month: { type: "integer", description: "1 to 12" }, year: { type: "integer" }, by: { type: "string", enum: BYS, description: "How to split the table" },
-  }, required: ["view"] },
+  }, required: ["checklist", "view"] },
 };
 // -> { result for Gemini, report for the screen }
 export async function runMisFunction(getMis, args, today) {
   const a = args && typeof args === "object" ? args : {};
   let data;
-  try { data = await getMis(); } catch { return { result: { error: "The MIS checklist sheet could not be read right now." } }; }
+  try { data = await getMis(keyOf(a.checklist)); } catch (e) { return { result: { error: e.unusable ? "This checklist is not shared with the assistant. Use getSystemDetail for its totals." : "The checklist sheet could not be read right now." } }; }
   const d = findDoer(String(a.doer || "").trim(), data.doers);
   if (d.choices) return { result: { needChoice: "doer", asked: a.doer, choices: d.choices } };
   if (d.none) return { result: { notFound: "doer", asked: a.doer, suggestions: d.suggestions || [] } };

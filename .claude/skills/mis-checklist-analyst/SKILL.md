@@ -72,6 +72,8 @@ Doosra formula Done se divide karta hai, Planned se nahi. Data Feeder tab ka for
 
 ## Dashboard ki chat
 
+Wahi niyam HR, House Keeping aur baaki Ultimate Checklist par bhi chalte hain (`CHECKLISTS` list).
+
 Yahi niyam `backend/assistant/misChecklist.js` me hain, dashboard `frontend/src/assistant/ChecklistDashboard.jsx` me. Niyam badle to dono jagah badlo aur `backend` me `npm test` chalao.
 
 - Chat bina login ke khulti hai. Remark ka poora text wahan mat dikhao: zyada tar me email hai aur kuch me niji baat. Sirf prakar dikhta hai (leave, holiday, breakdown, aur wajah).
