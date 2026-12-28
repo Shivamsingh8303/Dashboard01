@@ -1,9 +1,7 @@
-// The Task Requests app (Google Apps Script), opened inside the dashboard.
+// The task requests page (public/correction.html), opened inside the dashboard. Its server part is backend/correction.
 // It stays loaded after closing, so a half-filled form is still there when it is opened again.
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ExternalLink, Wrench } from "lucide-react";
-
-export const CORRECTION_URL = (import.meta.env.VITE_CORRECTION_URL || "").trim();
+import { ArrowLeft, Wrench } from "lucide-react";
 
 export function CorrectionCard({ onOpen }) {
   return (
@@ -19,10 +17,13 @@ export function CorrectionCard({ onOpen }) {
   );
 }
 
-export function CorrectionPage({ t, open, onClose, url = CORRECTION_URL }) {
+export function CorrectionPage({ t, apiUrl, token, open, onClose, onExpired }) {
   const [used, setUsed] = useState(open), [loading, setLoading] = useState(true);
   const back = useRef(null), close = useRef(onClose);
   close.current = onClose;
+  // Read by the page inside, which is on the same website.
+  window.bsmCorrection = { api: apiUrl, token, expired: onExpired };
+  useEffect(() => () => { delete window.bsmCorrection; }, []);
   if (open && !used) setUsed(true); // the app is only loaded when it is first needed
 
   useEffect(() => {
@@ -44,13 +45,11 @@ export function CorrectionPage({ t, open, onClose, url = CORRECTION_URL }) {
       <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "calc(4px + env(safe-area-inset-top)) 8px 4px", background: t.card, borderBottom: `1px solid ${t.border}` }}>
         <button ref={back} onClick={() => history.back()} style={btn}><ArrowLeft size={18} /> Dashboard</button>
         <span style={{ flex: 1, textAlign: "center", fontSize: 15, fontWeight: 600 }}>Correction</span>
-        {url ? <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open in a new tab" title="Open in a new tab" style={btn}><ExternalLink size={18} /></a> : <span style={{ width: 42 }} />}
+        <span style={{ width: 118 }} />
       </div>
       <div style={{ position: "relative", flex: 1, minHeight: 0 }}>
-        {url ? <>
-          {loading && <p role="status" style={{ position: "absolute", inset: "40px 0 auto", margin: 0, textAlign: "center", color: t.sub, fontSize: 14 }}>Opening the requests…</p>}
-          <iframe src={url} title="Correction requests" allow="clipboard-write" onLoad={() => setLoading(false)} style={{ position: "relative", display: "block", width: "100%", height: "100%", border: "none" }} />
-        </> : <p role="status" style={{ margin: 0, padding: 32, textAlign: "center", color: t.sub, fontSize: 14 }}>This page is not connected yet. The link of the Task Requests app is missing.</p>}
+        {loading && <p role="status" style={{ position: "absolute", inset: "40px 0 auto", margin: 0, textAlign: "center", color: t.sub, fontSize: 14 }}>Opening the requests…</p>}
+        <iframe src="/correction.html" title="Correction requests" onLoad={() => setLoading(false)} style={{ position: "relative", display: "block", width: "100%", height: "100%", border: "none" }} />
       </div>
     </div>
   );

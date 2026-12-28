@@ -558,7 +558,7 @@ function LoginPage({ onLogin, onBack }) {
     setErr(""); setBusy(true);
     const r = await api("loginUser", { loginId: loginId.trim(), password: loginPw });
     setBusy(false);
-    if (r.ok) onLogin(r.user);
+    if (r.ok) onLogin({ ...r.user, token: r.token });
     else setErr(r.error || "Invalid credentials.");
   };
 
@@ -745,7 +745,7 @@ function LoginPage({ onLogin, onBack }) {
               setBusy(true);
               const r = await api("loginUser", { loginId: "admin", password: "admin123" });
               setBusy(false);
-              if (r.ok) onLogin(r.user);
+              if (r.ok) onLogin({ ...r.user, token: r.token });
               else setErr(`Default admin login failed: ${r.error || "unknown error"}. Backend: ${API_URL}`);
             }} style={{
               width: "100%", marginTop: 10, padding: "12px",
@@ -1035,6 +1035,7 @@ export default function App() {
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminMsg, setAdminMsg] = useState("");
   const [adminForm, setAdminForm] = useState(null); // null = closed; {} = add; {...} = edit
+  const openCorrection = () => { setCorrection(true); if (!user.token) setUser(null); }; // login first: it can change the task sheet
   const isAdmin = user && String(user.role || "").toLowerCase() === "admin";
 
   // ---- Sheet -> MongoDB sync ("Sync Now", Admin only; runs on the server) ----
@@ -1473,7 +1474,7 @@ export default function App() {
     ] : []),
   ];
 
-  if (!user) return <LoginPage onLogin={setUser} onBack={() => setUser(GUEST)} />;
+  if (!user) return <LoginPage onLogin={setUser} onBack={() => { setCorrection(false); setUser(GUEST); }} />;
 
   if (loading) return <LoadingPage t={t} />;
 
@@ -1796,7 +1797,7 @@ ${motionCss(t)}`}</style>
               onClick={() => {
                 setSidebar(false);
                 setNotifOpen(false);
-                if (n.id === "correction") { setCorrection(true); return; } // opens over the dashboard
+                if (n.id === "correction") { openCorrection(); return; } // opens over the dashboard
                 // Normal dashboard tabs
                 setTab(n.id);
               }}
@@ -2172,7 +2173,7 @@ ${motionCss(t)}`}</style>
               valueColor={scoreColor(parseFloat(kpis.avg))} ragLabel={ragBand(parseFloat(kpis.avg)).label} />
             <KpiCard t={t} icon={TrendingUp} label="Completion Rate" value={`${kpis.completion}%`} growth={5.0} spark={sp(8)} delay={280} />
           </CardDeck>
-          <CorrectionCard onOpen={() => setCorrection(true)} />
+          <CorrectionCard onOpen={openCorrection} />
 
           {/* AI INSIGHTS */}
           <Panel t={t} title={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><Sparkles size={16} color={t.primary} /> AI Analytics</span>}>
@@ -2904,7 +2905,7 @@ ${motionCss(t)}`}</style>
             </>
           )}
           </div>
-          <CorrectionPage t={t} open={correction} onClose={() => setCorrection(false)} />
+          {user.token && <CorrectionPage key={user.token} t={t} apiUrl={API_URL} token={user.token} open={correction} onClose={() => setCorrection(false)} onExpired={() => setUser(null)} />}
           {/* AI assistant: sits above the back-to-top button */}
           <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.guest ? "" : user.fullName} user={user.username} raised={showTop}
             filters={{

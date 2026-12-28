@@ -9,6 +9,8 @@ import { syncSheetToMongo } from "./sheetSync.js";
 import registerDepartmentSystemRoutes from "./departmentSystems.js";
 import { createStore } from "./assistant/data.js";
 import registerAssistantRoutes from "./assistant/route.js";
+import registerCorrectionRoutes from "./correction/route.js";
+import { createCorrectionStore } from "./correction/store.js";
 
 /* ----------------------------------------------------------------
    CONFIG — set these as environment variables in production.
@@ -71,6 +73,8 @@ registerEmployeeEmailRoutes(app, () => db);
 registerAssessmentRoutes(app, client, DB_NAME, SCORES_COL); // employee form -> MongoDB "assessments"
 const dataStore = createStore(() => db, SCORES_COL);
 registerAssistantRoutes(app, dataStore); // AI chat (read-only)
+const correctionStore = createCorrectionStore(() => db, USERS_COL, () => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, ""));
+registerCorrectionRoutes(app, correctionStore); // Correction page: reads and changes the task sheet, login needed
 registerDepartmentSystemRoutes(app); // Department Score -> rolled-out systems (System Details sheet, read-only)
 
 /* ----------------------------------------------------------------
@@ -119,7 +123,8 @@ app.post("/loginUser", async (req, res) => {
       { username: user.username },
       { $set: { lastLogin: new Date().toISOString() } }
     );
-    res.json({ ok: true, user: safeUser(user) });
+    const token = await correctionStore.login(user.username).catch((e) => { console.error("[correction] login:", e.message); return ""; });
+    res.json({ ok: true, user: safeUser(user), token });
   } catch (e) {
     res.json({ ok: false, error: e.message });
   }

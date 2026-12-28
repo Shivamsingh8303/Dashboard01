@@ -1,0 +1,2596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correction - Bhaskar Silk Mills</title>
+<meta name="robots" content="noindex">
+<script>
+  // Set the theme before the page is drawn, so it does not flash
+  (function () {
+    var saved = '';
+    try { saved = localStorage.getItem('bsm-theme') || ''; } catch (e) {}
+    var dark = saved ? saved === 'dark'
+      : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap">
+<style>
+/* ---------- Colours ---------- */
+:root {
+  --teal: #0C343D;
+  --ivory: #FAF6EC;
+  --gold: #B8913A;
+  --ink: #22302F;
+
+  --page: var(--ivory);
+  --surface: #FFFDF8;
+  --sunken: #F2ECDD;
+  --text: var(--ink);
+  --muted: #52625F;
+  --heading: var(--teal);
+  --line: #DDD3BC;
+  --field-line: #857B62;
+  --focus: var(--teal);
+  --hover: #F4EEDF;
+  --button: var(--teal);
+  --button-text: var(--ivory);
+  --link: #0B5563;
+  --error: #9B2318;
+  --error-bg: #FBE9E4;
+  --shade: rgba(12, 52, 61, .55);
+  --lift: 0 10px 24px -14px rgba(12, 52, 61, .45);
+
+  --top: var(--teal);
+  --top-text: #FAF6EC;
+  --top-muted: #C9D3CC;
+  --top-gold: #D9B45F;
+  --warp: #2B5C66;
+
+  --pending-bg: #FBEBCB;   --pending: #6F4600;
+  --running-bg: #DBE8F3;   --running: #1B4870;
+  --done-bg: #DCEDDD;      --done: #1C5735;
+  --hold-bg: #E9E1F1;      --hold: #553A75;
+  --canceled-bg: #E8E4D9;  --canceled: #54524A;
+  --shifted-bg: #D3EAEA;   --shifted: #0B525C;
+  --alert-bg: #F9DDD6;     --alert: #8B1D14;
+  --chart-done: #0089A0; --chart-open: #B9770E; --chart-other: #A39C8A;
+  --high-bg: #FBE1CD;      --high: #82380A;
+  --medium-bg: #F4EBC2;    --medium: #5F4A00;
+  --low-bg: #E1EBE6;       --low: #38554F;
+
+  --serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --sans: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+:root[data-theme="dark"] { /* night mode: charcoal and navy */
+  color-scheme: dark;
+  --page: #0F172A;
+  --surface: #1E293B;
+  --sunken: #273449;
+  --text: #F8FAFC;
+  --muted: #CBD5E1;
+  --faint: #94A3B8;
+  --heading: #F8FAFC;
+  --line: #334155;
+  --field-line: #7F8EA3;
+  --focus: #38BDF8;
+  --hover: #334155;
+  --stripe: #222F43;
+  --button: #38BDF8;
+  --button-text: #0F172A;
+  --link: #7DD3FC;
+  --gold: #38BDF8;      /* the accent takes the place of gold */
+  --error: #FCA5A5;
+  --error-bg: #4C1D24;
+  --shade: rgba(2, 6, 23, .7);
+  --lift: 0 10px 24px -12px rgba(0, 0, 0, .7);
+  --top: #111827;
+  --top-text: #F8FAFC;
+  --top-muted: #CBD5E1;
+  --top-gold: #38BDF8;
+  --warp: #334155;
+  --serif: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+
+  --pending-bg: #78400C;   --pending: #FEF3C7;
+  --running-bg: #1D4ED8;   --running: #EFF6FF;
+  --done-bg: #166534;      --done: #DCFCE7;
+  --hold-bg: #5B21B6;      --hold: #EDE9FE;
+  --canceled-bg: #475569;  --canceled: #F1F5F9;
+  --shifted-bg: #155E75;   --shifted: #CFFAFE;
+  --alert-bg: #991B1B;     --alert: #FEE2E2;
+  --chart-done: #2E9BD6;   --chart-open: #D08A1E; --chart-other: #64748B;
+  --high-bg: #9A3412;      --high: #FFEDD5;
+  --medium-bg: #7A4E08;    --medium: #FEF9C3;
+  --low-bg: #115E59;       --low: #CCFBF1;
+
+  /* Edge colour of the dashboard cards (day mode uses the badge text colour) */
+  --edge-pending: #F59E0B; --edge-running: #3B82F6; --edge-done: #22C55E; --edge-hold: #A78BFA;
+  --edge-canceled: #94A3B8; --edge-shifted: #22D3EE; --edge-alert: #F87171;
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; background: var(--page); color: var(--text);
+  font: 400 16px/1.5 var(--sans);
+  animation: fade 400ms var(--ease) backwards;
+}
+h1, h2, h3, p, dl, dd, ul { margin: 0; padding: 0; }
+h1, h2, h3 { font-family: var(--serif); color: var(--heading); line-height: 1.2; font-weight: 600; text-wrap: balance; }
+h1 { font-size: 30px; }
+h2 { font-size: 21px; }
+h1:focus, h2:focus { outline: none; }
+button, input, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+
+/* ---------- Header with the woven edge ---------- */
+.top { background: var(--top); color: var(--top-text); }
+.top :focus-visible { outline-color: var(--top-gold); }
+.top-row { display: flex; align-items: center; gap: 28px; padding-top: 14px; }
+.brand { margin-right: auto; }
+.brand strong { display: block; font: 700 22px/1.2 var(--serif); }
+.brand span { font-size: 14px; color: var(--top-muted); }
+.nav { display: flex; gap: 4px; margin: 4px 0 0 -16px; }
+#more { display: none; }
+.nav button {
+  position: relative; background: none; border: 0; min-height: 48px; padding: 0 16px;
+  color: var(--top-muted); font-weight: 500; white-space: nowrap;
+}
+.nav button::after {
+  content: ""; position: absolute; left: 16px; right: 16px; bottom: 7px; height: 2px;
+  background: var(--top-gold); transform: scaleX(0); transition: transform 250ms var(--ease);
+}
+.nav button:hover, .nav button[aria-current] { color: var(--top-text); }
+.nav button[aria-current]::after { transform: scaleX(1); }
+.theme {
+  width: 48px; height: 48px; flex: none; background: none; border: 1px solid var(--warp);
+  border-radius: 4px; display: grid; place-items: center; color: var(--top-gold);
+}
+.theme svg { width: 20px; height: 20px; }
+:root[data-theme="light"] .theme .sun, :root[data-theme="dark"] .theme .moon { display: none; }
+.weave { display: block; width: 100%; height: 14px; }
+.weave .warp { fill: var(--warp); }
+.weave .weft { fill: var(--gold); }
+
+/* ---------- Page ---------- */
+main.wrap { padding-top: 32px; padding-bottom: 64px; }
+.view { animation: fade 300ms var(--ease) backwards; }
+.view-head { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 24px; }
+.view-head > div:first-child { margin-right: auto; }
+.view-head p { color: var(--muted); font-size: 15px; margin-top: 4px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 48px; padding: 0 22px; border-radius: 4px; border: 1px solid var(--button);
+  background: var(--button); color: var(--button-text); font-weight: 600; text-decoration: none;
+  transition: transform 200ms var(--ease);
+}
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn.plain { background: transparent; color: var(--heading); border-color: var(--field-line); }
+.btn.plain:hover:not(:disabled) { background: var(--hover); }
+.btn:disabled:not(.busy) { opacity: .5; }
+
+/* ---------- Dashboard ---------- */
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.card {
+  position: relative; text-align: left; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 4px; padding: 22px 20px 18px 26px; min-height: 124px;
+  display: flex; flex-direction: column; gap: 10px;
+  transition: transform 250ms var(--ease);
+}
+.card::before { /* one coloured thread along the edge */
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; border-radius: 4px 0 0 4px;
+  background: repeating-linear-gradient(to bottom, var(--thread, var(--gold)) 0 9px, transparent 9px 12px);
+}
+.card::after {
+  content: ""; position: absolute; inset: 0; border-radius: 4px; box-shadow: var(--lift);
+  opacity: 0; transition: opacity 250ms var(--ease); pointer-events: none;
+}
+.card:active { transform: scale(.98); }
+@media (hover: hover) {
+  .card:hover { transform: translateY(-4px); }
+  .card:hover::after { opacity: 1; }
+}
+.card b { font: 600 42px/1 var(--serif); color: var(--heading); font-variant-numeric: lining-nums tabular-nums; }
+.card span { font-weight: 500; }
+.card small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+.card.alert { background: var(--alert-bg); border-color: transparent; }
+.card.alert b, .card.alert span, .card.alert small { color: var(--alert); }
+
+/* ---------- Loading, empty and error screens ---------- */
+.bone { background: var(--sunken); border-radius: 4px; animation: breathe 500ms ease-in-out infinite alternate; }
+@keyframes breathe { from { opacity: .55; } to { opacity: 1; } }
+.bones { display: grid; gap: 12px; }
+.state { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 48px 24px; text-align: center; }
+.state p { color: var(--muted); max-width: 52ch; margin: 8px auto 20px; }
+
+/* ---------- Form ---------- */
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.panel {
+  position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 4px;
+  padding: 24px 28px 28px; margin-bottom: 20px; animation: rise 450ms var(--ease) backwards;
+}
+.panel.raised { z-index: 5; }
+.panel:nth-of-type(2) { animation-delay: 110ms; }
+.panel:nth-of-type(3) { animation-delay: 220ms; }
+.panel h2 { margin-bottom: 22px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 28px; }
+.wide { grid-column: 1 / -1; }
+.note-row {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; margin-bottom: 16px;
+  color: var(--muted); font-size: 15px;
+}
+.note-row span { margin-right: auto; }
+.text-btn {
+  background: none; border: 0; color: var(--link); font-weight: 600; min-height: 48px;
+  padding: 0 8px; text-decoration: underline; text-underline-offset: 3px; flex: none;
+}
+
+.field { position: relative; min-width: 0; }
+.field.open { z-index: 20; }
+.ctl { position: relative; background: var(--sunken); border-radius: 4px 4px 0 0; }
+.ctl::before, .ctl::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
+.ctl::before { height: 1px; background: var(--field-line); }
+.ctl::after { height: 3px; background: var(--gold); transform: scaleX(0); transition: transform 300ms var(--ease); z-index: 1; }
+.ctl:focus-within::after, .field.open .ctl::after { transform: scaleX(1); }
+.ctl input, .ctl textarea, .pick {
+  display: block; width: 100%; min-height: 60px; padding: 27px 14px 8px; border: 0; border-radius: 4px 4px 0 0;
+  background: transparent; font-size: 16px; line-height: 24px; text-align: left; -webkit-appearance: none; appearance: none;
+}
+.ctl textarea { min-height: 148px; resize: vertical; }
+.ctl input:focus-visible, .ctl textarea:focus-visible, .pick:focus-visible { outline-offset: 0; outline-width: 2px; }
+.ctl label {
+  position: absolute; left: 14px; top: 18px; right: 40px; font-size: 16px; line-height: 24px; color: var(--muted);
+  pointer-events: none; transform-origin: 0 0; transition: transform 200ms var(--ease);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.filled .ctl label, .ctl:focus-within label, .field.open .ctl label { transform: translateY(-12px) scale(.84); }
+.pick:not(:disabled):hover, .ctl input:hover, .ctl textarea:hover { background: var(--hover); }
+.pick { padding-right: 42px; overflow-wrap: anywhere; }
+.chev { position: absolute; right: 14px; top: 23px; width: 16px; height: 16px; color: var(--gold); pointer-events: none; transition: transform 250ms var(--ease); }
+.field.open .chev { transform: rotate(180deg); }
+.hint, .err { font-size: 14px; margin-top: 6px; color: var(--muted); }
+.err { color: var(--error); font-weight: 500; }
+.err:empty, .hint:empty { display: none; }
+.bad .ctl::before { height: 2px; background: var(--error); }
+.shake { animation: shake 400ms ease-in-out; }
+@keyframes shake {
+  20% { transform: translateX(-6px); } 40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); } 80% { transform: translateX(2px); }
+}
+.fixed-value { background: var(--sunken); border-radius: 4px; padding: 8px 14px 10px; min-height: 60px; }
+.fixed-value b { display: block; font-size: 13.5px; font-weight: 400; color: var(--muted); }
+
+.menu {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; margin: 0; padding: 6px;
+  list-style: none; background: var(--surface); border: 1px solid var(--field-line); border-radius: 4px;
+  box-shadow: var(--lift); max-height: 276px; overflow-y: auto; overscroll-behavior: contain;
+  transform-origin: top; animation: unroll 220ms var(--ease) backwards;
+}
+.menu.up { top: auto; bottom: calc(100% + 4px); transform-origin: bottom; }
+@keyframes unroll { from { opacity: 0; transform: scaleY(.85); } }
+.menu li { min-height: 44px; padding: 10px 12px; border-radius: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.menu li.on { background: var(--hover); box-shadow: inset 3px 0 0 var(--gold); }
+.menu li[aria-selected="true"] { font-weight: 600; }
+
+/* Date field: dd/mm/yyyy on every device, with our own calendar */
+.date input { padding-right: 60px; }
+.date input::placeholder { color: var(--muted); opacity: 0; }
+.date input:focus::placeholder { opacity: 1; }
+.cal-btn { position: absolute; right: 6px; top: 6px; width: 48px; height: 48px; border: 0; background: none; border-radius: 4px; color: var(--heading); display: grid; place-items: center; }
+.cal-btn:hover:not(:disabled) { background: var(--hover); }
+.cal-btn svg { width: 20px; height: 20px; }
+.today-btn { position: absolute; right: 56px; top: 6px; height: 48px; padding: 0 8px; border: 0; background: none; border-radius: 4px; color: var(--link); font-weight: 600; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.today-btn:hover:not(:disabled) { background: var(--hover); }
+.date.with-today input { padding-right: 126px; }
+.date.with-today label { right: 124px; }
+.cal-today { display: block; width: 100%; min-height: 48px; margin-top: 6px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--link); font-weight: 600; }
+.cal-today:hover { background: var(--hover); }
+.cal { padding: 8px; min-width: 288px; max-height: none; }
+.cal-head { display: flex; align-items: center; }
+.cal-head b { flex: 1; text-align: center; font: 600 17px var(--serif); color: var(--heading); font-variant-numeric: lining-nums; }
+.cal-head button { width: 48px; height: 48px; border: 0; background: none; border-radius: 4px; display: grid; place-items: center; }
+.cal-head button:hover, .cal-days button:hover { background: var(--hover); }
+.cal-head svg { position: static; }
+.field.open .cal-head button:first-child svg { transform: rotate(90deg); }
+.field.open .cal-head button:last-child svg { transform: rotate(-90deg); }
+.cal-days { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal-days span { text-align: center; font-size: 13px; color: var(--muted); padding: 4px 0; }
+.cal-days button { min-height: 40px; padding: 0; border: 0; background: none; border-radius: 4px; font-variant-numeric: tabular-nums; }
+.cal-days button.today { box-shadow: inset 0 -2px 0 var(--gold); }
+.cal-days button[aria-pressed="true"] { background: var(--button); color: var(--button-text); font-weight: 600; }
+
+.file-box { border: 1px dashed var(--field-line); border-radius: 4px; padding: 14px; background: var(--sunken); }
+.file-box label { display: block; font-weight: 500; margin-bottom: 8px; }
+.file-box input { width: 100%; min-height: 48px; font-size: 16px; }
+.file-box input::file-selector-button {
+  min-height: 48px; padding: 0 18px; margin-right: 12px; border: 1px solid var(--field-line); border-radius: 4px;
+  background: var(--surface); color: var(--heading); font: 600 15px var(--sans); cursor: pointer;
+}
+
+.save-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.save-row .btn { min-width: 210px; }
+.save-row p { flex: 1 1 260px; font-size: 15px; color: var(--muted); }
+.alert-box { background: var(--error-bg); color: var(--error); border-radius: 4px; padding: 14px 18px; margin-bottom: 20px; font-weight: 500; }
+.alert-box:focus { outline: 2px solid var(--error); }
+
+/* Loading: a shuttle moving across the loom */
+.shuttle { position: relative; width: 44px; height: 12px; overflow: hidden; flex: none; }
+.shuttle::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; background: currentColor; opacity: .35; }
+.shuttle::after {
+  content: ""; position: absolute; left: 0; top: 2px; width: 18px; height: 8px; border-radius: 50%;
+  background: var(--top-gold); animation: shuttle 500ms ease-in-out infinite alternate;
+}
+:root[data-theme="dark"] .shuttle::after { background: currentColor; }
+@keyframes shuttle { to { transform: translateX(26px); } }
+
+/* ---------- Requests ---------- */
+.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 12px; }
+.tools .search { grid-column: 1 / -1; }
+.count-row { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; min-height: 48px; margin-bottom: 8px; }
+.count-row p { margin-right: auto; font-weight: 500; }
+.toggle {
+  min-height: 48px; padding: 0 16px; border-radius: 4px; border: 1px solid var(--field-line); background: transparent; font-weight: 500;
+}
+.toggle[aria-pressed="true"] { background: var(--alert-bg); color: var(--alert); border-color: var(--alert); }
+
+table { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--surface); border: 1px solid var(--line); }
+th { text-align: left; font-size: 14px; font-weight: 600; color: var(--muted); padding: 12px 10px; border-bottom: 2px solid var(--gold); vertical-align: bottom; }
+td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--hover); }
+tbody tr:last-child td { border-bottom: 0; }
+.id-btn { background: none; border: 0; padding: 2px 0; font-weight: 600; color: var(--link); text-decoration: underline; text-underline-offset: 3px; text-align: left; white-space: nowrap; }
+.dim { color: var(--muted); font-size: 14px; }
+.clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nums { font-variant-numeric: tabular-nums; }
+
+.badge { display: inline-block; padding: 2px 9px; border-radius: 3px; font-size: 13.5px; font-weight: 600; line-height: 1.5; background: var(--canceled-bg); color: var(--canceled); overflow-wrap: normal; }
+.b-pending { background: var(--pending-bg); color: var(--pending); }
+.b-running { background: var(--running-bg); color: var(--running); }
+.b-done { background: var(--done-bg); color: var(--done); }
+.b-hold { background: var(--hold-bg); color: var(--hold); }
+.b-shifted { background: var(--shifted-bg); color: var(--shifted); }
+.b-urgent, .b-overdue { background: var(--alert-bg); color: var(--alert); }
+.b-high { background: var(--high-bg); color: var(--high); }
+.b-medium { background: var(--medium-bg); color: var(--medium); }
+.b-low { background: var(--low-bg); color: var(--low); }
+
+.slips { display: grid; gap: 12px; }
+.slip {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 4px; transition: transform 200ms var(--ease);
+}
+.slip > button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 16px 16px 10px; }
+.slip-status { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); margin: 0 16px; min-height: 52px; }
+.slip-status .field { min-width: 150px; }
+.edit-btn { display: block; min-height: 32px; margin-top: 8px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 4px; background: transparent; color: var(--heading); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.edit-btn:hover:not(:disabled) { background: var(--hover); }
+.slip-status .edit-btn { min-height: 48px; margin: 8px 0; padding: 0 22px; font-size: 15px; }
+.slip > button:active { transform: scale(.985); }
+.slip-top { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 8px; }
+.slip-top b { margin-right: auto; color: var(--link); }
+.slip-foot { display: block; margin-top: 10px; }
+.slip .clip { overflow-wrap: anywhere; }
+
+.pager { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 20px; }
+
+/* ---------- Popups ---------- */
+dialog {
+  width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 6px;
+  background: var(--surface); color: var(--text); overflow: hidden;
+}
+dialog[open] { display: flex; flex-direction: column; animation: pop 260ms var(--ease) backwards; }
+dialog::backdrop { background: var(--shade); animation: fade 260ms var(--ease) backwards; }
+dialog.closing { opacity: 0; transform: translateY(10px); transition: opacity 200ms, transform 200ms; }
+@keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+.dlg-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px 24px; border-bottom: 2px solid var(--gold); }
+.dlg-head h2 { margin-right: auto; font-variant-numeric: lining-nums; }
+.dlg-body { padding: 8px 24px 24px; overflow-y: auto; }
+.facts > div { display: grid; grid-template-columns: 190px 1fr; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.facts > div:last-child { border: 0; }
+dt { color: var(--muted); font-size: 15px; }
+dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+dd a { color: var(--link); font-weight: 600; text-underline-offset: 3px; display: inline-block; }
+
+#done { width: min(460px, calc(100vw - 24px)); text-align: center; }
+.done-body { padding: 32px 24px 24px; overflow-y: auto; }
+.tick { position: relative; width: 72px; height: 72px; margin: 0 auto 18px; border-radius: 50%; background: var(--done-bg); }
+.tick i { position: absolute; height: 5px; border-radius: 3px; background: var(--done); transform-origin: 0 50%; }
+.tick i:nth-child(1) { width: 19px; left: 20px; top: 35px; transform: rotate(45deg); animation: leg1 200ms ease-in 250ms backwards; }
+.tick i:nth-child(2) { width: 35px; left: 31px; top: 47px; transform: rotate(-52deg); animation: leg2 300ms ease-out 450ms backwards; }
+@keyframes leg1 { from { transform: rotate(45deg) scaleX(0); } }
+@keyframes leg2 { from { transform: rotate(-52deg) scaleX(0); } }
+.big-id { font: 700 38px/1.2 var(--serif); color: var(--heading); font-variant-numeric: lining-nums; margin: 6px 0 2px; user-select: all; }
+.done-body p { overflow-wrap: anywhere; }
+.done-note { background: var(--pending-bg); color: var(--pending); border-radius: 4px; padding: 12px 14px; margin-top: 16px; text-align: left; font-size: 15px; }
+.done-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+
+/* ---------- Charts ---------- */
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 20px 22px; min-width: 0; margin-bottom: 16px; }
+.charts .box { margin: 0; }
+.box h2 { font-size: 19px; }
+.box > p { color: var(--muted); font-size: 14px; margin: 4px 0 16px; }
+.hbar { display: grid; grid-template-columns: 104px 1fr 52px; gap: 10px; align-items: center; min-height: 34px; font-size: 14.5px; }
+.hbar > span { overflow-wrap: anywhere; }
+.hbar > b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.track { display: flex; gap: 2px; height: 16px; }
+.track i { display: block; height: 16px; min-width: 2px; transform-origin: 0 50%; animation: grow 450ms var(--ease) backwards; }
+.track i:last-child { border-radius: 0 4px 4px 0; }
+.track i:hover { opacity: .8; }
+.track.full i:first-child { border-radius: 4px 0 0 4px; }
+@keyframes grow { from { transform: scaleX(0); } }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; margin-bottom: 10px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 7px; vertical-align: -1px; }
+.legend i.stroke { height: 3px; width: 18px; vertical-align: 4px; }
+.headline { font: 600 44px/1.1 var(--serif); color: var(--heading); font-variant-numeric: lining-nums; margin-bottom: 14px; }
+.headline small { font: 400 16px var(--sans); color: var(--muted); margin-left: 8px; }
+.line-chart { display: block; width: 100%; height: 220px; touch-action: pan-y; }
+.line-chart text { font: 400 12.5px var(--sans); fill: var(--muted); }
+.line-chart .gridline { stroke: var(--line); stroke-width: 1; }
+.line-chart path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.line-chart circle { stroke: var(--surface); stroke-width: 2; }
+.line-chart .cross { stroke: var(--muted); stroke-width: 1; }
+.tip { position: fixed; z-index: 70; pointer-events: none; background: var(--teal); color: var(--ivory); border: 1px solid var(--gold); border-radius: 4px; padding: 8px 12px; font-size: 14px; line-height: 1.5; max-width: 260px; }
+.tip b { font-variant-numeric: tabular-nums; }
+.tip i { display: inline-block; width: 14px; height: 3px; margin-right: 7px; vertical-align: 4px; }
+details.numbers { margin-top: 10px; }
+summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--link); }
+summary::before { content: ""; width: 8px; height: 8px; border: solid var(--gold); border-width: 0 2px 2px 0; transform: rotate(-45deg); flex: none; margin: 0 4px; }
+details[open] > summary::before { transform: rotate(45deg); }
+
+/* ---------- Report tables: rows become small cards on a phone ---------- */
+.box table { border: 0; table-layout: auto; }
+.box td, .box th { padding: 10px 8px; }
+.box .num { text-align: right; font-variant-numeric: tabular-nums; }
+.box tr.sum { background: var(--sunken); font-weight: 600; }
+.box tbody tr { cursor: default; }
+.meter { display: block; height: 6px; background: var(--sunken); margin-top: 4px; border-radius: 3px; overflow: hidden; min-width: 80px; }
+.meter i { display: block; height: 6px; background: var(--chart-done); }
+.bad-num { color: var(--error); } .good-num { color: var(--done); }
+.scroll { overflow-x: auto; }
+.scroll table { font-size: 14px; }
+.scroll td, .scroll th { font-size: 13.5px; overflow-wrap: normal; }
+.report-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 0 0 16px; }
+.report-row p { margin-right: auto; color: var(--muted); }
+.report-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.party summary { color: var(--text); flex-wrap: wrap; }
+.party summary span { font-weight: 400; color: var(--muted); }
+.party { border-bottom: 1px solid var(--line); }
+.master + .master { margin-top: 0; }
+
+/* ---------- Sort buttons, quick status, edit ---------- */
+th button { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; min-height: 24px; }
+th button:hover { text-decoration: underline; }
+.mini .ctl { background: none; }
+.mini .ctl::before, .mini .ctl::after, .mini .ctl label, .mini .hint, .mini .err { display: none; }
+.mini .pick { min-height: 36px; padding: 3px 24px 3px 0; background: none; font-size: 14px; }
+.mini .pick:hover { background: none; }
+.mini .chev { right: 4px; top: 11px; width: 13px; height: 13px; }
+.mini .menu { min-width: 150px; left: auto; right: 0; }
+.dlg-actions { display: flex; gap: 12px; flex-wrap: wrap; padding: 14px 24px; border-top: 1px solid var(--line); }
+.btn.danger { background: transparent; color: var(--error); border-color: var(--error); }
+#ask { width: min(460px, calc(100vw - 24px)); }
+#ask p { padding: 16px 0 4px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 20px; z-index: 60; width: max-content; max-width: calc(100vw - 32px);
+  display: flex; align-items: center; gap: 8px; background: var(--teal); color: var(--ivory);
+  border: 1px solid var(--gold); border-radius: 4px; padding: 4px 8px 4px 18px; min-height: 56px;
+  transform: translateX(-50%); animation: toast 300ms var(--ease) backwards;
+}
+.toast .text-btn { color: var(--top-gold); }
+@keyframes toast { from { opacity: 0; transform: translate(-50%, 16px); } }
+
+/* ---------- Night mode: clearer tables, fields and buttons ----------
+   Only colours, weight and spacing. The layout is the same as in day mode. */
+:root[data-theme="dark"] .top { border-bottom: 1px solid var(--line); }
+:root[data-theme="dark"] .weave { opacity: .45; }
+:root[data-theme="dark"] .nav button[aria-current] { font-weight: 600; }
+:root[data-theme="dark"] .theme { background: var(--surface); border-color: var(--field-line); }
+:root[data-theme="dark"] :is(h1, h2, .brand strong) { letter-spacing: -.01em; }
+:root[data-theme="dark"] :is(.card, .headline) :is(b, small) { letter-spacing: 0; }
+:root[data-theme="dark"] .ctl { box-shadow: inset 0 0 0 1px var(--field-line); border-radius: 4px; }
+:root[data-theme="dark"] .bad .ctl { box-shadow: inset 0 0 0 1px var(--error); }
+:root[data-theme="dark"] .mini .ctl { box-shadow: none; }
+:root[data-theme="dark"] input::placeholder { color: var(--faint); }
+:root[data-theme="dark"] :is(.btn.plain, .toggle[aria-pressed="false"]) { background: var(--sunken); border-color: var(--field-line); color: var(--text); }
+:root[data-theme="dark"] :is(.btn.plain, .toggle[aria-pressed="false"]):hover:not(:disabled) { background: var(--hover); border-color: var(--gold); }
+:root[data-theme="dark"] .btn.danger { border-color: var(--error); }
+:root[data-theme="dark"] th { background: var(--sunken); color: var(--text); font-weight: 700; border-bottom-width: 1px; }
+:root[data-theme="dark"] :is(#list-body td, #list-body th) { padding: 15px 10px; }
+:root[data-theme="dark"] #list-body td.nums { white-space: nowrap; }
+@media (max-width: 1080px) {
+  :root[data-theme="dark"] #list-body :is(td, th) { padding: 14px 6px; }
+  :root[data-theme="dark"] #list-body td.nums { font-size: 13.5px; }
+}
+@media (min-width: 861px) {
+  :root[data-theme="dark"] tbody tr:nth-child(even) { background: var(--stripe); }
+  :root[data-theme="dark"] tbody tr:is(:hover, .sum) { background: var(--hover); }
+}
+:root[data-theme="dark"] .meter { background: var(--page); }
+:root[data-theme="dark"] .line-chart text { fill: var(--muted); }
+:root[data-theme="dark"] .good-num { color: #86EFAC; }
+:root[data-theme="dark"] .card.alert { background: #45202A; border-color: #7F1D1D; }
+:root[data-theme="dark"] :is(.tip, .toast) { background: #0B1220; color: var(--text); border-color: var(--field-line); }
+
+/* Small tablets: the seven menu names must fit in one line */
+@media (min-width: 861px) and (max-width: 930px) {
+  .nav button { padding: 0 11px; }
+  .nav button::after { left: 11px; right: 11px; }
+  .nav { margin-left: -11px; }
+  :root[data-theme="dark"] #list-body td.nums { font-size: 13px; padding-left: 4px; padding-right: 4px; }
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 860px) {
+  .wrap { padding: 0 16px; }
+  .top-row { gap: 12px; padding-top: 12px; }
+  .nav { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 0 4px; margin-left: 0; }
+  .nav button { padding: 0 2px; font-size: 14.5px; }
+  .nav button::after { left: 2px; right: 2px; }
+  #more { display: block; }
+  .nav .extra { display: none; }
+  .nav.open .extra { display: block; grid-column: span 2; text-align: left; border-top: 1px solid var(--warp); }
+  .charts { grid-template-columns: 1fr; }
+  .date input { padding-right: 48px; }
+  .cal-btn { right: 0; }
+  .today-btn { right: 50px; }
+  .date.with-today input { padding-right: 112px; }
+  .box { padding: 18px 16px; }
+  .hbar { grid-template-columns: 88px 1fr 46px; }
+  .box table, .box tbody, .box tr, .box td { display: block; width: auto; }
+  .box thead { display: none; }
+  .box tbody tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .box tr.sum { padding: 10px; }
+  .box td, .scroll td { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 3px 0; border: 0; text-align: right; overflow-wrap: anywhere; }
+  .box td::before { content: attr(data-label); color: var(--muted); font-weight: 400; text-align: left; flex: none; max-width: 55%; }
+  .box td > * { min-width: 0; }
+  .box .id-btn { min-height: 48px; }
+  .report-row .btn { flex: 1 1 30%; padding: 0 10px; }
+  .report-row p { flex: 1 1 100%; }
+  .mini .pick { min-height: 48px; }
+  .mini .chev { top: 17px; }
+  .dlg-actions { padding: 12px 16px; }
+  .dlg-actions .btn { flex: 1; padding: 0 12px; }
+  main.wrap { padding-top: 22px; padding-bottom: 48px; }
+  h1 { font-size: 26px; }
+  .cards { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { min-height: 116px; padding: 16px 12px 14px 20px; }
+  .card b { font-size: 34px; }
+  .panel { padding: 20px 16px 22px; }
+  .grid { grid-template-columns: 1fr; gap: 20px; }
+  .tools { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .save-row .btn { width: 100%; }
+  .menu li { min-height: 48px; padding: 12px; }
+  .cal { left: -8px; right: -8px; }
+  .cal-days button { min-height: 48px; }
+}
+@media (max-width: 520px) {
+  .view-head { align-items: center; }
+  .view-head .btn { padding: 0 16px; }
+  .facts > div { grid-template-columns: 1fr; gap: 2px; }
+  .dlg-head { padding-left: 16px; }
+  .dlg-body { padding: 4px 16px 20px; }
+  .done-actions { grid-template-columns: 1fr; }
+  .pager { gap: 8px; justify-content: space-between; }
+  .pager .btn { padding: 0 14px; }
+}
+
+/* ---------- Reduced motion: show the final state at once ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <div class="brand"><strong>Bhaskar Silk Mills</strong><span>Task requests</span></div>
+    <button type="button" class="theme" id="theme">
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+    </button>
+  </div>
+  <div class="wrap">
+    <nav class="nav" id="nav" aria-label="Main">
+      <button type="button" data-go="dashboard">Dashboard</button>
+      <button type="button" data-go="new">New request</button>
+      <button type="button" data-go="requests">Requests</button>
+      <button type="button" id="more" aria-expanded="false" aria-controls="nav">More</button>
+      <button type="button" class="extra" data-go="performance">Performance</button>
+      <button type="button" class="extra" data-go="scoring">Scoring</button>
+      <button type="button" class="extra" data-go="doer">Doer report</button>
+      <button type="button" class="extra" data-go="master">Master party report</button>
+    </nav>
+  </div>
+  <!-- Plain weave: gold threads pass over and under the teal ones -->
+  <svg class="weave" aria-hidden="true">
+    <defs>
+      <pattern id="weave" width="16" height="14" patternUnits="userSpaceOnUse">
+        <rect class="weft" y="2" width="16" height="3"/><rect class="weft" y="9" width="16" height="3"/>
+        <rect class="warp" x="1" y="0" width="6" height="7"/><rect class="warp" x="9" y="7" width="6" height="7"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="14" fill="url(#weave)"/>
+  </svg>
+</header>
+
+<main class="wrap">
+  <noscript>This app needs JavaScript. Turn it on in your browser and open the page again.</noscript>
+
+  <section class="view" id="view-dashboard" hidden>
+    <div class="view-head">
+      <div><h1 tabindex="-1">Dashboard</h1><p id="updated">Loading the sheet…</p></div>
+      <button type="button" class="btn plain" data-refresh>Refresh</button>
+    </div>
+    <div id="dash-body"></div>
+  </section>
+
+  <section class="view" id="view-new" hidden>
+    <div class="view-head"><div><h1 tabindex="-1">New request</h1><p>Fields marked * must be filled in.</p></div></div>
+    <div id="form-body"></div>
+  </section>
+
+  <section class="view" id="view-requests" hidden>
+    <div class="view-head">
+      <div><h1 tabindex="-1">Requests</h1></div>
+      <button type="button" class="btn plain" data-refresh>Refresh</button>
+    </div>
+    <div id="tools" hidden></div>
+    <div id="list-body"></div>
+  </section>
+
+  <section class="view" id="view-edit" hidden>
+    <div class="view-head"><div><h1 tabindex="-1" id="edit-title">Edit request</h1><p>Only the fields you change are written to the sheet.</p></div></div>
+    <div id="edit-body"></div>
+  </section>
+
+  <section class="view" id="view-performance" hidden>
+    <div class="view-head"><div><h1 tabindex="-1">Performance</h1><p>All requests of each doer, by status.</p></div><button type="button" class="btn plain" data-refresh>Refresh</button></div>
+    <div id="performance-body"></div>
+  </section>
+
+  <section class="view" id="view-scoring" hidden>
+    <div class="view-head"><div><h1 tabindex="-1">Scoring</h1><p>Plan date compared with completion date. Late work counts half. Best score: 0.</p></div><button type="button" class="btn plain" data-refresh>Refresh</button></div>
+    <div id="scoring-tools"></div><div id="scoring-body"></div>
+  </section>
+
+  <section class="view" id="view-doer" hidden>
+    <div class="view-head"><div><h1 tabindex="-1">Doers task report</h1><p>A summary you can copy into a message.</p></div><button type="button" class="btn plain" data-refresh>Refresh</button></div>
+    <div id="doer-tools"></div><div id="doer-body"></div>
+  </section>
+
+  <section class="view" id="view-master" hidden>
+    <div class="view-head"><div><h1 tabindex="-1">Master party report</h1><p>Lowest parties of each master by metres, from Transfer-Batch Size.</p></div></div>
+    <div id="master-tools"></div><div id="master-body"></div>
+  </section>
+</main>
+
+<dialog id="details" aria-labelledby="details-title">
+  <div class="dlg-head"><h2 id="details-title" tabindex="-1"></h2><button type="button" class="btn plain" data-close>Close</button></div>
+  <div class="dlg-body" id="details-body"></div>
+  <div class="dlg-actions" id="details-actions" hidden>
+    <button type="button" class="btn" id="edit-it">Edit</button>
+    <button type="button" class="btn danger" id="delete-it">Delete</button>
+  </div>
+</dialog>
+
+<dialog id="ask" aria-labelledby="ask-title">
+  <div class="dlg-head"><h2 id="ask-title"></h2></div>
+  <div class="dlg-body"><p id="ask-text"></p></div>
+  <div class="dlg-actions"><button type="button" class="btn" id="ask-yes"></button><button type="button" class="btn plain" data-close>Cancel</button></div>
+</dialog>
+
+<dialog id="done" aria-labelledby="done-title">
+  <div class="done-body">
+    <div class="tick" aria-hidden="true"><i></i><i></i></div>
+    <h2 id="done-title"></h2>
+    <p class="big-id" id="done-id"></p>
+    <p id="done-plan"></p>
+    <p class="done-note" id="done-note" hidden></p>
+    <div class="done-actions">
+      <button type="button" class="btn plain wide" id="copy-id"></button>
+      <button type="button" class="btn plain" id="view-it">View request</button>
+      <button type="button" class="btn" id="add-another">Add another</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="live" class="sr" aria-live="polite"></div>
+
+<script>
+(function () {
+'use strict';
+
+// =================================================================
+// HELPERS
+// =================================================================
+function $(id) { return document.getElementById(id); }
+
+// Builds an element. All text goes in with textContent, never innerHTML,
+// so text from the sheet can never run as code.
+function el(tag, props) {
+  var node = document.createElement(tag);
+  Object.keys(props || {}).forEach(function (key) {
+    var value = props[key];
+    if (value === null || value === undefined || value === false) return;
+    if (key === 'text') node.textContent = value;
+    else if (key === 'class') node.className = value;
+    else if (key.slice(0, 2) === 'on') node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? '' : value);
+  });
+  for (var i = 2; i < arguments.length; i++) if (arguments[i]) node.appendChild(arguments[i]);
+  return node;
+}
+function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
+function clean(text) { return String(text === null || text === undefined ? '' : text).replace(/\s+/g, ' ').trim(); }
+function norm(text) { return clean(text).toLowerCase(); }
+function calm() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function say(text) { $('live').textContent = ''; setTimeout(function () { $('live').textContent = text; }, 60); }
+
+function chevron() {
+  var ns = 'http://www.w3.org/2000/svg';
+  var svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('class', 'chev'); svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', 'M3 5.5 8 10.5 13 5.5'); path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '2');
+  svg.appendChild(path);
+  return svg;
+}
+
+// localStorage can be blocked by the browser
+var store = {
+  get: function (key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
+  set: function (key, value) { try { localStorage.setItem(key, value); return true; } catch (e) { return false; } },
+  remove: function (key) { try { localStorage.removeItem(key); } catch (e) {} }
+};
+
+// Calls a server function. "finish" gets { ok, data, error }.
+// If there is no answer in time, it gets an error first. "late" is then
+// called if the real answer still arrives.
+var NO_ANSWER = 'There was no answer from the server. Check your internet connection and try again.';
+function call(name, args, finish, seconds, late) {
+  var answered = false;
+  function answer(result) {
+    if (!answered) { answered = true; clearTimeout(timer); finish(result); }
+    else if (late && result.ok) late(result);
+  }
+  var timer = setTimeout(function () { answer({ ok: false, data: null, error: NO_ANSWER }); }, (seconds || 60) * 1000);
+  if (!host) { answer({ ok: false, data: null, error: 'Open this page from the dashboard: Correction.' }); return; }
+  fetch(host.api + '/correction/call', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + host.token },
+    body: JSON.stringify({ fn: name, args: args || [] })
+  }).then(function (response) {
+    if (response.status === 401) host.expired(); // the dashboard shows its login page
+    return response.json();
+  }).then(function (result) {
+    answer(result || { ok: false, data: null, error: NO_ANSWER });
+  }).catch(function (error) {
+    if (window.console) console.error(name, error);
+    answer({ ok: false, data: null, error: NO_ANSWER });
+  });
+}
+// The dashboard around this page gives the server address and the login. They are never taken from the link.
+var host = null;
+try { host = window.parent !== window && window.parent.bsmCorrection || null; } catch (e) {}
+
+// PDF: the browser's own print window, with "Save as PDF". It can show every language.
+function printReport(report) {
+  var old = $('print-frame');
+  if (old) old.remove();
+  var frame = el('iframe', { id: 'print-frame', class: 'sr', title: 'Report to print', 'aria-hidden': 'true', tabindex: '-1' });
+  document.body.appendChild(frame);
+  var doc = frame.contentDocument, bold = report.bold || [], total = report.widths.reduce(function (a, b) { return a + b; }, 0);
+  doc.title = report.name;
+  doc.head.appendChild(el('style', { text: '@page{size:A4 landscape;margin:10mm}body{font:9px Arial,sans-serif;margin:0;color:#22302F}h1{font-size:14px;margin:0 0 4px}p{margin:0 0 10px}' +
+    'table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #bbb;padding:3px 4px;text-align:left;vertical-align:top;overflow-wrap:anywhere}' +
+    'thead{display:table-header-group}tr{break-inside:avoid}th{background:#0C343D;color:#FAF6EC}.b{background:#F2ECDD;font-weight:bold}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}' }));
+  var head = el('tr'), body = el('tbody');
+  report.head.forEach(function (text, i) { var th = el('th', { text: text }); th.style.width = (report.widths[i] / total * 100) + '%'; head.appendChild(th); });
+  report.rows.forEach(function (row, i) {
+    var line = el('tr', { class: bold.indexOf(i) >= 0 ? 'b' : null });
+    row.forEach(function (cell) { line.appendChild(el('td', { text: cell === null || cell === undefined ? '' : cell })); });
+    body.appendChild(line);
+  });
+  [el('h1', { text: report.title }), el('p', { text: report.subtitle }), el('table', {}, el('thead', {}, head), body)].forEach(function (x) { doc.body.appendChild(x); });
+  frame.contentWindow.focus();
+  frame.contentWindow.print();
+}
+
+function stateBox(title, text, buttonText, onClick) {
+  return el('div', { class: 'state', role: 'status' },
+    el('h2', { text: title }), el('p', { text: text }),
+    buttonText ? el('button', { type: 'button', class: 'btn', text: buttonText, onclick: onClick }) : null);
+}
+function bones(count, height) {
+  var box = el('div', { class: 'bones', role: 'status', 'aria-label': 'Loading' });
+  for (var i = 0; i < count; i++) {
+    var bone = el('div', { class: 'bone' });
+    bone.style.height = height + 'px';
+    box.appendChild(bone);
+  }
+  return box;
+}
+
+// =================================================================
+// THEME
+// =================================================================
+function setTheme(name) {
+  document.documentElement.setAttribute('data-theme', name);
+  $('theme').setAttribute('aria-label', name === 'dark' ? 'Use light colours' : 'Use dark colours');
+  $('theme').title = $('theme').getAttribute('aria-label');
+}
+setTheme(document.documentElement.getAttribute('data-theme'));
+$('theme').addEventListener('click', function () {
+  var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  store.set('bsm-theme', next);
+  setTheme(next);
+});
+if (window.matchMedia) {
+  var darkQuery = matchMedia('(prefers-color-scheme: dark)');
+  var onDevice = function (e) { if (!store.get('bsm-theme')) setTheme(e.matches ? 'dark' : 'light'); };
+  if (darkQuery.addEventListener) darkQuery.addEventListener('change', onDevice);
+}
+
+// =================================================================
+// POPUPS (the browser keeps the focus inside, and Esc closes them)
+// =================================================================
+function openDialog(dialog) {
+  dialog.classList.remove('closing');
+  if (!dialog.open) dialog.showModal();
+}
+function closeDialog(dialog, then) {
+  if (!dialog.open) return;
+  dialog.classList.add('closing');
+  setTimeout(function () {
+    dialog.classList.remove('closing');
+    dialog.close();
+    if (then) then();
+  }, calm() ? 0 : 200);
+}
+document.addEventListener('click', function (e) {
+  if (e.target.closest && e.target.closest('[data-close]')) closeDialog(e.target.closest('dialog'));
+  if (e.target === $('details')) closeDialog($('details')); // click outside
+});
+
+// Copies text. "home" is the open popup, or the page.
+function copyText(text, home, then) {
+  function oldWay() { // used when the browser blocks clipboard access
+    var box = el('textarea', { class: 'sr', 'aria-hidden': 'true' }), ok = false;
+    box.value = text;
+    home.appendChild(box); // inside the popup, or it cannot get the focus
+    box.select();
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    box.remove();
+    then(ok);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { then(true); }, oldWay);
+  else oldWay();
+}
+
+var toastTimer;
+function toast(text, buttonText, onClick) {
+  var old = document.querySelector('.toast');
+  if (old) old.remove();
+  clearTimeout(toastTimer);
+  var box = el('div', { class: 'toast' }, el('span', { text: text }));
+  function close() { box.remove(); }
+  if (buttonText) box.appendChild(el('button', { type: 'button', class: 'text-btn', text: buttonText, onclick: function () { close(); onClick(); } }));
+  document.body.appendChild(box);
+  say(text);
+  toastTimer = setTimeout(close, 8000);
+}
+
+// =================================================================
+// DROPDOWN MENU, used by the select fields and the suggestion fields
+// =================================================================
+var fieldCount = 0;
+var openMenu = null; // only one menu is open at a time
+
+function Menu(field, owner, listId, labelId, onPick) {
+  var self = this, list = null, items = [];
+  self.index = -1;
+  self.isOpen = function () { return !!list; };
+  self.items = function () { return items; };
+  self.show = function (texts, selected) {
+    self.hide();
+    if (openMenu) openMenu.hide();
+    if (!texts.length) return;
+    items = texts;
+    list = el('ul', { class: 'menu', role: 'listbox', id: listId, 'aria-labelledby': labelId });
+    texts.forEach(function (text, i) {
+      list.appendChild(el('li', {
+        role: 'option', id: listId + '-' + i, text: text, 'aria-selected': i === selected ? 'true' : 'false',
+        onmousedown: function (e) { e.preventDefault(); }, // keep the focus on the field
+        onclick: function () { onPick(i); }
+      }));
+    });
+    // Open upwards when there is little space below
+    var box = field.getBoundingClientRect(), below = window.innerHeight - box.bottom;
+    if (below < Math.min(290, texts.length * 44 + 20) && box.top > below) list.classList.add('up');
+    field.appendChild(list);
+    field.classList.add('open');
+    var panel = field.closest('.panel');
+    if (panel) panel.classList.add('raised');
+    owner.setAttribute('aria-expanded', 'true');
+    owner.setAttribute('aria-controls', listId);
+    openMenu = self;
+    self.move(selected);
+  };
+  self.move = function (index) {
+    if (!list) return;
+    self.index = index;
+    Array.prototype.forEach.call(list.children, function (li, i) {
+      li.classList.toggle('on', i === index);
+      if (i === index) {
+        if (li.offsetTop < list.scrollTop) list.scrollTop = li.offsetTop - 6;
+        else if (li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = li.offsetTop + li.offsetHeight - list.clientHeight + 6;
+      }
+    });
+    if (index >= 0) owner.setAttribute('aria-activedescendant', listId + '-' + index);
+    else owner.removeAttribute('aria-activedescendant');
+  };
+  self.hide = function () {
+    if (!list) return;
+    list.remove();
+    list = null;
+    self.index = -1;
+    field.classList.remove('open');
+    var panel = field.closest('.panel');
+    if (panel) panel.classList.remove('raised');
+    owner.setAttribute('aria-expanded', 'false');
+    owner.removeAttribute('aria-activedescendant');
+    owner.removeAttribute('aria-controls');
+    if (openMenu === self) openMenu = null;
+  };
+}
+document.addEventListener('mousedown', function (e) {
+  if (openMenu && !(e.target.closest && e.target.closest('.field.open'))) openMenu.hide();
+});
+
+// Shared frame of every field: control, label, hint and error message
+function fieldFrame(control, id, labelText, hint, required, extra) {
+  var label = el('label', { for: id, id: id + '-label', text: labelText + (required ? ' *' : '') });
+  var ctl = el('div', { class: 'ctl' }, control, label, extra);
+  var err = el('p', { class: 'err', id: id + '-err' });
+  var root = el('div', { class: 'field' }, ctl, el('p', { class: 'hint', id: id + '-hint', text: hint || '' }), err);
+  control.setAttribute('aria-describedby', id + '-hint ' + id + '-err');
+  if (required) control.setAttribute('aria-required', 'true');
+  return {
+    root: root, control: control, label: labelText,
+    fill: function (on) { root.classList.toggle('filled', !!on); },
+    error: function (text) {
+      err.textContent = text || '';
+      root.classList.toggle('bad', !!text);
+      if (text) control.setAttribute('aria-invalid', 'true'); else control.removeAttribute('aria-invalid');
+    },
+    focus: function () { control.focus({ preventScroll: true }); }
+  };
+}
+
+// Select field with full keyboard support. options = [{ value, label }]
+function SelectField(o) {
+  var id = 'f' + (++fieldCount), current = null, typed = '', typedTimer;
+  var valueText = el('span', { id: id + '-value' });
+  var button = el('button', { type: 'button', id: id, class: 'pick', role: 'combobox', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-labelledby': id + '-label ' + id + '-value' }, valueText);
+  var field = fieldFrame(button, id, o.label, o.hint, o.required, chevron());
+  var menu = new Menu(field.root, button, id + '-list', id + '-label', pick);
+  var options = o.options;
+
+  function indexNow() { for (var i = 0; i < options.length; i++) if (options[i].value === current) return i; return -1; }
+  function show() { menu.show(options.map(function (x) { return x.label; }), indexNow()); if (menu.index < 0) menu.move(0); }
+  function pick(i) { menu.hide(); field.set(options[i].value); if (o.onchange) o.onchange(); }
+
+  field.get = function () { return current || ''; };
+  field.set = function (value) {
+    current = options.some(function (x) { return x.value === value; }) ? value : '';
+    var i = indexNow();
+    clear(valueText);
+    if (i >= 0) valueText.appendChild(o.show ? o.show(options[i].label) : document.createTextNode(options[i].label));
+    field.fill(i >= 0);
+  };
+  field.setOptions = function (list) { var keep = current; options = list; field.set(keep); };
+
+  button.addEventListener('click', function () { if (menu.isOpen()) menu.hide(); else show(); });
+  button.addEventListener('blur', function () { menu.hide(); });
+  button.addEventListener('keydown', function (e) {
+    var key = e.key, last = options.length - 1;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+      e.preventDefault();
+      if (!menu.isOpen()) show();
+      else menu.move(key === 'ArrowDown' ? Math.min(last, menu.index + 1) : Math.max(0, menu.index - 1));
+    } else if (key === 'Home' || key === 'End') {
+      e.preventDefault();
+      if (!menu.isOpen()) show();
+      menu.move(key === 'Home' ? 0 : last);
+    } else if (key === 'Enter' || (key === ' ' && !typed)) {
+      e.preventDefault();
+      if (menu.isOpen()) pick(menu.index); else show();
+    } else if (key === 'Escape' && menu.isOpen()) {
+      e.preventDefault(); e.stopPropagation(); menu.hide();
+    } else if (key === 'Tab' && menu.isOpen()) {
+      pick(menu.index);
+    } else if (key.length === 1) { // typing jumps to a matching option
+      e.preventDefault();
+      typed += key.toLowerCase();
+      clearTimeout(typedTimer);
+      typedTimer = setTimeout(function () { typed = ''; }, 700);
+      if (!menu.isOpen()) show();
+      for (var i = 0; i <= last; i++) if (options[i].label.toLowerCase().indexOf(typed) === 0) { menu.move(i); break; }
+    }
+  });
+  field.set(o.value);
+  return field;
+}
+
+// Text field, or large text box, or text with suggestions
+function TextField(o) {
+  var id = 'f' + (++fieldCount);
+  var input = el(o.large ? 'textarea' : 'input', {
+    id: id, type: o.large ? null : 'text', maxlength: o.max, autocomplete: 'off'
+  });
+  var field = fieldFrame(input, id, o.label, o.hint, o.required);
+  function update() { field.fill(input.value); }
+  field.get = function () { return input.value; };
+  field.set = function (value) { input.value = value || ''; update(); };
+  input.addEventListener('input', function () { update(); if (o.onchange) o.onchange(); });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !o.large) e.preventDefault(); });
+
+  if (o.suggestions) {
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-expanded', 'false');
+    var menu = new Menu(field.root, input, id + '-list', id + '-label', function (i) {
+      var text = menu.items()[i];
+      menu.hide(); field.set(text); if (o.onchange) o.onchange();
+    });
+    var suggest = function () {
+      var q = norm(input.value);
+      var starts = [], has = [];
+      o.suggestions.forEach(function (s) {
+        var at = norm(s).indexOf(q);
+        if (at === 0) starts.push(s); else if (at > 0) has.push(s);
+      });
+      var found = starts.concat(has).slice(0, 8);
+      if (found.length === 1 && norm(found[0]) === q) found = [];
+      if (found.length) menu.show(found, -1); else menu.hide();
+    };
+    input.addEventListener('input', suggest);
+    input.addEventListener('click', function () { if (!menu.isOpen()) suggest(); });
+    input.addEventListener('blur', function () { menu.hide(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!menu.isOpen()) { suggest(); if (menu.isOpen()) menu.move(0); return; }
+        var last = menu.items().length - 1;
+        menu.move(e.key === 'ArrowDown' ? Math.min(last, menu.index + 1) : Math.max(-1, menu.index - 1));
+      } else if (e.key === 'Enter' && menu.isOpen() && menu.index >= 0) {
+        input.value = menu.items()[menu.index];
+        menu.hide(); update(); if (o.onchange) o.onchange();
+      } else if (e.key === 'Escape' && menu.isOpen()) {
+        e.preventDefault(); e.stopPropagation(); menu.hide();
+      }
+    });
+  }
+  update();
+  return field;
+}
+
+// Date field. A normal date input shows mm/dd/yyyy on many computers, so the
+// day and month could be mixed up. This one is always dd/mm/yyyy.
+// get() returns yyyy-mm-dd, the form the server expects.
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+function two(n) { return (n < 10 ? '0' : '') + n; }
+function DateField(o) {
+  var id = 'f' + (++fieldCount), cal = null, self = {};
+  var input = el('input', { id: id, type: 'text', inputmode: 'numeric', maxlength: 10, autocomplete: 'off', placeholder: 'dd/mm/yyyy' });
+  var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', 'M4 6h16v14H4zM4 10.5h16M8.5 3v5M15.5 3v5'); path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '1.8');
+  icon.appendChild(path);
+  var button = el('button', { type: 'button', class: 'cal-btn', 'aria-label': 'Open calendar for ' + o.label, 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, icon);
+  var field = fieldFrame(input, id, o.label, o.hint, o.required, button);
+  field.root.classList.add('date');
+  function pickToday() {
+    var now = new Date();
+    write(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    self.hide();
+    o.onchange();
+  }
+  if (o.today) { // one tap for today, used in the forms where there is room
+    field.root.classList.add('with-today');
+    button.parentNode.insertBefore(el('button', { type: 'button', class: 'today-btn', text: 'Today', 'aria-label': 'Use today for ' + o.label, onclick: pickToday }), button);
+  }
+
+  function read() { // [year, month, day], or null when it is not a real day
+    var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input.value.trim());
+    if (!m) return null;
+    var d = new Date(Date.UTC(+m[3], m[2] - 1, +m[1]));
+    return d.getUTCMonth() === m[2] - 1 && d.getUTCDate() === +m[1] ? [+m[3], +m[2], +m[1]] : null;
+  }
+  function write(y, m, d) { input.value = two(d) + '/' + two(m) + '/' + y; field.fill(true); }
+  field.get = function () { var d = read(); return d ? d[0] + '-' + two(d[1]) + '-' + two(d[2]) : ''; };
+  field.set = function (value) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+    if (m) write(m[1], +m[2], +m[3]); else { input.value = ''; field.fill(false); }
+  };
+  field.unfinished = function () { return !!input.value.trim() && !read(); };
+
+  input.addEventListener('input', function (e) {
+    var v = input.value.replace(/[.\-\s]/g, '/').replace(/[^\d\/]/g, '').replace(/\/{2,}/g, '/');
+    if (/^\d{8}$/.test(v)) v = v.slice(0, 2) + '/' + v.slice(2, 4) + '/' + v.slice(4);
+    // Add the "/" while typing, but not while deleting
+    if (!/^delete/.test(e.inputType || '') && /^(\d{2}|\d{1,2}\/\d{2})$/.test(v)) v += '/';
+    if (v !== input.value) input.value = v;
+    field.fill(v);
+    o.onchange();
+  });
+  input.addEventListener('blur', function () { var d = read(); if (d) write(d[0], d[1], d[2]); });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+
+  self.hide = function () {
+    if (!cal) return;
+    var old = cal;
+    cal = null;
+    old.remove();
+    field.root.classList.remove('open');
+    if (field.root.closest('.panel')) field.root.closest('.panel').classList.remove('raised');
+    button.setAttribute('aria-expanded', 'false');
+    if (openMenu === self) openMenu = null;
+  };
+  function show() {
+    if (openMenu) openMenu.hide();
+    var box = field.root.getBoundingClientRect(), below = window.innerHeight - box.bottom;
+    cal = el('div', { class: 'menu cal' + (below < 450 && box.top > below ? ' up' : ''), role: 'dialog', 'aria-label': 'Choose ' + o.label,
+      onfocusout: function (e) { if (cal && e.relatedTarget && !cal.contains(e.relatedTarget)) self.hide(); },
+      onkeydown: keys });
+    field.root.appendChild(cal);
+    field.root.classList.add('open');
+    if (field.root.closest('.panel')) field.root.closest('.panel').classList.add('raised');
+    button.setAttribute('aria-expanded', 'true');
+    openMenu = self;
+    var now = new Date(), d = read();
+    day = d && d[0] >= 2020 && d[0] <= 2099 ? new Date(Date.UTC(d[0], d[1] - 1, d[2])) : new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    draw(true);
+  }
+  var day; // the day that has the focus, kept in UTC so it never shifts
+  function draw(focusDay, focusStep) {
+    var y = day.getUTCFullYear(), m = day.getUTCMonth(), now = new Date(), chosen = read();
+    clear(cal);
+    function step(n, name) {
+      return el('button', { type: 'button', 'aria-label': name, onclick: function () { move(0, n); draw(false, n); } }, chevron());
+    }
+    var before = step(-1, 'Previous month'), after = step(1, 'Next month');
+    cal.appendChild(el('div', { class: 'cal-head' }, before, el('b', { text: MONTHS[m] + ' ' + y, 'aria-live': 'polite' }), after));
+    var grid = el('div', { class: 'cal-days' });
+    WEEKDAYS.forEach(function (w) { grid.appendChild(el('span', { text: w.slice(0, 2), 'aria-hidden': 'true' })); });
+    var first = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7, count = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    for (var d = 1; d <= count; d++) (function (d) {
+      var on = chosen && chosen[0] === y && chosen[1] === m + 1 && chosen[2] === d;
+      var today = now.getFullYear() === y && now.getMonth() === m && now.getDate() === d;
+      var b = el('button', { type: 'button', text: d, class: today ? 'today' : null, 'aria-pressed': on ? 'true' : 'false',
+        'aria-label': WEEKDAYS[(first + d - 1) % 7] + ' ' + d + ' ' + MONTHS[m] + ' ' + y + (today ? ', today' : ''),
+        tabindex: d === day.getUTCDate() ? '0' : '-1',
+        onclick: function () { write(y, m + 1, d); self.hide(); button.focus(); o.onchange(); } });
+      if (d === 1) b.style.gridColumnStart = first + 1;
+      grid.appendChild(b);
+    })(d);
+    cal.appendChild(grid);
+    cal.appendChild(el('button', { type: 'button', class: 'cal-today', text: 'Today', onclick: function () { pickToday(); button.focus(); } }));
+    if (focusDay) grid.querySelector('[tabindex="0"]').focus();
+    if (focusStep) (focusStep < 0 ? before : after).focus();
+  }
+  function move(days, months) {
+    var next = new Date(day);
+    if (months) {
+      var y = day.getUTCFullYear(), m = day.getUTCMonth() + months;
+      next = new Date(Date.UTC(y, m, Math.min(day.getUTCDate(), new Date(Date.UTC(y, m + 1, 0)).getUTCDate())));
+    } else next.setUTCDate(next.getUTCDate() + days);
+    if (next.getUTCFullYear() >= 2020 && next.getUTCFullYear() <= 2099) day = next;
+  }
+  function keys(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); self.hide(); button.focus(); return; }
+    if (!e.target.hasAttribute('tabindex')) return; // month buttons
+    var week = (day.getUTCDay() + 6) % 7;
+    var step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [-7, 0], ArrowDown: [7, 0], Home: [-week, 0], End: [6 - week, 0], PageUp: [0, -1], PageDown: [0, 1] }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    move(step[0], step[1]);
+    draw(true);
+  }
+  button.addEventListener('click', function () { if (cal) self.hide(); else show(); });
+  return field;
+}
+
+// =================================================================
+// VIEWS
+// =================================================================
+var view = '';
+var VIEWS = ['dashboard', 'new', 'requests', 'edit', 'performance', 'scoring', 'doer', 'master'];
+function go(name, focus) {
+  if (view === 'edit' && name !== 'edit' && editing && editing.busy) return;
+  if (view === 'edit' && name !== 'edit' && hasEdits()) {
+    ask('Leave without saving?', 'Your changes to this request are not saved.', 'Leave', function () { editing = null; go(name, focus); });
+    return;
+  }
+  if (openMenu) openMenu.hide();
+  view = name;
+  openMore(false);
+  VIEWS.forEach(function (v) { $('view-' + v).hidden = v !== name; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (b) {
+    if (b.getAttribute('data-go') === (name === 'edit' ? 'requests' : name)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  if (document.querySelector('.extra[aria-current]')) $('more').setAttribute('aria-current', 'true'); else $('more').removeAttribute('aria-current');
+  window.scrollTo(0, 0);
+  if (focus) $('view-' + name).querySelector('h1').focus({ preventScroll: true });
+  if (name === 'new' && !setup && !setupLoading) loadSetup();
+  if (name === 'master') openMaster();
+  drawReports();
+}
+function openMore(open) {
+  $('nav').classList.toggle('open', open);
+  $('more').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+$('more').addEventListener('click', function () { openMore(!$('nav').classList.contains('open')); });
+
+// A question in our own popup. The browser's confirm() is often blocked here.
+var askYes = null;
+function ask(title, text, yes, then) {
+  $('ask-title').textContent = title;
+  $('ask-text').textContent = text;
+  $('ask-yes').textContent = yes;
+  askYes = then;
+  openDialog($('ask'));
+  $('ask').querySelector('[data-close]').focus();
+}
+$('ask-yes').addEventListener('click', function () { closeDialog($('ask'), askYes); });
+Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (b) {
+  b.addEventListener('click', function () { go(b.getAttribute('data-go'), true); });
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-refresh]'), function (b) {
+  b.addEventListener('click', function () { loadList(false); });
+});
+
+// =================================================================
+// DATA FOR THE DASHBOARD AND THE LIST
+// =================================================================
+// Order of the short data sent by getRequestList()
+var R = { row: 0, id: 1, time: 2, by: 3, dept: 4, type: 5, priority: 6, system: 7, text: 8, assign: 9, doer: 10, plan: 11, status: 12, overdue: 13, expected: 14, finished: 15, remark: 16, work: 17 };
+var all = null, labels = {}, pageSize = 25, listError = '', listLoading = false, loadAgain = false;
+
+function loadList(quiet) {
+  if (listLoading) { loadAgain = true; return; }
+  listLoading = true;
+  listError = '';
+  if (!quiet) { all = null; $('updated').textContent = 'Loading the sheet…'; drawAll(); }
+  setRefresh(true);
+  call('getRequestList', [], function (result) {
+    listLoading = false;
+    setRefresh(false);
+    if (result.ok) {
+      labels = result.data.labels;
+      pageSize = result.data.pageSize;
+      all = result.data.rows.reverse(); // newest first, by row position
+      all.forEach(function (r) {
+        r.find = norm([r[R.id], r[R.by], r[R.assign], r[R.doer], r[R.system], r[R.text], r[R.dept], r[R.remark], r[R.work]].join(' | '));
+      });
+      var now = new Date();
+      $('updated').textContent = 'Updated at ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+      makeTools();
+    } else if (!all) {
+      listError = result.error;
+      $('updated').textContent = 'Not loaded';
+    } else {
+      toast('The list could not be refreshed. ' + result.error);
+    }
+    drawAll();
+    if (loadAgain) { loadAgain = false; loadList(true); }
+  });
+}
+function drawAll() { drawDashboard(); drawRequests(); drawReports(); }
+function setRefresh(busy) {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-refresh]'), function (b) {
+    b.disabled = busy; b.textContent = busy ? 'Loading…' : 'Refresh';
+  });
+}
+
+// =================================================================
+// DASHBOARD
+// =================================================================
+// dd/mm/yyyy text to yyyy-mm-dd, or '' when it is not a normal date
+function iso(text) {
+  var m = /^(\d{2})\/(\d{2})\/(20\d{2})(?!\d)/.exec(text || '');
+  return m ? m[3] + '-' + m[2] + '-' + m[1] : '';
+}
+function show(isoText) { return isoText ? isoText.split('-').reverse().join('/') : ''; }
+function ymd(date) { return date.getFullYear() + '-' + two(date.getMonth() + 1) + '-' + two(date.getDate()); }
+function num(n) { return Number(n).toLocaleString('en-IN'); }
+function percent(part, whole) {
+  var p = whole ? part / whole * 100 : 0;
+  return (p > 0 && p < 1 ? '<1' : p > 99 && p < 100 ? '>99' : Math.round(p)) + '%';
+}
+
+var CARDS = [
+  { name: 'Total' },
+  { name: 'Pending', status: 'pending' },
+  { name: 'Running', status: 'running' },
+  { name: 'Overdue', note: 'Plan date has passed', overdue: true },
+  { name: 'Done', status: 'done' },
+  { name: 'Hold', status: 'hold' },
+  { name: 'Canceled', status: 'canceled' },
+  { name: 'Shifted', status: 'shifted' }
+];
+var lastNumbers = {};
+
+function drawDashboard() {
+  var body = clear($('dash-body'));
+  if (listError) { body.appendChild(stateBox('The numbers could not be loaded', listError, 'Try again', function () { loadList(false); })); return; }
+  if (!all) {
+    var wait = bones(8, 124);
+    wait.className = 'cards';
+    body.appendChild(wait);
+    return;
+  }
+  var grid = el('div', { class: 'cards' });
+  CARDS.forEach(function (card) {
+    var count = all.filter(function (r) {
+      return card.overdue ? r[R.overdue] : card.status ? norm(r[R.status]) === card.status : true;
+    }).length;
+    var number = el('b', { 'aria-hidden': 'true' });
+    var button = el('button', {
+      type: 'button', class: 'card' + (card.overdue && count ? ' alert' : ''),
+      'aria-label': card.name + ': ' + count + '. Show these requests.',
+      onclick: function () {
+        resetFilters();
+        if (card.status) filterFields.status.set(card.status);
+        overdueOnly = !!card.overdue;
+        openRequests();
+      }
+    }, number, el('span', { text: card.name }, card.note ? el('small', { text: card.note }) : card.status ? el('small', { text: percent(count, all.length) + ' of all' }) : null));
+    if (card.status) button.style.setProperty('--thread', 'var(--edge-' + card.status + ', var(--' + card.status + '))');
+    if (card.overdue) button.style.setProperty('--thread', 'var(--edge-alert, var(--alert))');
+    grid.appendChild(button);
+    countUp(number, lastNumbers[card.name] || 0, count);
+    lastNumbers[card.name] = count;
+  });
+  body.appendChild(grid);
+  if (all.length) {
+    body.appendChild(drawCharts());
+    body.appendChild(el('div', { class: 'box' }, el('h2', { text: 'Requests of each doer' }), el('p', { text: 'Choose a name to see the requests. Score counts every plan date up to today, best is 0. For one period, open Scoring.' }), doerTable(true)));
+    drawTrend();
+  }
+}
+function openRequests() { page = 1; sort = { key: '', up: false }; drawRequests(); go('requests', true); }
+
+function countUp(node, from, to) {
+  var start = null;
+  function show(n) { node.textContent = Math.round(n).toLocaleString('en-IN'); }
+  if (from === to || calm() || !window.requestAnimationFrame) { show(to); return; }
+  show(from);
+  requestAnimationFrame(function step(now) {
+    if (start === null) start = now;
+    var part = Math.min(1, (now - start) / 500);
+    show(from + (to - from) * (1 - Math.pow(1 - part, 3)));
+    if (part < 1) requestAnimationFrame(step);
+  });
+  setTimeout(function () { show(to); }, 700); // in case the tab was hidden
+}
+
+// =================================================================
+// REQUESTS
+// =================================================================
+var filterFields = null, overdueOnly = false, page = 1;
+var FILTERS = ['status', 'priority', 'doer', 'type', 'dept'];
+var sort = { key: '', up: false }; // empty key = newest first, by row position
+var moreFilters = false;
+var narrow = window.matchMedia ? matchMedia('(max-width: 860px)') : { matches: false };
+if (narrow.addEventListener) narrow.addEventListener('change', function () { if (all) drawRequests(); });
+
+// Values found in the sheet, joined when only capitals or spaces differ
+function filterOptions(column) {
+  var groups = {};
+  all.forEach(function (r) {
+    var text = clean(r[column]), key = norm(text);
+    if (!key) return;
+    var g = groups[key] = groups[key] || { total: 0, names: {} };
+    g.total++; g.names[text] = (g.names[text] || 0) + 1;
+  });
+  return Object.keys(groups).sort(function (a, b) { return groups[b].total - groups[a].total; }).map(function (key) {
+    var names = groups[key].names;
+    return { value: key, label: Object.keys(names).reduce(function (a, b) { return names[b] > names[a] ? b : a; }) };
+  });
+}
+
+function makeTools() {
+  var letters = { status: 'P', priority: 'F', doer: 'M', type: 'E', dept: 'D' };
+  var every = [{ value: '', label: 'All' }];
+  var first = !filterFields;
+  if (first) {
+    filterFields = {};
+    var searchTimer;
+    filterFields.search = TextField({ label: 'Search by ID, name, system or description', onchange: function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { page = 1; drawRequests(); }, 200);
+    } });
+    filterFields.search.control.type = 'search';
+    filterFields.search.root.classList.add('search');
+    ['from', 'to'].forEach(function (name) {
+      filterFields[name] = DateField({ label: name === 'from' ? 'Expected from' : 'Expected to', onchange: function () { page = 1; drawRequests(); } });
+    });
+  }
+  FILTERS.forEach(function (name) {
+    var list = filterOptions(R[name]);
+    // Keep the dashboard statuses even when no request has them now
+    if (name === 'status') CARDS.forEach(function (c) {
+      if (c.status && !list.some(function (x) { return x.value === c.status; })) list.push({ value: c.status, label: c.name });
+    });
+    list = every.concat(list);
+    if (first) filterFields[name] = SelectField({ label: labels[letters[name]], options: list, value: '', onchange: function () { page = 1; drawRequests(); } });
+    else filterFields[name].setOptions(list);
+  });
+  if (!first) return;
+  var grid = el('div', { class: 'tools' }, filterFields.search.root);
+  ['status', 'priority', 'doer', 'type'].forEach(function (name) { grid.appendChild(filterFields[name].root); });
+  var more = el('div', { class: 'tools', id: 'more-filters', hidden: true }, filterFields.dept.root, filterFields.from.root, filterFields.to.root);
+  $('tools').appendChild(grid);
+  $('tools').appendChild(more);
+  $('tools').appendChild(el('div', { class: 'count-row' },
+    el('p', { id: 'count', 'aria-live': 'polite' }),
+    el('button', { type: 'button', class: 'text-btn', id: 'clear-filters', text: 'Clear filters', onclick: function () { resetFilters(); drawRequests(); filterFields.search.focus(); } }),
+    el('button', { type: 'button', class: 'text-btn', id: 'show-more', 'aria-controls': 'more-filters', onclick: function () { moreFilters = !moreFilters; drawRequests(); } }),
+    el('button', { type: 'button', class: 'toggle', id: 'overdue', text: 'Overdue only', onclick: function () { overdueOnly = !overdueOnly; page = 1; drawRequests(); } }),
+    el('button', { type: 'button', class: 'btn plain', text: 'Download CSV', onclick: downloadCsv })));
+}
+
+function resetFilters() {
+  if (!filterFields) return;
+  filterFields.search.set('');
+  FILTERS.concat('from', 'to').forEach(function (name) { filterFields[name].set(''); });
+  overdueOnly = false;
+  page = 1;
+}
+
+function badge(text) {
+  var shown = clean(text);
+  if (!shown) return el('span', { text: '-' });
+  return el('span', { class: 'badge b-' + norm(shown).replace(/[^a-z]+/g, '-'), text: shown });
+}
+function dash(text) { return clean(text) || '-'; }
+function systemText(text) { // a full link is too long for the list
+  var m = /^https:\/\/([^\/\s]+)\S*$/i.exec(clean(text));
+  return m ? 'Link to ' + m[1] : dash(text);
+}
+
+function isFiltered() {
+  return overdueOnly || ['search', 'from', 'to'].concat(FILTERS).some(function (name) { return !!clean(filterFields[name].get()); });
+}
+// The requests that match the search and all filters, in the chosen order
+function findRequests() {
+  var words = norm(filterFields.search.get()), from = filterFields.from.get(), to = filterFields.to.get(), want = {};
+  FILTERS.forEach(function (name) { want[name] = filterFields[name].get(); });
+  var found = all.filter(function (r) {
+    if (words && r.find.indexOf(words) < 0) return false;
+    if (overdueOnly && !r[R.overdue]) return false;
+    if (from || to) {
+      var day = iso(r[R.expected]);
+      if (!day || (from && day < from) || (to && day > to)) return false;
+    }
+    return FILTERS.every(function (name) { return !want[name] || norm(r[R[name]]) === want[name]; });
+  });
+  if (!sort.key) return found;
+  var isDate = sort.key === 'time' || sort.key === 'plan';
+  var key = function (r) {
+    var text = r[R[sort.key]];
+    if (sort.key === 'id') { var m = /(\d+)$/.exec(text); return m ? +m[1] : null; }
+    if (isDate) return iso(text) ? iso(text) + text.slice(10) : null;
+    return norm(text) || null;
+  };
+  return found.map(function (r, i) { return { r: r, i: i, k: key(r) }; }).sort(function (a, b) {
+    if (a.k === null || b.k === null) return a.k === b.k ? a.i - b.i : a.k === null ? 1 : -1; // empty values last
+    return (a.k > b.k ? 1 : a.k < b.k ? -1 : 0) * (sort.up ? 1 : -1) || a.i - b.i;
+  }).map(function (x) { return x.r; });
+}
+
+function downloadFile(name, blob) {
+  var a = el('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+}
+function downloadCsv() {
+  var found = findRequests();
+  if (!found.length) { toast('There is nothing to download. Change the filters.'); return; }
+  var columns = [['A', 'id'], ['B', 'time'], ['C', 'by'], ['D', 'dept'], ['E', 'type'], ['F', 'priority'], ['G', 'system'], ['H', 'text'],
+    ['J', 'assign'], ['K', 'expected'], ['L', 'remark'], ['M', 'doer'], ['N', 'plan'], ['O', 'finished'], ['P', 'status']];
+  if (labels.W) columns.push(['W', 'work']);
+  function cell(text) {
+    text = String(text);
+    if (/^[=+\-@]/.test(text)) text = "'" + text; // Excel must not run it as a formula
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+  var lines = [columns.map(function (c) { return cell(labels[c[0]]); }).join(',')].concat(found.map(function (r) {
+    return columns.map(function (c) { return cell(r[R[c[1]]]); }).join(',');
+  }));
+  downloadFile('requests.csv', new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' }));
+  toast(num(found.length) + ' requests downloaded.');
+}
+
+function drawRequests() {
+  var body = clear($('list-body'));
+  $('tools').hidden = !all || !all.length;
+  if (listError) { body.appendChild(stateBox('The requests could not be loaded', listError, 'Try again', function () { loadList(false); })); return; }
+  if (!all) { body.appendChild(bones(7, 64)); return; }
+  if (!all.length) { body.appendChild(stateBox('No requests yet', 'New requests will appear here after they are saved.', 'New request', function () { go('new', true); })); return; }
+
+  var found = findRequests();
+  var filtered = isFiltered();
+  var second = !!(filterFields.dept.get() || filterFields.from.get() || filterFields.to.get());
+  $('more-filters').hidden = !(moreFilters || second);
+  $('show-more').hidden = second;
+  $('show-more').textContent = moreFilters ? 'Fewer filters' : 'More filters';
+  $('show-more').setAttribute('aria-expanded', moreFilters ? 'true' : 'false');
+
+  var pages = Math.max(1, Math.ceil(found.length / pageSize));
+  page = Math.min(page, pages);
+  $('count').textContent = found.length.toLocaleString('en-IN') + (found.length === 1 ? ' request' : ' requests');
+  $('overdue').setAttribute('aria-pressed', overdueOnly ? 'true' : 'false');
+  $('clear-filters').hidden = !filtered;
+
+  if (!found.length) {
+    body.appendChild(stateBox('No matching requests', 'Try a shorter search, or remove a filter.', 'Clear filters', function () { resetFilters(); drawRequests(); filterFields.search.focus(); }));
+    return;
+  }
+  var part = found.slice((page - 1) * pageSize, page * pageSize);
+  body.appendChild(narrow.matches ? drawSlips(part) : drawTable(part));
+  if (pages > 1) {
+    body.appendChild(el('nav', { class: 'pager', 'aria-label': 'Pages' },
+      el('button', { type: 'button', class: 'btn plain', text: 'Previous', disabled: page <= 1, onclick: function () { turn(-1); } }),
+      el('span', { text: 'Page ' + page + ' of ' + pages }),
+      el('button', { type: 'button', class: 'btn plain', text: 'Next', disabled: page >= pages, onclick: function () { turn(1); } })));
+  }
+}
+function turn(step) {
+  page += step;
+  drawRequests();
+  $('view-requests').querySelector('h1').focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+  say('Page ' + page);
+}
+
+function drawTable(rows) {
+  var heads = [['A', 9, 'id'], ['B', 11, 'time'], ['C', 12, 'by'], ['G', 25, 'system'], ['M', 11, 'doer'], ['F', 10, 'priority'], ['N', 10, 'plan'], ['P', 12, 'status']];
+  var tr = el('tr');
+  heads.forEach(function (h) {
+    var on = sort.key === h[2];
+    var th = el('th', { scope: 'col', 'aria-sort': on ? (sort.up ? 'ascending' : 'descending') : 'none' },
+      el('button', { type: 'button', title: 'Sort', text: (h[0] === 'G' ? labels.G + ' and description' : labels[h[0]]) + (on ? (sort.up ? ' \u25B2' : ' \u25BC') : ''), onclick: function () {
+        // First click: A to Z. Second: Z to A. Third: newest first again.
+        if (!on) sort = { key: h[2], up: true }; else if (sort.up) sort.up = false; else sort = { key: '', up: false };
+        page = 1;
+        drawRequests();
+        var again = document.querySelectorAll('#list-body th button')[heads.indexOf(h)];
+        if (again) again.focus();
+      } }));
+    th.style.width = h[1] + '%';
+    tr.appendChild(th);
+  });
+  var tbody = el('tbody');
+  rows.forEach(function (r) {
+    var statusCell = el('td', { onclick: function (e) { e.stopPropagation(); } }, quickStatus(r));
+    var time = r[R.time].split(' ');
+    var open = function () { showDetails(r[R.row], r[R.id]); };
+    tbody.appendChild(el('tr', { onclick: open },
+      el('td', {}, el('button', { type: 'button', class: 'id-btn', text: r[R.id] || 'No ID', 'aria-label': (r[R.id] || 'No ID') + ', open details' }), editButton(r)),
+      el('td', { class: 'nums' }, el('div', { text: time[0] || '-' }), time[1] ? el('div', { class: 'dim', text: time[1] }) : null),
+      el('td', {}, el('div', { text: dash(r[R.by]) }), r[R.dept] ? el('div', { class: 'dim', text: r[R.dept] }) : null),
+      el('td', {}, el('div', { class: 'clip', text: systemText(r[R.system]) }), el('div', { class: 'dim clip', text: dash(r[R.text]) })),
+      el('td', { text: dash(r[R.doer]) }),
+      el('td', {}, badge(r[R.priority])),
+      el('td', { class: 'nums' }, el('div', { text: dash(r[R.plan]) }), r[R.overdue] ? badge('Overdue') : null),
+      statusCell));
+  });
+  return el('table', {}, el('caption', { class: 'sr', text: 'Requests' }), el('thead', {}, tr), tbody);
+}
+
+function drawSlips(rows) {
+  var box = el('div', { class: 'slips' });
+  rows.forEach(function (r) {
+    box.appendChild(el('div', { class: 'slip' }, el('button', { type: 'button', onclick: function () { showDetails(r[R.row], r[R.id]); } },
+      el('span', { class: 'slip-top' }, el('b', { text: r[R.id] || 'No ID' }), r[R.priority] ? badge(r[R.priority]) : null, r[R.overdue] ? badge('Overdue') : null),
+      el('span', { class: 'clip', text: systemText(r[R.system]) }),
+      el('span', { class: 'clip dim', text: dash(r[R.text]) }),
+      el('span', { class: 'slip-foot dim nums', text: labels.M + ': ' + dash(r[R.doer]) }),
+      el('span', { class: 'slip-foot dim nums', text: labels.N + ': ' + dash(r[R.plan]) })),
+      el('div', { class: 'slip-status' }, editButton(r), quickStatus(r))));
+  });
+  return box;
+}
+
+// ---------- Edit straight from the list ----------
+function editButton(r) {
+  var button = el('button', { type: 'button', class: 'edit-btn', text: 'Edit', 'aria-label': 'Edit ' + (r[R.id] || 'request without ID'), onclick: function (e) {
+    e.stopPropagation(); // the row itself opens the details
+    if (!setup) { toast('The form is still loading. Try again in a moment.'); if (!setupLoading) loadSetup(); return; }
+    button.disabled = true;
+    button.textContent = 'Opening…';
+    call('getRequestDetails', [r[R.row], r[R.id]], function (result) {
+      button.disabled = false;
+      button.textContent = 'Edit';
+      if (view !== 'requests') return; // the user went to another page meanwhile
+      if (result.ok) startEdit(result.data);
+      else toast('The request could not be opened. ' + result.error);
+    });
+  } });
+  return button;
+}
+
+// ---------- Change the status from the list ----------
+function quickStatus(r) {
+  if (!setup) return badge(r[R.status]); // the options are not loaded yet
+  var now = norm(r[R.status]);
+  var options = setup.options.P.map(function (x) { return { value: norm(x), label: x }; });
+  if (!options.some(function (o) { return o.value === now; })) options.unshift({ value: now, label: clean(r[R.status]) || '-' });
+  var field = SelectField({ label: labels.P + ' of ' + (r[R.id] || 'request without ID'), options: options, value: now, show: badge, onchange: function () {
+    var next = options.filter(function (o) { return o.value === field.get(); })[0];
+    if (next.value !== now) changeStatus(r, next.label, field);
+  } });
+  field.root.classList.add('mini');
+  return field.root;
+}
+function changeStatus(r, next, field) {
+  var old = r[R.status], id = r[R.id] || 'The request';
+  if (field) field.control.disabled = true;
+  call('updateRequest', [r[R.row], r[R.id], { H: r[R.text], P: old }, { P: next }], function (result) {
+    if (result.ok) {
+      r[R.status] = next;
+      toast(id + ' is now ' + next + '.', 'Undo', function () { changeStatus(r, clean(old)); });
+    } else toast('The status was not changed. ' + result.error);
+    drawAll();
+    loadList(true);
+  });
+}
+
+// ---------- One request ----------
+var detailsCall = 0;
+function showDetails(row, id) {
+  var mine = ++detailsCall;
+  var body = clear($('details-body'));
+  $('details-title').textContent = id || 'No ID';
+  body.appendChild(bones(6, 40));
+  $('details-actions').hidden = true;
+  openDialog($('details'));
+  $('details-title').focus();
+  call('getRequestDetails', [row, id], function (result) {
+    if (mine !== detailsCall) return; // another request was opened meanwhile
+    clear(body);
+    if (!result.ok) {
+      body.appendChild(stateBox('This request could not be opened', result.error, 'Try again', function () { showDetails(row, id); }));
+      return;
+    }
+    var list = el('dl', { class: 'facts' });
+    result.data.fields.forEach(function (f) {
+      var dd = el('dd');
+      if (f.key === 'A') dd.textContent = f.text || 'No ID';
+      else if (!f.text) dd.textContent = '-';
+      else if (f.key === 'F' || f.key === 'P') dd.appendChild(badge(f.text));
+      else if (/^https:\/\/\S+$/i.test(f.text)) {
+        dd.appendChild(el('a', { href: f.text, target: '_blank', rel: 'noopener noreferrer', text: f.key === 'I' ? 'Open file' : 'Open link' }));
+      } else dd.textContent = f.text;
+      list.appendChild(el('div', {}, el('dt', { text: f.label }), dd));
+    });
+    body.appendChild(list);
+    opened = result.data;
+    $('details-actions').hidden = !setup;
+    $('delete-it').hidden = !setup || !setup.canDelete;
+  });
+}
+var opened = null; // the request in the details popup
+function fieldText(data, key) {
+  var f = data.fields.filter(function (x) { return x.key === key; })[0];
+  return f ? f.text : '';
+}
+$('edit-it').addEventListener('click', function () {
+  var data = opened;
+  closeDialog($('details'), function () { startEdit(data); });
+});
+$('delete-it').addEventListener('click', function () {
+  var data = opened;
+  closeDialog($('details'), function () {
+    ask('Delete ' + (data.id || 'this request') + '?', 'It disappears from this app. The row stays in the sheet, marked Deleted.', 'Delete', function () { setDeleted(data, true); });
+  });
+});
+function setDeleted(data, remove) {
+  var name = data.id || 'The request';
+  call('setRequestDeleted', [data.row, data.id, { H: fieldText(data, 'H') }, remove], function (result) {
+    if (!result.ok) { toast((remove ? 'Not deleted. ' : 'Not brought back. ') + result.error); return; }
+    if (remove) toast(name + ' is deleted.', 'Undo', function () { setDeleted(data, false); });
+    else toast(name + ' is back.');
+    loadList(true);
+  });
+}
+
+// =================================================================
+// NEW REQUEST FORM
+// =================================================================
+var DRAFT = 'bsm-task-draft';
+var setup = null, setupLoading = false, fields = {}, token = '', saving = false, formParts = {}, savedToken = '';
+var KEYS = ['C', 'D', 'E', 'F', 'G', 'H', 'J', 'M', 'L', 'K', 'N', 'P']; // order on the screen, without the file
+
+// One token per form. The server uses it to stop double saving.
+function newToken() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  var bytes = new Uint8Array(16), text = '';
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for (var i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  for (var j = 0; j < 16; j++) text += ('0' + bytes[j].toString(16)).slice(-2);
+  return text;
+}
+
+function loadSetup() {
+  setupLoading = true;
+  var body = clear($('form-body'));
+  body.appendChild(bones(3, 190));
+  call('getFormSetup', [], function (result) {
+    setupLoading = false;
+    clear(body);
+    if (!result.ok || result.data.problem) {
+      body.appendChild(stateBox('The form cannot be used right now', result.ok ? result.data.problem : result.error, 'Try again', loadSetup));
+      return;
+    }
+    setup = result.data;
+    buildForm(body);
+    drawRequests(); // the quick status needs the options
+  });
+}
+
+// Makes the fields of the new request form and of the edit form.
+// F = where the fields are kept, changed = runs after every change
+function inputs(F, changed, required) {
+  var L = setup.labels;
+  function must(key) { return required.indexOf(key) >= 0; }
+  function onchange(key) { return function () { F[key].error(''); changed(); }; }
+  return {
+    text: function (key, more) {
+      var o = { label: L[key], required: must(key), max: setup.maxLength[key], onchange: onchange(key) };
+      Object.keys(more || {}).forEach(function (k) { o[k] = more[k]; });
+      return F[key] = TextField(o);
+    },
+    select: function (key, first) { // first = an old value that is not an option any more
+      var options = setup.options[key].map(function (x) { return { value: x, label: x }; });
+      if (first) options.unshift({ value: first, label: first });
+      return F[key] = SelectField({ label: L[key], required: must(key), onchange: onchange(key), options: options });
+    },
+    date: function (key, hint) {
+      return F[key] = DateField({ label: L[key], required: must(key), hint: hint, today: true, onchange: onchange(key) });
+    },
+    wide: function (field) { field.root.classList.add('wide'); return field; },
+    section: function (title, parts) {
+      var grid = el('div', { class: 'grid' });
+      parts.forEach(function (p) { if (p) grid.appendChild(p.root || p); });
+      return el('section', { class: 'panel' }, el('h2', { text: title }), grid);
+    }
+  };
+}
+
+function buildForm(body) {
+  var L = setup.labels;
+  var make = inputs(fields, queueDraft, setup.required);
+  var text = make.text, select = make.select, date = make.date, wide = make.wide, section = make.section;
+
+  // File field
+  var fileInput = el('input', { type: 'file', id: 'file', 'aria-describedby': 'file-hint file-err', accept: setup.fileTypes.map(function (t) { return '.' + t; }).join(',') });
+  var fileErr = el('p', { class: 'err', id: 'file-err' });
+  var removeFile = el('button', { type: 'button', class: 'text-btn', text: 'Remove file', hidden: true, onclick: function () { fields.I.set(); fileInput.focus(); } });
+  var fileRoot = el('div', { class: 'wide field' },
+    el('div', { class: 'file-box' }, el('label', { for: 'file', text: L.I }), fileInput, removeFile),
+    el('p', { class: 'hint', id: 'file-hint', text: 'One file, up to ' + setup.maxFileMb + ' MB. PDF, JPG, PNG, WEBP, XLS, XLSX, CSV, DOC, DOCX or TXT.' }), fileErr);
+  fields.I = {
+    root: fileRoot, label: L.I, get: function () { return fileInput.files && fileInput.files[0] || null; },
+    set: function () { fileInput.value = ''; removeFile.hidden = true; fields.I.error(''); },
+    error: function (t) {
+      fileErr.textContent = t || ''; fileRoot.classList.toggle('bad', !!t);
+      if (t) fileInput.setAttribute('aria-invalid', 'true'); else fileInput.removeAttribute('aria-invalid');
+    },
+    focus: function () { fileInput.focus({ preventScroll: true }); }
+  };
+  fileInput.addEventListener('change', function () {
+    removeFile.hidden = !fields.I.get();
+    fields.I.error(fileProblem(fields.I.get()));
+  });
+
+  var fixed = el('div', { class: 'fixed-value wide' }, el('b', { text: L.A }), el('span', { text: 'Created when you save' }));
+  formParts.note = el('span');
+  formParts.clear = el('button', { type: 'button', class: 'text-btn', text: 'Clear draft', onclick: clearDraft });
+  formParts.alert = el('div', { class: 'alert-box', role: 'alert', tabindex: '-1', hidden: true });
+  formParts.save = el('button', { type: 'submit', class: 'btn' });
+  formParts.status = el('p', { role: 'status' });
+  formParts.set = el('fieldset', {},
+    section('Request Details', [fixed, text('C', { suggestions: setup.suggestions.C }), text('D', { suggestions: setup.suggestions.D }), select('E'), select('F'),
+      wide(text('G', { suggestions: setup.suggestions.G })), wide(text('H', { large: true })), fileRoot]),
+    section('Assignment', [select('J'), select('M'), wide(text('L'))]),
+    section('Dates and Status', [date('K'), date('N', 'Leave empty to calculate automatically'), select('P')]));
+
+  body.appendChild(el('form', { novalidate: true, onsubmit: function (e) { e.preventDefault(); save(); } },
+    el('div', { class: 'note-row' }, formParts.note, formParts.clear), formParts.alert, formParts.set,
+    el('div', { class: 'save-row' }, formParts.save, formParts.status)));
+  setBusy(false);
+  resetForm();
+  restoreDraft();
+}
+
+function resetForm() {
+  Object.keys(fields).forEach(function (key) { fields[key].set(''); fields[key].error(''); });
+  setDefaults();
+  formParts.alert.hidden = true;
+  token = newToken();
+  noteDraft('none');
+}
+function setDefaults() {
+  setup.options.P.forEach(function (x) { if (norm(x) === norm(setup.defaultStatus)) fields.P.set(x); });
+}
+
+// ---------- Draft ----------
+var draftTimer;
+function noteDraft(state) {
+  var text = {
+    none: 'Your unfinished form is kept in this browser. A file is not kept.',
+    saved: 'Draft saved in this browser. A file is not kept, so add it again if you close the page.',
+    restored: 'Draft restored. A file is not kept in a draft, so add it again if you need it.',
+    blocked: 'This browser does not allow drafts. Save the form before you close the page.'
+  };
+  formParts.note.textContent = text[state];
+  formParts.clear.hidden = state === 'none' || state === 'blocked';
+}
+function formValues() {
+  var values = {};
+  KEYS.forEach(function (key) { values[key] = fields[key].get(); });
+  return values;
+}
+function queueDraft() { clearTimeout(draftTimer); draftTimer = setTimeout(writeDraft, 300); }
+function writeDraft() {
+  clearTimeout(draftTimer);
+  // The token is kept too. A retry after a page reload is then still recognised.
+  noteDraft(store.set(DRAFT, JSON.stringify({ token: token, values: formValues() })) ? 'saved' : 'blocked');
+}
+function restoreDraft() {
+  var draft = null;
+  try { draft = JSON.parse(store.get(DRAFT) || 'null'); } catch (e) {}
+  if (!draft || !draft.values) return;
+  KEYS.forEach(function (key) { fields[key].set(draft.values[key]); });
+  if (!fields.P.get()) setDefaults();
+  if (/^[A-Za-z0-9-]{16,64}$/.test(draft.token || '')) token = draft.token;
+  noteDraft('restored');
+}
+function clearDraft() {
+  var old = { token: token, values: formValues() };
+  clearTimeout(draftTimer);
+  store.remove(DRAFT);
+  resetForm();
+  fields.C.focus();
+  toast('Draft cleared.', 'Undo', function () {
+    if (saving) return;
+    KEYS.forEach(function (key) { fields[key].set(old.values[key]); });
+    token = old.token;
+    writeDraft();
+  });
+}
+
+// ---------- Checking ----------
+function fileProblem(file) {
+  if (!file) return '';
+  var ending = (/\.([a-z0-9]+)$/i.exec(file.name) || ['', ''])[1].toLowerCase();
+  if (setup.fileTypes.indexOf(ending) < 0) return 'This file type is not allowed. Use PDF, JPG, PNG, WEBP, XLS, XLSX, CSV, DOC, DOCX or TXT.';
+  if (file.size > setup.maxFileMb * 1024 * 1024) return 'This file is larger than ' + setup.maxFileMb + ' MB. Choose a smaller file.';
+  if (!file.size) return 'This file is empty. Choose another file.';
+  return '';
+}
+function findProblems() {
+  var problems = {};
+  KEYS.forEach(function (key) {
+    var value = clean(fields[key].get());
+    if (fields[key].unfinished && fields[key].unfinished()) problems[key] = 'This date is not correct. Write it as dd/mm/yyyy, or clear it.';
+    else if (!value && setup.required.indexOf(key) >= 0) problems[key] = setup.options[key] ? 'Choose an option.' : 'Fill in this field.';
+    else if (value && (key === 'K' || key === 'N') && !(value >= '2020-01-01' && value <= '2099-12-31')) problems[key] = 'This date is not correct. Choose a date between 2020 and 2099.';
+  });
+  var file = fileProblem(fields.I.get());
+  if (file) problems.I = file;
+  return problems;
+}
+// Shows a message under each wrong field, shakes it, and goes to the first one
+function showProblems(problems, F) {
+  F = F || fields;
+  var first = null;
+  ['C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'M', 'L', 'W', 'K', 'N', 'P'].forEach(function (key) {
+    var field = F[key];
+    if (!field) return;
+    field.error(problems[key] || '');
+    if (!problems[key]) return;
+    if (!first) first = field;
+    field.root.classList.remove('shake');
+    void field.root.offsetWidth; // restart the animation
+    field.root.classList.add('shake');
+    setTimeout(function () { field.root.classList.remove('shake'); }, 450);
+  });
+  if (!first) return false;
+  first.root.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+  first.focus();
+  return true;
+}
+
+// ---------- Saving ----------
+function setBusy(busy, text) {
+  saving = busy;
+  formParts.set.disabled = busy;
+  formParts.save.disabled = busy;
+  formParts.clear.disabled = busy;
+  formParts.save.classList.toggle('busy', busy);
+  clear(formParts.save);
+  if (busy) formParts.save.appendChild(el('span', { class: 'shuttle', 'aria-hidden': 'true' }));
+  formParts.save.appendChild(el('span', { text: busy ? 'Saving…' : 'Save request' }));
+  formParts.status.textContent = text || '';
+}
+function saveFailed(message) {
+  setBusy(false);
+  formParts.alert.textContent = message + ' Everything you typed is still here.';
+  formParts.alert.hidden = false;
+  formParts.alert.focus({ preventScroll: true });
+  formParts.alert.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+}
+
+function save() {
+  if (saving) return; // a double click does nothing
+  if (openMenu) openMenu.hide();
+  formParts.alert.hidden = true;
+  var problems = findProblems();
+  if (Object.keys(problems).length) { showProblems(problems); return; }
+
+  var file = fields.I.get(), values = formValues();
+  setBusy(true, file ? 'Uploading the file and saving. Keep this page open.' : 'Keep this page open.');
+  writeDraft();
+  if (!file) { send(values, null); return; }
+  var reader = new FileReader();
+  reader.onload = function () {
+    var text = String(reader.result);
+    send(values, { name: file.name, data: text.slice(text.indexOf(',') + 1) });
+  };
+  reader.onerror = function () {
+    fields.I.set();
+    saveFailed('The file could not be read. Choose the file again and save.');
+  };
+  reader.readAsDataURL(file);
+}
+
+function send(values, file) {
+  var sent = token;
+  function good(result) {
+    if (savedToken === sent) return;
+    savedToken = sent;
+    // If a new form was started meanwhile, do not touch it
+    if (token === sent) {
+      clearTimeout(draftTimer);
+      store.remove(DRAFT);
+      setBusy(false);
+      resetForm();
+    }
+    showDone(result.data);
+    loadList(true);
+  }
+  call('saveRequest', [{ token: sent, values: values, file: file }], function (result) {
+    if (result.ok) { good(result); return; }
+    var wrong = result.data && result.data.fields;
+    setBusy(false);
+    if (wrong && showProblems(wrong)) {
+      formParts.alert.textContent = result.error;
+      formParts.alert.hidden = false;
+      return;
+    }
+    saveFailed(result.error);
+  }, file ? 300 : 120, good); // a large file on a slow line needs time
+}
+
+// ---------- Success popup ----------
+var doneInfo = null;
+function showDone(info) {
+  doneInfo = info;
+  var note = [];
+  if (info.repeat) note.push('This form was already saved, so no second copy was made.');
+  if (info.changed) note.push('Changes you made after the first try are not in the sheet.');
+  if (info.warning) note.push(info.warning);
+  $('done-title').textContent = info.repeat ? 'Already saved' : 'Request saved';
+  $('done-id').textContent = info.id;
+  $('done-plan').textContent = info.plan ? 'Plan date to start: ' + info.plan : 'No plan date yet';
+  $('done-note').textContent = note.join(' ');
+  $('done-note').hidden = !note.length;
+  $('copy-id').textContent = 'Copy request ID';
+  openDialog($('done'));
+  $('add-another').focus();
+}
+$('add-another').addEventListener('click', function () {
+  closeDialog($('done'), function () {
+    go('new', false);
+    if (fields.C) fields.C.focus();
+  });
+});
+$('view-it').addEventListener('click', function () {
+  var info = doneInfo;
+  closeDialog($('done'), function () {
+    resetFilters();
+    drawRequests();
+    go('requests', true);
+    showDetails(info.row, info.id);
+  });
+});
+$('copy-id').addEventListener('click', function () {
+  var button = $('copy-id'), text = doneInfo.id;
+  function copied(ok) {
+    button.textContent = ok ? 'Copied' : 'Could not copy. Select the ID above.';
+    say(button.textContent);
+  }
+  copyText(text, $('done'), function (ok) { button.focus(); copied(ok); });
+});
+
+window.addEventListener('beforeunload', function (e) {
+  if (saving || (editing && editing.busy)) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// =================================================================
+// EDIT A REQUEST
+// =================================================================
+var editing = null; // { data, F, start: {key: value at the beginning}, busy }
+
+function startEdit(data) {
+  var F = {}, body = clear($('edit-body')), start = {}, raw = function (key) { return fieldText(data, key); };
+  function fits(key) { // the option that equals the old value, ignoring capitals and spaces
+    return setup.options[key].filter(function (x) { return norm(x) === norm(raw(key)); })[0];
+  }
+  var make = inputs(F, function () {}, []);
+  function select(key) { return make.select(key, raw(key) && !fits(key) ? raw(key) : ''); }
+  function date(key, hint) {
+    var strange = raw(key) && !iso(raw(key)) ? 'In the sheet now: ' + raw(key) : '';
+    return make.date(key, strange || hint);
+  }
+  var form = el('fieldset', {},
+    make.section('Request Details', [make.text('C', { suggestions: setup.suggestions.C }), make.text('D', { suggestions: setup.suggestions.D }), select('E'), select('F'),
+      make.wide(make.text('G', { suggestions: setup.suggestions.G })), make.wide(make.text('H', { large: true }))]),
+    make.section('Assignment', [select('J'), select('M'), make.wide(make.text('L')), setup.labels.W ? make.wide(make.text('W', { large: true })) : null]),
+    make.section('Dates and Status', [date('K'), date('N', 'Clear the date to calculate it automatically'), select('P')]));
+  Object.keys(F).forEach(function (key) {
+    var value = key === 'K' || key === 'N' ? iso(raw(key)) : setup.options[key] ? fits(key) || raw(key) : raw(key);
+    F[key].set(value);
+    start[key] = F[key].get();
+  });
+  var alertBox = el('div', { class: 'alert-box', role: 'alert', tabindex: '-1', hidden: true });
+  var button = el('button', { type: 'submit', class: 'btn' });
+  body.appendChild(el('form', { novalidate: true, onsubmit: function (e) { e.preventDefault(); saveEdit(); } }, alertBox, form,
+    el('div', { class: 'save-row' }, button, el('button', { type: 'button', class: 'btn plain', text: 'Cancel', onclick: function () { go('requests', true); } }))));
+  $('edit-title').textContent = 'Edit ' + (data.id || 'request without ID');
+  editing = { data: data, F: F, start: start, form: form, alert: alertBox, button: button, busy: false };
+  editBusy(false);
+  go('edit', true);
+}
+function editBusy(busy) {
+  editing.busy = busy;
+  editing.form.disabled = busy;
+  editing.button.disabled = busy;
+  editing.button.classList.toggle('busy', busy);
+  clear(editing.button);
+  if (busy) editing.button.appendChild(el('span', { class: 'shuttle', 'aria-hidden': 'true' }));
+  editing.button.appendChild(el('span', { text: busy ? 'Saving…' : 'Save changes' }));
+}
+function editChanges() {
+  var changes = {};
+  Object.keys(editing.F).forEach(function (key) {
+    var value = editing.F[key].get();
+    if (value.trim() !== editing.start[key].trim()) changes[key] = value;
+  });
+  return changes;
+}
+function hasEdits() {
+  return !!editing && (Object.keys(editChanges()).length > 0 || ['K', 'N'].some(function (k) { return editing.F[k].unfinished(); }));
+}
+function saveEdit() {
+  if (editing.busy) return;
+  if (openMenu) openMenu.hide();
+  var now = editing, F = now.F, changes = editChanges(), problems = {};
+  now.alert.hidden = true;
+  Object.keys(F).forEach(function (key) {
+    F[key].error('');
+    if (F[key].unfinished && F[key].unfinished()) problems[key] = 'This date is not correct. Write it as dd/mm/yyyy, or clear it.';
+    else if (key in changes && !clean(changes[key]) && setup.required.indexOf(key) >= 0) problems[key] = 'This field cannot be empty.';
+  });
+  if (showProblems(problems, F)) return;
+  if (!Object.keys(changes).length) { toast('Nothing was changed.'); return; }
+  var before = { H: fieldText(now.data, 'H') };
+  Object.keys(changes).forEach(function (key) { before[key] = fieldText(now.data, key); });
+  editBusy(true);
+  call('updateRequest', [now.data.row, now.data.id, before, changes], function (result) {
+    if (editing !== now) return;
+    editBusy(false);
+    if (result.ok) {
+      editing = null;
+      go('requests', true);
+      toast((now.data.id || 'The request') + ' is updated.');
+      loadList(true);
+      return;
+    }
+    now.alert.textContent = result.error + ' Your changes are still here.';
+    now.alert.hidden = false;
+    if (!(result.data && result.data.fields && showProblems(result.data.fields, F))) {
+      now.alert.focus({ preventScroll: true });
+      now.alert.scrollIntoView({ block: 'center' });
+    }
+  }, 120);
+}
+
+// =================================================================
+// CHARTS (drawn here, no outside library)
+// =================================================================
+var OPEN = ['pending', 'running', 'hold'];
+var tipBox = null;
+function hideTip() { if (tipBox) { tipBox.remove(); tipBox = null; } }
+// lines = [[colour or '', value, name]]
+function showTip(x, y, title, lines) {
+  hideTip();
+  tipBox = el('div', { class: 'tip' }, el('div', { text: title }));
+  lines.forEach(function (l) {
+    var key = el('i');
+    key.style.background = l[0];
+    tipBox.appendChild(el('div', {}, key, el('b', { text: l[1] }), el('span', { text: ' ' + l[2] })));
+  });
+  document.body.appendChild(tipBox);
+  var box = tipBox.getBoundingClientRect();
+  tipBox.style.left = Math.max(8, Math.min(window.innerWidth - box.width - 8, x + 14)) + 'px';
+  tipBox.style.top = Math.max(8, y - box.height - 12) + 'px';
+}
+window.addEventListener('scroll', hideTip, true);
+function part(value, max, colour, title, name) {
+  var bar = el('i', {
+    onpointermove: function (e) { showTip(e.clientX, e.clientY, title, [[colour, num(value), name]]); }, onpointerleave: hideTip
+  });
+  bar.style.width = (value / max * 100) + '%';
+  bar.style.background = colour;
+  return bar;
+}
+function legend(items, stroke) {
+  var box = el('div', { class: 'legend' });
+  items.forEach(function (x) {
+    var key = el('i', { class: stroke ? 'stroke' : null });
+    key.style.background = x[1];
+    var item = el('span', {}, key);
+    item.appendChild(document.createTextNode(x[0]));
+    box.appendChild(item);
+  });
+  return box;
+}
+
+// One line for each doer. Names that differ only in capitals or spaces are joined.
+function doers() {
+  var names = {};
+  filterOptions(R.doer).forEach(function (o) { names[o.value] = o.label; });
+  var by = {};
+  all.forEach(function (r) {
+    var key = norm(r[R.doer]), status = norm(r[R.status]);
+    var d = by[key] = by[key] || { key: key, name: names[key] || 'No doer', total: 0, open: 0, other: 0, n: {} };
+    d.total++;
+    d.n[status] = (d.n[status] || 0) + 1;
+    if (OPEN.indexOf(status) >= 0) d.open++; else if (status !== 'done') d.other++;
+  });
+  return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.total - a.total; });
+}
+
+function drawCharts() {
+  var counts = {}, total = all.length, open = 0;
+  all.forEach(function (r) { var s = norm(r[R.status]); counts[s] = (counts[s] || 0) + 1; if (OPEN.indexOf(s) >= 0) open++; });
+  var done = counts.done || 0, other = total - done - open;
+  var DONE = 'var(--chart-done)', WAIT = 'var(--chart-open)', REST = 'var(--chart-other)';
+
+  var status = el('section', { class: 'box' }, el('h2', { text: 'Status distribution' }), el('p', { text: 'Number of requests in each status' }));
+  var list = CARDS.filter(function (c) { return c.status; }).map(function (c) { return [c.name, counts[c.status] || 0, c.status === 'done' ? DONE : OPEN.indexOf(c.status) >= 0 ? WAIT : REST]; });
+  var known = list.reduce(function (sum, x) { return sum + x[1]; }, 0);
+  if (total > known) list.push(['Not set', total - known, REST]);
+  var most = Math.max.apply(null, list.map(function (x) { return x[1]; }).concat(1));
+  list.sort(function (a, b) { return b[1] - a[1]; }).forEach(function (x) {
+    status.appendChild(el('div', { class: 'hbar' }, el('span', { text: x[0] }), el('div', { class: 'track' }, x[1] ? part(x[1], most, x[2], x[0], 'requests, ' + percent(x[1], total)) : null), el('b', { text: num(x[1]) })));
+  });
+
+  var progress = el('section', { class: 'box' }, el('h2', { text: 'Completed and open work' }), el('p', { text: 'Open means Pending, Running or Hold' }),
+    el('div', { class: 'headline', text: percent(done, total) }, el('small', { text: 'completed' })),
+    legend([['Done ' + num(done), DONE], ['Open ' + num(open), WAIT], ['Canceled, shifted ' + num(other), REST]]),
+    el('div', { class: 'track full' }, done ? part(done, total, DONE, 'Done', 'requests') : null, open ? part(open, total, WAIT, 'Open', 'requests') : null, other ? part(other, total, REST, 'Canceled, shifted', 'requests') : null));
+
+  var people = doers(), top = people[0].total;
+  var work = el('section', { class: 'box' }, el('h2', { text: 'Requests by doer' }), el('p', { text: 'Number of requests' }), legend([['Done', DONE], ['Open', WAIT], ['Canceled, shifted', REST]]));
+  people.slice(0, 12).forEach(function (d) {
+    var n = d.n.done || 0;
+    work.appendChild(el('div', { class: 'hbar' }, el('span', { text: d.name }), el('div', { class: 'track' },
+      n ? part(n, top, DONE, d.name, 'done') : null, d.open ? part(d.open, top, WAIT, d.name, 'open') : null, d.other ? part(d.other, top, REST, d.name, 'canceled or shifted') : null), el('b', { text: num(d.total) })));
+  });
+
+  var trend = el('section', { class: 'box' }, el('h2', { text: 'Monthly trend' }), el('p', { text: 'Requests created in each month, and how many of them are done' }),
+    legend([['Created', 'var(--chart-open)'], ['Done', DONE]], true), el('div', { id: 'trend' }));
+  return el('div', { class: 'charts' }, status, progress, work, trend);
+}
+
+function drawTrend() {
+  var home = $('trend');
+  if (!home || !all || !home.clientWidth) return;
+  clear(home);
+  var now = new Date(), months = [], at = {};
+  for (var i = 11; i >= 0; i--) {
+    var d = new Date(now.getFullYear(), now.getMonth() - i, 1), key = ymd(d).slice(0, 7);
+    at[key] = months.length;
+    months.push({ name: MONTHS[d.getMonth()].slice(0, 3), long: MONTHS[d.getMonth()] + ' ' + d.getFullYear(), created: 0, done: 0 });
+  }
+  all.forEach(function (r) {
+    var m = months[at[iso(r[R.time]).slice(0, 7)]];
+    if (!m) return;
+    m.created++;
+    if (norm(r[R.status]) === 'done') m.done++;
+  });
+  var W = home.clientWidth, H = 220, left = 40, right = 12, top = 10, bottom = 26;
+  var max = Math.max.apply(null, months.map(function (m) { return m.created; }).concat(4));
+  var step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000].filter(function (s) { return max / s <= 4; })[0] || 10000;
+  max = Math.ceil(max / step) * step;
+  var x = function (i) { return left + (W - left - right) * i / 11; }, y = function (v) { return H - bottom - (H - top - bottom) * v / max; };
+  var svg = function (tag, props, text) {
+    var n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(props).forEach(function (k) { n.setAttribute(k, props[k]); });
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  var chart = svg('svg', { 'class': 'line-chart', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Line chart of the last 12 months. The numbers are in the table below.' });
+  for (var v = 0; v <= max; v += step) {
+    chart.appendChild(svg('line', { 'class': 'gridline', x1: left, x2: W - right, y1: y(v), y2: y(v) }));
+    chart.appendChild(svg('text', { x: left - 8, y: y(v) + 4, 'text-anchor': 'end' }, num(v)));
+  }
+  months.forEach(function (m, i) {
+    if (W < 440 && i % 2 === 0) return; // no room for every name; the last month always stays
+    chart.appendChild(svg('text', { x: x(i), y: H - 6, 'text-anchor': i === 11 ? 'end' : 'middle' }, m.name));
+  });
+  [['created', 'var(--chart-open)'], ['done', 'var(--chart-done)']].forEach(function (line) {
+    var path = svg('path', { d: months.map(function (m, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(m[line[0]]).toFixed(1); }).join('') });
+    path.style.stroke = line[1];
+    chart.appendChild(path);
+  });
+  var marks = svg('g', {});
+  chart.appendChild(marks);
+  chart.addEventListener('pointermove', function (e) {
+    var box = chart.getBoundingClientRect();
+    var i = Math.max(0, Math.min(11, Math.round((e.clientX - box.left - left) / (W - left - right) * 11))), m = months[i];
+    clear(marks);
+    marks.appendChild(svg('line', { 'class': 'cross', x1: x(i), x2: x(i), y1: top, y2: H - bottom }));
+    [['created', 'var(--chart-open)'], ['done', 'var(--chart-done)']].forEach(function (line) {
+      var dot = svg('circle', { cx: x(i), cy: y(m[line[0]]), r: 5 });
+      dot.style.fill = line[1];
+      marks.appendChild(dot);
+    });
+    showTip(e.clientX, e.clientY, m.long, [['var(--chart-open)', num(m.created), 'created'], ['var(--chart-done)', num(m.done), 'done']]);
+  });
+  chart.addEventListener('pointerleave', function () { clear(marks); hideTip(); });
+  home.appendChild(chart);
+  home.appendChild(el('details', { class: 'numbers' }, el('summary', { text: 'Show the numbers' }),
+    dataTable(['Month', '#Created', '#Done'], months.slice().reverse().map(function (m) { return [m.long, num(m.created), num(m.done)]; }))));
+}
+var resizeTimer;
+window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawTrend, 200); });
+
+// =================================================================
+// REPORTS
+// =================================================================
+// A table that turns into small cards on a phone. A heading that starts with
+// "#" is a number column. A cell is text, or a ready-made element.
+function dataTable(heads, rows, sumRow) {
+  var tr = el('tr'), body = el('tbody');
+  heads.forEach(function (h) { tr.appendChild(el('th', { scope: 'col', class: h[0] === '#' ? 'num' : null, text: h.replace('#', '') })); });
+  rows.forEach(function (row, i) {
+    var line = el('tr', { class: i === sumRow ? 'sum' : null });
+    row.forEach(function (cell, c) {
+      var td = el('td', { class: heads[c][0] === '#' ? 'num' : null, 'data-label': heads[c].replace('#', '') });
+      td.appendChild(cell && cell.nodeType ? cell : el('span', { text: cell === '' || cell === null || cell === undefined ? '-' : cell }));
+      line.appendChild(td);
+    });
+    body.appendChild(line);
+  });
+  return el('table', {}, el('thead', {}, tr), body);
+}
+
+function doerTable(withScore) {
+  var scores = {};
+  if (withScore) scoring('', ymd(new Date())).rows.forEach(function (o) { scores[norm(o.name)] = o.score; });
+  return dataTable(['Doer'].concat(withScore ? '#Score' : [], '#Total', '#Done', '#Canceled', '#Hold', '#Pending', '#Running', '#Shifted', 'Completed'), doers().map(function (d) {
+    var name = d.key ? el('button', { type: 'button', class: 'id-btn', text: d.name, onclick: function () { resetFilters(); filterFields.doer.set(d.key); openRequests(); } }) : d.name;
+    var bar = el('i'), n = function (s) { return num(d.n[s] || 0); };
+    bar.style.width = ((d.n.done || 0) / d.total * 100) + '%';
+    var score = scores[d.key];
+    var scoreCell = score === undefined ? '-' : el('b', { class: score < 0 ? 'bad-num' : 'good-num', text: score.toFixed(2) });
+    return [name].concat(withScore ? [scoreCell] : [], num(d.total), n('done'), n('canceled'), n('hold'), n('pending'), n('running'), n('shifted'),
+      el('span', {}, el('span', { text: percent(d.n.done || 0, d.total) }), el('span', { class: 'meter', 'aria-hidden': 'true' }, bar)));
+  }));
+}
+
+function reportState(body) { // loading and error, the same for every report
+  if (listError) body.appendChild(stateBox('The report could not be loaded', listError, 'Try again', function () { loadList(false); }));
+  else if (!all) body.appendChild(bones(5, 56));
+  else return true;
+  return false;
+}
+function drawReports() {
+  hideTip();
+  if (view === 'dashboard') drawTrend();
+  if (view === 'performance') {
+    var body = clear($('performance-body'));
+    if (reportState(body)) body.appendChild(all.length ? el('div', { class: 'box' }, doerTable()) : stateBox('No requests yet', 'The numbers appear after the first request is saved.'));
+  }
+  if (view === 'scoring') drawScoring();
+  if (view === 'doer') drawDoerReport();
+}
+
+// ---------- Scoring ----------
+var scoreFields = null;
+function drawScoring() {
+  var body = clear($('scoring-body'));
+  if (!reportState(body)) return;
+  if (!scoreFields) {
+    var now = new Date();
+    scoreFields = { from: DateField({ label: 'Plan from', onchange: drawScoring }), to: DateField({ label: 'Plan to', onchange: drawScoring }) };
+    scoreFields.from.set(ymd(new Date(now.getFullYear(), now.getMonth(), 1)));
+    scoreFields.to.set(ymd(now));
+    $('scoring-tools').appendChild(el('div', { class: 'tools' }, scoreFields.from.root, scoreFields.to.root));
+  }
+  if (scoreFields.from.unfinished() || scoreFields.to.unfinished()) { body.appendChild(stateBox('Finish the date', 'Write the date as dd/mm/yyyy, or clear it.')); return; }
+  var result = scoring(scoreFields.from.get(), scoreFields.to.get());
+  if (!result.rows.length) { body.appendChild(stateBox('No planned requests', 'No request has its plan date in this period. Choose other dates.')); return; }
+  var line = function (o) {
+    return [o.name, num(o.planned), num(o.done), num(o.late), num(o.ontime), num(o.pending), el('b', { class: o.score < 0 ? 'bad-num' : 'good-num', text: o.score.toFixed(2) })];
+  };
+  var box = el('div', { class: 'box' }, dataTable(['Doer', '#Planned', '#Done', '#Done late', '#Done on time', '#Not done', '#Score'], [line(result.total)].concat(result.rows.map(line)), 0));
+  if (result.skipped) box.appendChild(el('p', { text: num(result.skipped) + (result.skipped === 1 ? ' request is' : ' requests are') + ' not counted, because the plan date in the sheet is empty or wrong.' }));
+  body.appendChild(box);
+}
+// Score = ((on time x 1 + late x 0.5) / planned - 1) x 100
+function scoring(from, to) {
+  var by = {}, names = {}, skipped = 0;
+  filterOptions(R.doer).forEach(function (o) { names[o.value] = o.label; });
+  function empty(name) { return { name: name, planned: 0, done: 0, late: 0, ontime: 0, pending: 0, score: 0 }; }
+  function score(o) { o.score = Math.round(((o.ontime + o.late * 0.5) / o.planned - 1) * 10000) / 100; return o; }
+  all.forEach(function (r) {
+    var key = norm(r[R.doer]), plan = iso(r[R.plan]), end = iso(r[R.finished]);
+    if (!key) return;
+    if (!plan) { skipped++; return; }
+    if ((from && plan < from) || (to && plan > to)) return;
+    var o = by[key] = by[key] || empty(names[key]);
+    o.planned++;
+    if (!end) o.pending++;
+    else { o.done++; if (end > plan) o.late++; else o.ontime++; }
+  });
+  var rows = Object.keys(by).sort().map(function (k) { return score(by[k]); }), total = empty('Total');
+  rows.forEach(function (o) { ['planned', 'done', 'late', 'ontime', 'pending'].forEach(function (k) { total[k] += o[k]; }); });
+  if (rows.length) score(total);
+  return { rows: rows, total: total, skipped: skipped };
+}
+
+// ---------- Export buttons, used by two reports ----------
+function exportButtons(getText, getReport) {
+  var buttons = ['xlsx', 'pdf'].map(function (format) {
+    var name = format === 'pdf' ? 'PDF' : 'Excel';
+    var b = el('button', { type: 'button', class: 'btn plain', text: name, onclick: function () {
+      if (format === 'pdf') { printReport(getReport()); return; }
+      buttons.forEach(function (x) { x.disabled = true; });
+      b.textContent = 'Preparing…';
+      call('exportReport', [getReport(), format], function (result) {
+        buttons.forEach(function (x) { x.disabled = false; });
+        b.textContent = name;
+        if (!result.ok) { toast('The file was not made. ' + result.error); return; }
+        var bin = atob(result.data.data), bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        downloadFile(result.data.name, new Blob([bytes], { type: result.data.type }));
+        toast(result.data.name + ' is downloaded.');
+      }, 180);
+    } });
+    return b;
+  });
+  var copy = el('button', { type: 'button', class: 'btn', text: 'Copy', onclick: function () {
+    copyText(getText(), document.body, function (ok) { toast(ok ? 'Report copied.' : 'Could not copy. Select the text and copy it by hand.'); });
+  } });
+  return [copy].concat(buttons);
+}
+
+// ---------- Doers task report ----------
+var doerFields = null;
+function drawDoerReport() {
+  var body = clear($('doer-body'));
+  if (!reportState(body)) return;
+  var people = [{ value: '', label: 'All doers' }].concat(filterOptions(R.doer));
+  if (!doerFields) {
+    var F = doerFields = {};
+    var custom = function () { F.range.set('custom'); drawDoerReport(); };
+    F.doer = SelectField({ label: 'Doer', options: people, value: '', onchange: drawDoerReport });
+    F.range = SelectField({ label: 'Period', value: '7', onchange: function () { period(); drawDoerReport(); }, options: [['1', 'Today'], ['7', 'Last 7 days'], ['15', 'Last 15 days'], ['30', 'Last 30 days'], ['365', 'Last 365 days'], ['all', 'All dates'], ['custom', 'My own dates']].map(function (x) { return { value: x[0], label: x[1] }; }) });
+    F.basis = SelectField({ label: 'Date used', value: 'finished', onchange: drawDoerReport, options: [['finished', labels.O], ['expected', labels.K], ['time', labels.B], ['plan', labels.N]].map(function (x) { return { value: x[0], label: x[1] }; }) });
+    F.from = DateField({ label: 'From', onchange: custom });
+    F.to = DateField({ label: 'To', onchange: custom });
+    var period = function () {
+      var days = F.range.get(), start = new Date();
+      if (days === 'custom') return;
+      if (days === 'all') { F.from.set(''); F.to.set(''); return; }
+      start.setDate(start.getDate() - days + 1);
+      F.from.set(ymd(start)); F.to.set(ymd(new Date()));
+    };
+    period();
+    $('doer-tools').appendChild(el('div', { class: 'tools' }, F.doer.root, F.range.root, F.from.root, F.to.root, F.basis.root));
+  } else doerFields.doer.setOptions(people);
+  if (doerFields.from.unfinished() || doerFields.to.unfinished()) { body.appendChild(stateBox('Finish the date', 'Write the date as dd/mm/yyyy, or clear it.')); return; }
+
+  var report = doerReport(doerFields.doer.get(), doerFields.from.get(), doerFields.to.get(), doerFields.basis.get());
+  if (!report.done.length && !report.open.length) { body.appendChild(stateBox('No requests in this period', 'Choose another doer or other dates.')); return; }
+  var row = el('div', { class: 'report-row' }, el('p', { text: num(report.done.length + report.open.length) + ' requests' }));
+  exportButtons(function () { return doerText(report); }, function () { return doerFile(report); }).forEach(function (b) { row.appendChild(b); });
+  body.appendChild(row);
+  body.appendChild(el('div', { class: 'box report-text', text: doerText(report) }));
+}
+function doerReport(doer, from, to, basis) {
+  var out = { done: [], open: [] };
+  all.slice().reverse().forEach(function (r) { // sheet order, oldest first
+    if (doer && norm(r[R.doer]) !== doer) return;
+    var status = norm(r[R.status]), open = OPEN.indexOf(status) >= 0;
+    if (!open && status !== 'done') return;
+    // Open work has no completion date yet, so it is always part of that report
+    if (!(open && basis === 'finished')) {
+      var day = iso(r[R[basis]]);
+      if ((from && (!day || day < from)) || (to && (!day || day > to))) return;
+    }
+    out[open ? 'open' : 'done'].push(r);
+  });
+  return out;
+}
+function doerText(report) {
+  var n = 0, line = function (r) { return (++n) + '. ' + (r[R.system] ? r[R.system] + ' – ' : '') + r[R.text]; };
+  return ['📊 Last Updates', '📌 Task Summary:', '• Total Tasks: ' + (report.done.length + report.open.length), '• Completed Tasks: ' + report.done.length,
+    '• Pending / Running Tasks: ' + report.open.length, '', '✅ Completed Work:'].concat(report.done.map(line), ['', '🔄 Running Tasks:'], report.open.map(line)).join('\n');
+}
+function periodText(from, to) { return (from ? show(from) : 'Start') + ' to ' + (to ? show(to) : 'today'); }
+function doerFile(report) {
+  var n = 0, doer = doerFields.doer.get();
+  var line = function (section) {
+    return function (r) { return [++n, section, r[R.id] || 'No ID', r[R.system], r[R.text], r[R.doer], r[R.status], r[R.expected], r[R.finished]]; };
+  };
+  return {
+    name: 'doer_report', title: 'Doers task report: ' + (doer ? filterOptions(R.doer).filter(function (o) { return o.value === doer; })[0].label : 'All doers'),
+    subtitle: 'Period: ' + periodText(doerFields.from.get(), doerFields.to.get()) + '. Total ' + (report.done.length + report.open.length) + ', completed ' + report.done.length + ', pending or running ' + report.open.length,
+    head: ['No.', 'Section', labels.A, labels.G, labels.H, labels.M, labels.P, labels.K, labels.O], widths: [45, 85, 80, 180, 380, 95, 75, 95, 95],
+    rows: report.done.map(line('Completed')).concat(report.open.map(line('Running')))
+  };
+}
+
+// ---------- Master party report ----------
+var masterFields = null, masterReport = null, masterCall = 0;
+var DETAILS = [['date', 'Date'], ['machine', 'Machine No'], ['quality', 'Quality'], ['party', 'Party'], ['process', 'Process'], ['issue', 'Issue Type'], ['colour', 'Colour'], ['batch', 'Batch No'],
+  ['taka', '#Taka'], ['mtr', '#Mtr'], ['std', '#Std Mtr'], ['capacity', '#Capacity (kg)'], ['weight', '#Quality Weight'], ['eff', '#Eff.']];
+function openMaster() {
+  if (masterFields) return;
+  var F = masterFields = {}, now = new Date();
+  F.master = SelectField({ label: 'Master', options: [{ value: '', label: 'All masters' }], value: '' });
+  F.from = DateField({ label: 'From', onchange: function () {} });
+  F.to = DateField({ label: 'To', onchange: function () {} });
+  F.top = TextField({ label: 'How many', max: 2 });
+  F.mode = SelectField({ label: 'Based on', value: 'party', options: [{ value: 'party', label: 'Total metres of each party' }, { value: 'batch', label: 'Metres of one batch' }] });
+  F.top.control.setAttribute('inputmode', 'numeric');
+  F.top.set('5');
+  F.from.set(ymd(new Date(now.getFullYear(), now.getMonth(), 1)));
+  F.to.set(ymd(now));
+  F.button = el('button', { type: 'button', class: 'btn', text: 'Make report', onclick: loadMaster });
+  $('master-tools').appendChild(el('div', { class: 'tools' }, F.master.root, F.from.root, F.to.root, F.top.root, F.mode.root));
+  $('master-tools').appendChild(el('div', { class: 'report-row' }, F.button));
+  $('master-body').appendChild(stateBox('Choose the period', 'Then press Make report. The production file is long, so it can take up to a minute.'));
+  call('getMasterPartyReport', [{ listOnly: true }], function (result) {
+    if (!result.ok) { toast('The list of masters could not be loaded. ' + result.error); return; }
+    setMasters(result.data.allMasters);
+  }, 240);
+}
+function setMasters(list) {
+  masterFields.master.setOptions([{ value: '', label: 'All masters' }].concat(list.map(function (x) { return { value: x, label: x }; })));
+}
+function loadMaster() {
+  var F = masterFields, body = $('master-body'), top = Number(F.top.get()), stop = false;
+  F.top.error(Number.isInteger(top) && top >= 1 && top <= 50 ? '' : 'Write a number from 1 to 50.');
+  if (!(Number.isInteger(top) && top >= 1 && top <= 50)) { F.top.focus(); return; }
+  ['from', 'to'].forEach(function (k) {
+    var bad = F[k].unfinished();
+    F[k].error(bad ? 'Write the date as dd/mm/yyyy, or clear it.' : '');
+    if (bad && !stop) { stop = true; F[k].focus(); }
+  });
+  if (stop) return;
+  var q = { master: F.master.get(), from: F.from.get(), to: F.to.get(), top: top, mode: F.mode.get() }, mine = ++masterCall;
+  clear(body).appendChild(bones(6, 56));
+  F.button.disabled = true;
+  F.button.textContent = 'Reading…';
+  call('getMasterPartyReport', [q], function (result) {
+    if (mine !== masterCall) return;
+    F.button.disabled = false;
+    F.button.textContent = 'Make report';
+    clear(body);
+    if (!result.ok) { body.appendChild(stateBox('The report could not be made', result.error, 'Try again', loadMaster)); return; }
+    masterReport = result.data;
+    masterReport.q = q;
+    if (masterReport.allMasters.length) setMasters(masterReport.allMasters);
+    drawMaster(body);
+  }, 300);
+}
+function masterTitle() {
+  var rep = masterReport;
+  return 'Lowest ' + rep.top + (rep.mode === 'batch' ? ' batches' : ' parties') + ' of ' + (rep.q.master || 'all masters') + ' by metres';
+}
+function drawMaster(body) {
+  var rep = masterReport;
+  if (!rep.masters.length) { body.appendChild(stateBox('No data for this choice', 'Choose another master or other dates.')); return; }
+  var row = el('div', { class: 'report-row' }, el('p', { text: masterTitle() + ', ' + periodText(rep.q.from, rep.q.to) }));
+  exportButtons(masterText, masterFile).forEach(function (b) { row.appendChild(b); });
+  body.appendChild(row);
+  function cells(r) { return DETAILS.map(function (d) { return d[0] === 'date' ? show(r.date) : d[0] === 'taka' || d[0] === 'mtr' ? num(r[d[0]]) : r[d[0]]; }); }
+  var heads = DETAILS.map(function (d) { return d[1]; });
+  rep.masters.forEach(function (m) {
+    var box = el('section', { class: 'box master' }, el('h2', { text: m.master }));
+    if (rep.mode === 'batch') {
+      box.appendChild(el('div', { class: 'scroll' }, dataTable(['#Rank'].concat(heads), m.groups.map(function (g) { return [g.rank].concat(cells(g.rows[0])); }))));
+    } else m.groups.forEach(function (g) {
+      box.appendChild(el('details', { class: 'party' },
+        el('summary', { text: g.rank + '. ' + g.party }, el('span', { text: num(g.mtr) + ' metres, ' + num(g.taka) + ' taka, ' + g.batches + (g.batches === 1 ? ' batch' : ' batches') })),
+        el('div', { class: 'scroll' }, dataTable(heads, g.rows.map(cells)))));
+    });
+    body.appendChild(box);
+  });
+}
+function masterText() {
+  var rep = masterReport, lines = ['📊 ' + masterTitle() + ' – ' + periodText(rep.q.from, rep.q.to)];
+  rep.masters.forEach(function (m) {
+    lines.push('', '👷 ' + m.master);
+    m.groups.forEach(function (g) { lines.push(g.rank + '. ' + g.party + ' – ' + g.batches + (g.batches === 1 ? ' batch' : ' batches') + ' | Taka ' + num(g.taka) + ' | Mtr ' + num(g.mtr)); });
+  });
+  return lines.join('\n');
+}
+function masterFile() {
+  var rep = masterReport, rows = [], bold = [];
+  rep.masters.forEach(function (m) {
+    m.groups.forEach(function (g) {
+      if (rep.mode !== 'batch') {
+        bold.push(rows.length);
+        rows.push([m.master, g.rank, '', '', '', g.party + ' (total)', '', '', '', g.batches + (g.batches === 1 ? ' batch' : ' batches'), g.taka, g.mtr, '', '', '', '']);
+      }
+      g.rows.forEach(function (r) {
+        rows.push([m.master, g.rank].concat(DETAILS.map(function (d) { return d[0] === 'date' ? show(r.date) : r[d[0]]; })));
+      });
+    });
+  });
+  return { name: 'master_lowest_party', title: masterTitle(), subtitle: 'Period: ' + periodText(rep.q.from, rep.q.to), rows: rows, bold: bold,
+    head: ['Master', 'Rank'].concat(DETAILS.map(function (d) { return d[1].replace('#', ''); })), widths: [100, 45, 80, 75, 120, 150, 85, 85, 90, 85, 55, 65, 65, 75, 70, 55] };
+}
+
+// =================================================================
+// START
+// =================================================================
+go('dashboard', false);
+loadList(false);
+loadSetup(); // loads early, so the form opens at once
+})();
+</script>
+</body>
+</html>
