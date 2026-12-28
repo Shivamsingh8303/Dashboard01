@@ -35,7 +35,7 @@ FMS scores take a separate path: each FMS's "Data Feeder" tab -> IMPORTRANGE -> 
 | Scoring Master sheet | `1OUGIjQle3Gx1cQcRJZ4a6UpsxfRK0xUGJoT889LSpOM` | `DATA`: B name, C dept, E from, G planned, H done, I late, J on time, K pending, L score, P active. `EMPLOYEE LIST`: B active, C name. `MIS score`: totals for the period in L2:M2 |
 | System Creation FMS | `1vb3cFYqx3GYUDhJK7AZZF8Ty5HFlgcHH0XLZuFKmDuY` | `System Details`: headers row 6, data from row 7, period in AU4:AV4, C score, AY:BC counts |
 
-The service account can open only these two. Any other sheet must be shared with it (Viewer) by its owner first.
+The service account can open these two and the MIS Ultimate Checklist (see `mis-checklist-analyst`). Any other sheet must be shared with it (Viewer) by its owner first.
 Never open or quote the `pass` / `password` tabs.
 
 ## FMS layout
@@ -54,9 +54,13 @@ On 28 Dec 2026, scores calculated from the live `DATA` tab matched `MIS score` f
 ## Assistant rules
 
 - Numbers come from code (`functions.js`, `systems.js`), never from the model.
+- FMS steps (who, time, purpose) are in `backend/assistant/fmsProcess.js`, copied from the What / Who / When rows. Common questions are in `faq.js`; a question matches only on exactly the same main words. If a sheet's steps change, update the file.
+- Left out on purpose, because guests can open the chat: party names, phone numbers, claim limits, voucher amounts, and the approval chain of vendor payment and Rokad.
+- The Google service account allows 60 reads a minute, shared with the live app. Do not loop over many sheets with it.
 - Order in `route.js`: systems and guides, common questions, ready-made answers, Gemini.
 - A system's score and a person's score are different things.
 - If a header in `System Details` moves, `parseSystems` throws on purpose. Update `COLS`.
 - The chat is open to guests, so do not add private data to it.
 - Run `npm test` in `backend` after any change.
 - Performance questions ("X ka score kyu kam hai", "month wise score", "X vs Y score") are answered by `backend/assistant/report.js`, in this order: total score, table, reasons, actions, dashboard. Reasons come only from daily counts. Task names, delay days and Remarks are not in the scoring data, so say that instead of guessing.
+- Pending and score inside the MIS checklist come from `backend/assistant/misChecklist.js` (live sheet, 1 minute cache), before every other answer. The question must say both "MIS" and "checklist". Other checklists still use System Details.

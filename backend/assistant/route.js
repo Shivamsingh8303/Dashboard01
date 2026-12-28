@@ -9,6 +9,7 @@ import { askGemini, AiError, systemPrompt } from "./gemini.js";
 import { createSystemsStore, isSystemFunction, runSystemFunction } from "./systems.js";
 import { mentionsSystem, systemsAnswer } from "./systemsQuick.js";
 import { answerReport, buildReport, dataUpTo, cleanSelection, reportMeta, runReportFunction } from "./report.js";
+import { buildMisReport, cleanMisSelection, createMisStore, misAnswer, misMeta, parseMisQuestion, runMisFunction } from "./misChecklist.js";
 import { isIndic, toHinglish } from "./hindi.js";
 import { fmtDate } from "../kpi.js";
 
@@ -41,19 +42,26 @@ export function withSyncAge(sources, asOf, now = Date.now()) {
 const CONNECTORS = { scoring: "Scoring data", systems: "System Details (FMS)", ai: "Gemini AI" };
 const isOff = (id) => new AiError("connector_off", `The ${CONNECTORS[id]} connector is off. Turn it on in Customize > Connectors.`);
 
-export default function registerAssistantRoutes(app, store, { ai, getSystems = createSystemsStore() } = {}) {
+export default function registerAssistantRoutes(app, store, { ai, getSystems = createSystemsStore(), getMis = createMisStore() } = {}) {
   const visitorOk = createLimiter(config.perVisitorPerMinute), ipOk = createLimiter(config.perIpPerMinute);
   const filterOk = createLimiter(config.reportsPerMinute);
   const script = createScript(store);
   const daily = { day: "", count: 0 }; // kept in memory: starts again if the server restarts
 
   // The filters inside a report's dashboard.
-  app.post("/assistant/report", (req, res) => {
+  app.post("/assistant/report", async (req, res) => {
     const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
     if (!filterOk(ip)) return res.status(429).json({ ok: false, error: "Too many changes right now. Try again in a minute." });
+    const reportLang = req.body?.lang === "en" ? "en" : "hing";
+    if (req.body?.type === "checklist") {
+      const mis = await getMis().catch(() => null);
+      if (!mis) return res.json({ ok: false, error: "The MIS checklist sheet could not be read right now. Please retry in a minute." });
+      const report = buildMisReport(mis, cleanMisSelection(req.body, mis), todayIST(), reportLang);
+      return res.json({ ok: true, report, asOf: mis.readAt, sources: [misMeta(report)] });
+    }
     const data = store.get();
     if (!data) return res.json({ ok: false, error: "Data is loading, please retry." });
-    const report = buildReport(data.rows, cleanSelection(req.body, data.rows), dataUpTo(data.asOf, todayIST()), req.body?.lang === "en" ? "en" : "hing");
+    const report = buildReport(data.rows, cleanSelection(req.body, data.rows), dataUpTo(data.asOf, todayIST()), reportLang);
     res.json({ ok: true, report, asOf: data.asOf, sources: withSyncAge([reportMeta(report)], data.asOf) });
   });
 
@@ -103,7 +111,21 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
       const readSystems = off.has("systems") ? async () => { throw isOff("systems"); } : getSystems;
       const run = (name, args) => { const s = performance.now(); try { return runFn(name, args); } finally { log.ms.data += Math.round(performance.now() - s); } };
 
-      // 0. Systems (FMS, checklists) and how things work. These never depend on the screen filters.
+      // 0a. Pending tasks and score inside the MIS checklist.
+      const plain = withoutChartWords(question) || question;
+      if (parseMisQuestion(plain, now)) {
+        if (off.has("systems")) throw isOff("systems");
+        let mis;
+        try { mis = await misAnswer(plain, getMis, now); } catch (e) { throw new AiError("systems", "The MIS checklist sheet could not be read right now. Please retry in a minute.", e); }
+        if (mis) {
+          Object.assign(log, { model: "mis", functions: [mis.view || "choice"] });
+          onText(mis.text);
+          send(mis.type ? { t: "done", kind: "data", sources: [misMeta(mis)], asOf: mis.readAt, report: mis } : { t: "done", kind: "clarify", sources: [], asOf: data.asOf, suggestions: mis.suggestions });
+          return;
+        }
+      }
+
+      // 0b. Systems (FMS, checklists) and how things work. These never depend on the screen filters.
       const aboutSystem = mentionsSystem(question);
       let sys = null;
       try { sys = await systemsAnswer(withoutChartWords(question) || question, readSystems); } catch (e) {
@@ -177,10 +199,11 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
         departments: [...new Set(data.rows.map((r) => r.dept.toUpperCase()))].filter(Boolean).sort(),
       });
       let shown; // the dashboard for the last report the AI asked for
-      const runAny = (n, a) => {
-        const from = isSystemFunction(n) ? "systems" : "scoring";
-        if (off.has(from) && n !== "getGuide") return { error: isOff(from).message };
+      const runAny = async (n, a) => {
+        const from = isSystemFunction(n) || n === "getMisChecklist" ? "systems" : "scoring";
+        if (off.has(from) && n !== "getGuide" && n !== "getFmsProcess") return { error: isOff(from).message };
         if (isSystemFunction(n)) return runSystemFunction(readSystems, n, a);
+        if (n === "getMisChecklist") { const x = await runMisFunction(getMis, a, now); shown = x.report ?? shown; return x.result; }
         if (n !== "getPerformanceReport") return run(n, a);
         const x = runReportFunction(data.rows, a, dataUpTo(data.asOf, now), filters);
         shown = x.report ?? shown;

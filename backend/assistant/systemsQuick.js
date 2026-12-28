@@ -2,6 +2,8 @@
 // Strict: if a word is not understood, null is returned and the AI answers instead.
 import { isWhy } from "./gemini.js";
 import { GUIDE, guideTopic } from "./knowledge.js";
+import { findFaq } from "./faq.js";
+import { processAnswer } from "./fmsProcess.js";
 import { findDepartments, findSystem, metaOf, namedInFull, querySystems, rolesOf, RUNNING } from "./systems.js";
 
 const set = (s) => new Set(s.split(" "));
@@ -86,8 +88,33 @@ function detail(t, s, data, q) {
   return { text, meta: metaOf(data, [`System: ${s.name}`]), suggestions: SUGGEST };
 }
 
-// -> { text, meta?, table?, suggestions?, fn } or null
+// "Part Payment FMS ka PC kaun hai": one live field of one system.
+const FIELD = [["pc", "PC", /\bpc\b/i], ["hod", "HOD", /\bhod\b/i], ["owner", "Owner", /\bowner\b/i]];
+async function fieldAnswer(question, l, getSystems) {
+  const hits = FIELD.filter(([, , re]) => re.test(question));
+  if (hits.length !== 1 || !WORDS.test(question) || isWhy(question)) return null;
+  const [key, label, re] = hits[0], data = await getSystems();
+  // The full name is taken out first, because names can hold words like "score" or "creation".
+  const named = namedInFull(question, data.systems), own = named ? set(tokens(named.name).join(" ")) : null;
+  const q = parseSystemsQuestion(tokens(question).filter((w) => !own?.has(w)).join(" ").replace(re, " "));
+  if (!q || q.status || q.sort || q.score || q.count || Boolean(named) === q.rest.length > 0) return null;
+  const found = named ? { hit: named } : findSystem(q.rest.join(" "), data.systems), s = found.hit;
+  if (!s) return found.choices ? { fn: "system:choices", text: T[l].choose(found.choices.map((x) => `- ${x.name} (${x.status})`).join("\n")), suggestions: found.choices.slice(0, 4).map((x) => `${x.name.slice(0, 60)} system ${label}`) } : null;
+  const v = s[key];
+  const text = l === "hing" ? (v ? `${s.name} ka ${label}: ${v}.` : `${s.name} ka ${label} System Details sheet me nahi likha hai.`) : (v ? `${label} of ${s.name}: ${v}.` : `The System Details sheet has no ${label} for ${s.name}.`);
+  return { fn: `system:${key}`, text, meta: metaOf(data, [`System: ${s.name}`]), suggestions: [`${s.name.slice(0, 60)} system status`, ...SUGGEST.slice(0, 2)] };
+}
+
+// Exact common questions, FMS steps and single fields first: each is strict and returns null when it is not sure.
 export async function systemsAnswer(question, getSystems) {
+  const l = lang(question);
+  const faq = findFaq(question);
+  if (faq) return { fn: "faq", text: faq[l], suggestions: ["FMS structure", "Score formula", "Sabse kharab system"] };
+  return processAnswer(question, l) || await fieldAnswer(question, l, getSystems) || liveAnswer(question, getSystems);
+}
+
+// -> { text, meta?, table?, suggestions?, fn } or null
+export async function liveAnswer(question, getSystems) {
   const l = lang(question), t = T[l];
   const topic = guideTopic(question);
   if (topic) return { fn: `guide:${topic}`, text: GUIDE[topic][l], suggestions: ["How does data reach the master sheet", "FMS structure", "System steps", "How is a system scored"].filter((s) => guideTopic(s) !== topic).slice(0, 3) };

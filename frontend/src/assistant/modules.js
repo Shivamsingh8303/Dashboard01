@@ -1,7 +1,7 @@
 // What the chat can use. Connectors are the data sources on the server; plugins add buttons and "/" commands.
 export const CONNECTORS = [
   { id: "scoring", name: "Scoring data", about: "Scores, pending and late work of people and departments", unit: "rows" },
-  { id: "systems", name: "System Details (FMS)", about: "Live Google Sheet with every FMS, checklist and system", unit: "systems" },
+  { id: "systems", name: "System Details (FMS)", about: "Live Google Sheets: every FMS, checklist and system, and the tasks in the MIS checklist", unit: "systems" },
   { id: "ai", name: "Gemini AI", about: "Answers questions the ready answers do not cover" },
 ];
 
@@ -11,6 +11,7 @@ export const PLUGINS = [
   { id: "briefing", name: "Daily Briefing", about: "Today at a glance", commands: [["today", "Today's summary"], ["pending", "Total pending"]] },
   { id: "trends", name: "Trends and Charts", about: "How the score moves over time", commands: [["trend", "Monthly trend"], ["yearly", "Yearly trend"]] },
   { id: "fms", name: "FMS Tracker", about: "Status and pending work of systems", commands: [["fms", "System status"], ["fmspending", "Most pending FMS"]] },
+  { id: "checklist", name: "MIS Checklist", about: "Pending tasks and score inside the MIS checklist", commands: [["mispending", "MIS checklist pending"], ["misscore", "MIS checklist score"]] },
   { id: "guide", name: "Scoring Guide", about: "How scoring works", commands: [["formula", "Score formula"]] },
   { id: "excel", name: "Excel Download", about: "Adds a Download button to answers that have a table (CSV, opens in Excel)", commands: [] },
 ];
