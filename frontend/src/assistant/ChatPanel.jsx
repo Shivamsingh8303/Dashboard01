@@ -206,7 +206,8 @@ export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filte
     let answer = "";
     const speak = (done) => { if (spoken && !latest.current.muted && !c.signal.aborted) speaker.current.feed(answer, done); };
     const patch = (p) => setMsgs((l) => l.map((m) => (m.id === id ? { ...m, ...(typeof p === "function" ? p(m) : p) } : m)));
-    const history = before.filter((m) => m.text && m.state === "done").slice(-6).map((m) => ({ role: m.role, text: m.text }));
+    const history = before.map((m, i) => (m.role === "user" && before[i + 1]?.asked ? { ...m, text: before[i + 1].asked } : m)) // as understood, so "aur uska?" can follow "aur uska?"
+      .filter((m) => m.text && m.state === "done").slice(-12).map((m) => ({ role: m.role, text: m.text }));
     setMsgs([...before, { id: nextId++, role: "user", text: q, state: "done" }, { id, role: "assistant", text: "", state: "wait", question: q }]);
     setInput("");
     try {
@@ -214,6 +215,7 @@ export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filte
         apiUrl, signal: c.signal, body: { question: q, history, page, filters, name, off: prefs.offConnectors },
         onEvent: (e) => {
           if (e.t === "text") { answer += e.v; patch((m) => ({ text: m.text + e.v, state: "stream" })); speak(false); }
+          else if (e.t === "asked") patch({ asked: e.v, askedLabel: e.label });
           else if (e.t === "reset") { answer = ""; speaker.current.stop(); patch({ text: "", state: "wait" }); }
           else if (e.t === "done") { patch({ state: "done", kind: e.kind, sources: e.sources, asOf: e.asOf, table: e.table, chart: e.chart, report: e.report, suggestions: e.suggestions }); speak(true); }
           else if (e.t === "error") { patch({ state: "error", error: e.message }); answer = answer ? `${answer}\n${e.message}` : e.message; speak(true); }
@@ -296,6 +298,7 @@ export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filte
         ) : (
           <div key={m.id} data-id={m.id} className="lk-msg" style={{ alignSelf: "flex-start", maxWidth: m.report ? "100%" : "94%", minWidth: 0, ...(m.report ? { width: "100%" } : m.table || m.chart ? { width: "94%" } : {}) }}>
             <div style={{ padding: "10px 13px", borderRadius: 14, background: t.hover, fontSize: 13.5, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+              {m.asked && m.state !== "wait" && <div style={{ fontSize: 12, color: t.sub, marginBottom: 6 }}>{m.askedLabel}: {m.asked}</div>}
               {m.state === "wait" ? <span style={{ color: t.sub }}>Checking data<span className="lk-dots" aria-hidden="true"><i /><i /><i /></span></span> : m.text}
               {m.state === "error" && <div role="alert" style={{ color: t.danger, marginTop: m.text ? 8 : 0 }}>{m.error}</div>}
               {m.state === "stopped" && <div style={{ color: t.sub, marginTop: m.text ? 8 : 0 }}>Stopped</div>}
