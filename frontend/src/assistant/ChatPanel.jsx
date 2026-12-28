@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, X, Send, Square, Copy, Check, RotateCcw, Trash2, Mic, Volume2, VolumeX } from "lucide-react";
+import { MessageCircle, X, Send, Square, Copy, Check, RotateCcw, Trash2, Mic, Volume2, VolumeX, Maximize2, Minimize2 } from "lucide-react";
 import ChatChart from "./ChatChart";
+import ReportView, { reportText } from "./ReportView";
 import { Reveal } from "../motion";
 import { askAssistant } from "./chatApi";
 import { VOICE_LANGS, canListen, listen, createSpeaker } from "./voice";
 
-const SUGGESTIONS = ["Today's summary", "Lowest score department", "Monthly trend", "Total pending", "Top 5 employees", "System status", "Most pending FMS", "Score formula"];
+const SUGGESTIONS = ["Performance report", "Today's summary", "Lowest score department", "Monthly trend", "Total pending", "Top 5 employees", "System status", "Most pending FMS", "Score formula"];
 const MAX = 500;
+const HEAD = "linear-gradient(100deg,#1A73E8,#174EA6)"; // the dashboard's blue; white text is readable on it in both themes
 let nextId = 1;
 const saved = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const save = (key, v) => { try { localStorage.setItem(key, v); } catch { /* storage blocked: keep it for this visit only */ } };
@@ -71,6 +73,7 @@ const chatCss = (t) => `
   .lk-fab:active span{scale:.85}
   @media(hover:hover){.lk-fab:not(.open):hover .lk-fab-chat{transform:rotate(-12deg) scale(1.12)}}
   .lk-chat{position:fixed;right:24px;bottom:84px;z-index:75;width:390px;height:min(620px,calc(100dvh - 108px));border-radius:16px;box-shadow:0 12px 40px rgba(60,64,67,.3);overflow:hidden;animation:lkChatIn .42s cubic-bezier(.4,0,.2,1) backwards}
+  .lk-chat.wide{width:min(960px,calc(100vw - 48px));height:calc(100dvh - 108px)}
   .lk-closing>.lk-chat{animation:lkChatOut .26s cubic-bezier(.4,0,1,1) both}
   .lk-logo{position:absolute;left:50%;top:50%;width:min(320px,88%);height:auto;transform:translate(-50%,-43%);pointer-events:none;user-select:none;transition:opacity .3s ease}
   .lk-msg,.lk-msg-me{animation:lkMsg .28s cubic-bezier(.16,1,.3,1) backwards}
@@ -80,12 +83,15 @@ const chatCss = (t) => `
   .lk-dots i:nth-child(2){animation-delay:.15s}.lk-dots i:nth-child(3){animation-delay:.3s}
   .lk-bar{animation:lkGrow .5s cubic-bezier(.16,1,.3,1) backwards}
   .lk-chat button:focus-visible,.lk-chat textarea:focus-visible{outline:2px solid ${t.primary};outline-offset:1px}
+  .lk-chat header button:focus-visible,.lk-chat header select:focus-visible{outline:2px solid #FFFFFF;outline-offset:1px}
+  .lk-chat header button:not(:disabled):hover{background:rgba(255,255,255,.18)!important}
   .lk-chat .lk-mic-on{animation:lkMic 1.4s ease-in-out infinite}
   .lk-chat button:disabled{opacity:.45;cursor:default!important}
   @media(max-width:640px){
     .lk-fab{right:12px;bottom:12px}
     .lk-fab.open{visibility:hidden} /* the chat fills the screen and has its own close button */
-    .lk-chat{inset:0;width:auto;height:100dvh;border:none!important;border-radius:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+    .lk-chat .lk-wide{display:none!important}
+    .lk-chat,.lk-chat.wide{inset:0;width:auto;height:100dvh;border:none!important;border-radius:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
     @keyframes lkChatIn{from{opacity:.6;clip-path:circle(24px at calc(100% - 36px) calc(100% - 36px))}to{opacity:1;clip-path:circle(150% at calc(100% - 36px) calc(100% - 36px))}}
     @keyframes lkChatOut{from{clip-path:circle(150% at calc(100% - 36px) calc(100% - 36px))}to{opacity:.6;clip-path:circle(24px at calc(100% - 36px) calc(100% - 36px))}}
   }
@@ -113,6 +119,8 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
   const [msgs, setMsgs] = useState([]); // { id, role, text, state: "wait"|"stream"|"done"|"stopped"|"error", ... }
   const [input, setInput] = useState("");
   const [copied, setCopied] = useState(null);
+  const [wide, setWide] = useState(false);
+  const shownReport = useRef(null);
   const ctrl = useRef(null), listRef = useRef(null), inputRef = useRef(null), fabRef = useRef(null), stick = useRef(true);
   const [voice] = useState(canListen);
   const [lang, setLang] = useState(() => VOICE_LANGS.find(([l]) => l === saved("bsm-voice-lang"))?.[0] || "en-IN");
@@ -138,7 +146,12 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
   }, []);
   useEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
   useEffect(() => { // follow the answer unless the user scrolled up
-    if (open && stick.current && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+    const m = msgs.at(-1);
+    if (!open) shownReport.current = null;
+    else if (m?.report) { // a report is long: start at its total score, then leave the scroll to the reader
+      if (shownReport.current !== m.id) listRef.current.scrollTop = listRef.current.querySelector(`[data-id="${m.id}"]`).offsetTop - 12;
+      shownReport.current = m.id;
+    } else if (stick.current && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [msgs, open]);
 
   const cancelMic = () => { mic.current?.cancel(); mic.current = null; setListening(false); };
@@ -162,8 +175,8 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
         onEvent: (e) => {
           if (e.t === "text") { answer += e.v; patch((m) => ({ text: m.text + e.v, state: "stream" })); speak(false); }
           else if (e.t === "reset") { answer = ""; speaker.current.stop(); patch({ text: "", state: "wait" }); }
-          else if (e.t === "done") { patch({ state: "done", kind: e.kind, sources: e.sources, asOf: e.asOf, table: e.table, chart: e.chart, suggestions: e.suggestions }); speak(true); }
-          else if (e.t === "error") patch({ state: "error", error: e.message });
+          else if (e.t === "done") { patch({ state: "done", kind: e.kind, sources: e.sources, asOf: e.asOf, table: e.table, chart: e.chart, report: e.report, suggestions: e.suggestions }); speak(true); }
+          else if (e.t === "error") { patch({ state: "error", error: e.message }); answer = answer ? `${answer}\n${e.message}` : e.message; speak(true); }
         },
       });
     } catch {
@@ -186,9 +199,10 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
   };
   const toggleMute = () => { if (!muted) speaker.current.stop(); setMuted(!muted); save("bsm-voice-muted", muted ? "0" : "1"); };
   const clear = () => { cancelMic(); speaker.current.stop(); setVoiceNote(""); setInput(""); ctrl.current?.abort(); ctrl.current = null; setMsgs([]); inputRef.current?.focus(); };
+  const readAloud = (m) => { cancelMic(); speaker.current.stop(); setVoiceNote(""); speaker.current.feed(m.text, true, 12); };
   const retry = (m) => ask(m.question, msgs.slice(0, msgs.findIndex((x) => x.id === m.id) - 1));
   const copy = async (m) => {
-    try { await navigator.clipboard.writeText(m.text); setCopied(m.id); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard blocked: nothing to do */ }
+    try { await navigator.clipboard.writeText(m.report ? reportText(m) : m.text); setCopied(m.id); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard blocked: nothing to do */ }
   };
 
   return (
@@ -200,25 +214,26 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
         <span className="lk-fab-x"><X size={22} /></span>
       </button>
       <Reveal open={open} ms={260}>
-    <section className="lk-chat" role="dialog" aria-label="BSM Assistant" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }} style={{
+    <section className={`lk-chat${wide ? " wide" : ""}`} role="dialog" aria-label="BSM Assistant" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }} style={{
       display: "flex", flexDirection: "column", background: t.card, color: t.text, border: `1px solid ${t.border}`,
     }}>
-      <header style={{ display: "flex", alignItems: "center", gap: 4, padding: "10px 10px 10px 16px", borderBottom: `1px solid ${t.border}` }}>
-        <h3 style={{ margin: 0, flex: 1, fontSize: 15, fontWeight: 600 }}>BSM Assistant</h3>
+      <header style={{ display: "flex", alignItems: "center", gap: 4, padding: "12px 10px 12px 16px", background: HEAD, color: "#FFFFFF" }}>
+        <h3 style={{ margin: 0, flex: 1, fontSize: 15.5, fontWeight: 700, color: "inherit" }}>BSM Assistant</h3>
         {voice && (
           <>
             <select value={lang} disabled={listening} aria-label="Voice language" title="Language you will speak"
               onChange={(e) => { setLang(e.target.value); save("bsm-voice-lang", e.target.value); }}
-              style={{ height: 32, padding: "0 4px", borderRadius: 8, border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 12, fontFamily: "inherit", cursor: "pointer" }}>
-              {VOICE_LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              style={{ height: 32, padding: "0 4px", borderRadius: 8, border: "1px solid rgba(255,255,255,.45)", background: "rgba(255,255,255,.14)", color: "#FFFFFF", fontSize: 12, fontFamily: "inherit", cursor: "pointer" }}>
+              {VOICE_LANGS.map(([v, l]) => <option key={v} value={v} style={{ background: t.card, color: t.text }}>{l}</option>)}
             </select>
-            <button onClick={toggleMute} aria-pressed={muted} aria-label="Mute spoken answers" title={muted ? "Spoken answers are off" : "Spoken answers are on"} style={iconBtn(t)}>
+            <button onClick={toggleMute} aria-pressed={muted} aria-label="Mute spoken answers" title={muted ? "Spoken answers are off" : "Spoken answers are on"} style={iconBtn(t, "#FFFFFF")}>
               {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </button>
           </>
         )}
-        <button onClick={clear} disabled={!msgs.length} style={iconBtn(t)}><Trash2 size={14} /> Clear</button>
-        <button onClick={close} aria-label="Close chat" style={iconBtn(t)}><X size={18} /></button>
+        <button onClick={clear} disabled={!msgs.length} style={iconBtn(t, "#FFFFFF")}><Trash2 size={14} /> Clear</button>
+        <button onClick={() => setWide(!wide)} className="lk-wide" aria-pressed={wide} aria-label="Wide chat" title={wide ? "Make the chat smaller" : "Make the chat wider"} style={iconBtn(t, "#FFFFFF")}>{wide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
+        <button onClick={close} aria-label="Close chat" style={iconBtn(t, "#FFFFFF")}><X size={18} /></button>
       </header>
 
       <div style={{ flex: 1, minHeight: 0, position: "relative", display: "flex" }}>
@@ -231,17 +246,19 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
         {msgs.map((m) => m.role === "user" ? (
           <div key={m.id} className="lk-msg-me" style={{ alignSelf: "flex-end", maxWidth: "85%", padding: "9px 13px", borderRadius: 14, background: `${t.primary}22`, fontSize: 13.5, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.text}</div>
         ) : (
-          <div key={m.id} className="lk-msg" style={{ alignSelf: "flex-start", maxWidth: "94%", minWidth: 0, ...(m.table || m.chart ? { width: "94%" } : {}) }}>
+          <div key={m.id} data-id={m.id} className="lk-msg" style={{ alignSelf: "flex-start", maxWidth: m.report ? "100%" : "94%", minWidth: 0, ...(m.report ? { width: "100%" } : m.table || m.chart ? { width: "94%" } : {}) }}>
             <div style={{ padding: "10px 13px", borderRadius: 14, background: t.hover, fontSize: 13.5, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
               {m.state === "wait" ? <span style={{ color: t.sub }}>Checking data<span className="lk-dots" aria-hidden="true"><i /><i /><i /></span></span> : m.text}
               {m.state === "error" && <div role="alert" style={{ color: t.danger, marginTop: m.text ? 8 : 0 }}>{m.error}</div>}
               {m.state === "stopped" && <div style={{ color: t.sub, marginTop: m.text ? 8 : 0 }}>Stopped</div>}
-              <Result t={t} m={m} />
+              {m.report ? <ReportView t={t} report={m.report} apiUrl={apiUrl} Table={ResultTable}
+                onChange={(r) => setMsgs((l) => l.map((x) => (x.id === m.id ? { ...x, text: r.report.text, report: r.report, sources: r.sources, asOf: r.asOf } : x)))} /> : <Result t={t} m={m} />}
               {m.state === "done" && <Sources t={t} m={m} />}
             </div>
             {m.state !== "wait" && m.state !== "stream" && (
               <div style={{ display: "flex", marginTop: 2 }}>
                 {m.text && <button onClick={() => copy(m)} style={iconBtn(t)}>{copied === m.id ? <Check size={13} /> : <Copy size={13} />}{copied === m.id ? "Copied" : "Copy"}</button>}
+                {m.text && <button onClick={() => readAloud(m)} title="Read this answer aloud" style={iconBtn(t)}><Volume2 size={13} /> Listen</button>}
                 <button onClick={() => retry(m)} disabled={busy} style={iconBtn(t)}><RotateCcw size={13} /> Retry</button>
               </div>
             )}
@@ -250,12 +267,12 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
       </div>
       </div>
 
-      <div style={{ padding: "10px 12px 12px", borderTop: `1px solid ${t.border}` }}>
+      <div style={{ padding: "10px 12px 12px", borderTop: `1px solid ${t.primary}40`, background: `${t.primary}1C` }}>
         <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 9 }}>
           {chips.map((s) => (
             <button key={s} disabled={busy} onClick={() => ask(s, msgs)} style={{
-              flex: "none", padding: "7px 12px", borderRadius: 16, border: `1px solid ${t.border}`, background: t.card,
-              color: t.text, fontSize: 12, fontFamily: "inherit", cursor: "pointer",
+              flex: "none", padding: "7px 12px", borderRadius: 16, border: `1px solid ${t.primary}55`, background: t.card,
+              color: t.text, fontSize: 12, fontWeight: 500, fontFamily: "inherit", cursor: "pointer",
             }}>{s}</button>
           ))}
         </div>
@@ -265,10 +282,10 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
           <textarea ref={inputRef} rows={1} value={input} maxLength={MAX} aria-label="Your question" placeholder={listening ? "Listening..." : "Type a question..."}
             onChange={(e) => { if (mic.current) cancelMic(); setInput(e.target.value); }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(input, msgs); } }}
-            style={{ flex: 1, minWidth: 0, boxSizing: "border-box", height: 42, resize: "none", padding: "10px 13px", borderRadius: 12, border: `1px solid ${t.border}`, background: t.bg, color: t.text, fontSize: 16, lineHeight: "20px", fontFamily: "inherit" }} />
+            style={{ flex: 1, minWidth: 0, boxSizing: "border-box", height: 42, resize: "none", padding: "10px 13px", borderRadius: 12, border: `1px solid ${t.primary}55`, background: t.card, color: t.text, fontSize: 16, lineHeight: "20px", fontFamily: "inherit" }} />
           {voice && (
             <button type="button" onClick={tapMic} className={listening ? "lk-mic-on" : undefined} aria-label={listening ? "Stop listening and send" : "Ask by voice"} title={listening ? "Stop listening and send" : "Ask by voice"}
-              style={{ ...iconBtn(t, listening ? t.onPrimary : t.primary), background: listening ? t.danger : t.hover, width: 42, height: 42, borderRadius: 12, flex: "none" }}><Mic size={18} /></button>
+              style={{ ...iconBtn(t, listening ? t.onPrimary : t.primary), background: listening ? t.danger : t.card, width: 42, height: 42, borderRadius: 12, flex: "none" }}><Mic size={18} /></button>
           )}
           {busy
             ? <button type="button" onClick={stop} aria-label="Stop" title="Stop" style={{ ...iconBtn(t, t.onPrimary), background: t.danger, width: 42, height: 42, borderRadius: 12 }}><Square size={15} /></button>

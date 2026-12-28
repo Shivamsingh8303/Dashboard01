@@ -38,7 +38,7 @@ function Tip({ t, active, payload, metric }) {
   return <div style={{ padding: "6px 10px", borderRadius: 8, border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 12 }}><b>{p.s}</b> <span style={{ color: t.sub }}>{metric} · {p.x}</span></div>;
 }
 
-function Trend({ t, chart }) {
+export function Trend({ t, chart }) {
   const last = chart.points.length - 1;
   const dot = ({ cx, cy, index }) => (index === last ? <circle key={index} cx={cx} cy={cy} r={4} fill={t.primary} stroke={t.card} strokeWidth={2} /> : <g key={index} />);
   const label = ({ x, y, index }) => (index === last ? <text key={index} x={x + 9} y={y + 4} fontSize={12} fontWeight={600} fill={t.text}>{chart.points[last].s}</text> : null);

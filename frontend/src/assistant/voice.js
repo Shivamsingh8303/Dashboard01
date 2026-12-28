@@ -11,7 +11,7 @@ export const canListen = () => !!Recognition() && !inAppView();
 const ERRORS = {
   "not-allowed": "Microphone is blocked. Allow it in your browser settings, or type your question.",
   "service-not-allowed": "Voice is not available in this browser. Please type your question.",
-  "audio-capture": "No microphone found. Please type your question.",
+  "audio-capture": "No microphone found on this device. Connect a mic or headset, or type your question.",
   "no-speech": "Did not hear anything. Tap the mic and try again.",
   "language-not-supported": "This browser cannot listen in this language. Please type your question.",
   network: "Voice could not connect. Try again, or type your question.",
@@ -49,17 +49,18 @@ export function listen({ lang, onText, onEnd }) {
   };
 }
 
-export const speechLang = (text) => (/[\u0A80-\u0AFF]/.test(text) ? "gu-IN" : /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN");
+const HINGLISH = /\b(hai|hain|ka|ki|ke|nahi|mein|hua|hue|hui|kaam|sabse|aur)\b/i; // Hindi in English letters: a Hindi voice says it properly
+export const speechLang = (text) => (/[\u0A80-\u0AFF]/.test(text) ? "gu-IN" : /[\u0900-\u097F]/.test(text) || HINGLISH.test(text) ? "hi-IN" : "en-IN");
 
 // The first finished sentences of an answer that may still be arriving.
-export function spokenSentences(text, done) {
+export function spokenSentences(text, done, max = MAX_SENTENCES) {
   // A heading such as "Most pending:" is read together with the line after it.
   const parts = text.replace(/:[ \t]*\n+\s*(?:[-•]\s+)?/g, ": ").split(/(?<=[.!?।])\s+|\n+/);
   if (!done) parts.pop(); // the last part may still grow
   return parts
-    .map((s) => s.replace(/[*_`#|]/g, "").replace(/^\s*[-•]\s+/, "").trim())
+    .map((s) => s.replace(/_\d+\b/g, "").replace(/[*_`#|]/g, "").replace(/^\s*[-•]\s+/, "").trim())
     .filter((s) => /[\p{L}\p{N}]/u.test(s))
-    .slice(0, MAX_SENTENCES);
+    .slice(0, max);
 }
 
 // Voices often skip a minus sign, which would turn a bad score into a good one.
@@ -86,10 +87,11 @@ export function createSpeaker({ onSpeaking, onNoVoice }) {
     onSpeaking(false);
   };
   const say = async (sentence, mine) => {
-    const lang = speechLang(sentence);
+    let lang = speechLang(sentence);
     if (works) await voicesReady();
     if (mine !== job) return;
-    const voice = works && pickVoice(lang);
+    let voice = works && pickVoice(lang);
+    if (works && !voice && !/[\u0900-\u0AFF]/.test(sentence)) voice = pickVoice(lang = "en-IN"); // Hinglish without a Hindi voice
     if (!voice) { onNoVoice(VOICE_LANGS.find(([l]) => l === lang)[1]); return; }
     const u = new SpeechSynthesisUtterance(forSpeech(sentence, lang));
     u.voice = voice; u.lang = voice.lang;
@@ -100,8 +102,8 @@ export function createSpeaker({ onSpeaking, onNoVoice }) {
   return {
     stop,
     // Call with the whole answer so far, each time it grows.
-    feed(text, done) {
-      const list = spokenSentences(text, done);
+    feed(text, done, max) {
+      const list = spokenSentences(text, done, max);
       while (queued < list.length) say(list[queued++], job);
     },
   };

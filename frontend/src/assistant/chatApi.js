@@ -7,6 +7,14 @@ function visitorId() {
   } catch { return ""; }
 }
 
+// New filters for a report's dashboard.
+export async function fetchReport(apiUrl, body) {
+  const res = await fetch(`${apiUrl}/assistant/report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error || `HTTP ${res.status}`);
+  return out;
+}
+
 export async function askAssistant({ apiUrl, body, signal, onEvent }) {
   const res = await fetch(`${apiUrl}/assistant/chat`, {
     method: "POST", signal,

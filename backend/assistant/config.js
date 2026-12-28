@@ -10,6 +10,7 @@ export const config = {
   maxHistory: 6,             // messages sent back to Gemini
   maxRows: 20,               // rows in any function result
   perVisitorPerMinute: 10,
+  reportsPerMinute: 120,     // filter changes inside a report, per office IP
   perIpPerMinute: 60,        // one office shares one IP
   aiQuestionsPerDay: Number(process.env.ASSISTANT_DAILY_LIMIT || 500), // all visitors together
   syncCheckMs: 60_000,       // how often to look for a newer sheet sync
