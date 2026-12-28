@@ -72,6 +72,7 @@ const chatCss = (t) => `
   @media(hover:hover){.lk-fab:not(.open):hover .lk-fab-chat{transform:rotate(-12deg) scale(1.12)}}
   .lk-chat{position:fixed;right:24px;bottom:84px;z-index:75;width:390px;height:min(620px,calc(100dvh - 108px));border-radius:16px;box-shadow:0 12px 40px rgba(60,64,67,.3);overflow:hidden;animation:lkChatIn .42s cubic-bezier(.4,0,.2,1) backwards}
   .lk-closing>.lk-chat{animation:lkChatOut .26s cubic-bezier(.4,0,1,1) both}
+  .lk-logo{position:absolute;left:50%;top:50%;width:min(320px,88%);height:auto;transform:translate(-50%,-43%);pointer-events:none;user-select:none;transition:opacity .3s ease}
   .lk-msg,.lk-msg-me{animation:lkMsg .28s cubic-bezier(.16,1,.3,1) backwards}
   .lk-msg{transform-origin:bottom left}.lk-msg-me{transform-origin:bottom right}
   .lk-dots{display:inline-flex;gap:3px;margin-left:5px}
@@ -220,9 +221,12 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
         <button onClick={close} aria-label="Close chat" style={iconBtn(t)}><X size={18} /></button>
       </header>
 
+      <div style={{ flex: 1, minHeight: 0, position: "relative", display: "flex" }}>
+      {/* company logo behind the messages: full colour in an empty chat, faint once there is text to read */}
+      <img src="/bhas2.png" alt="" aria-hidden="true" className="lk-logo" style={{ opacity: msgs.length ? 0.16 : 1 }} />
       <div ref={listRef} aria-live="polite" aria-busy={busy}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}
-        style={{ flex: 1, overflowY: "auto", overscrollBehavior: "contain", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+        style={{ flex: 1, minWidth: 0, position: "relative", overflowY: "auto", overscrollBehavior: "contain", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
         {!msgs.length && <p style={{ margin: 0, fontSize: 13.5, color: t.sub, lineHeight: 1.6 }}>Ask about scores, pending work, people, FMS and systems, or how scoring works, in English, Hindi or Gujarati. Score answers use the filters on your screen.</p>}
         {msgs.map((m) => m.role === "user" ? (
           <div key={m.id} className="lk-msg-me" style={{ alignSelf: "flex-end", maxWidth: "85%", padding: "9px 13px", borderRadius: 14, background: `${t.primary}22`, fontSize: 13.5, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.text}</div>
@@ -243,6 +247,7 @@ export default function ChatPanel({ t, apiUrl, page, name, filters, raised }) {
             )}
           </div>
         ))}
+      </div>
       </div>
 
       <div style={{ padding: "10px 12px 12px", borderTop: `1px solid ${t.border}` }}>
