@@ -61,3 +61,11 @@ back to "From" for the real date. Adjust if needed.
 ## Security note
 Passwords are stored as plain text to mirror the original sheet setup.
 For production, hash them with bcrypt.
+
+## Assistant: systems and "how it works" answers
+
+- `assistant/systems.js` reads the "System Details" tab of System Creation FMS live (cached for 5 minutes, read-only). It covers every FMS, checklist and system: status, people, score, pending and late work. Google credentials are the same as for the sheet sync.
+- `assistant/systemsQuick.js` answers common questions about systems without an AI call. Unclear questions go to Gemini, which can call `getSystems`, `getSystemDetail` and `getGuide`.
+- `assistant/knowledge.js` holds the explanations of scoring, the master sheet, FMS structure and system steps. Update it when a sheet's structure changes.
+- Score answers come from the last sheet sync. If it is more than 6 hours old, the answer says so.
+- `GEMINI_API_KEY` is needed for free-form questions. Without it, only the common questions work.
