@@ -4,6 +4,7 @@ import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import ChatPanel from "./assistant/ChatPanel";
+import { CorrectionCard, CorrectionPage } from "./Correction";
 import { Reveal, MenuIcon, CardDeck, CountUp, LoadingPage, switchTheme, motionCss } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
@@ -20,7 +21,7 @@ import {
   ChevronUp, ChevronDown, ArrowUpDown, ChevronLeft, ChevronRight,
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Phone, AtSign, Check,
-  Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers
+  Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers, Wrench
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
@@ -870,6 +871,7 @@ export default function App() {
   const t = dark ? TOKENS.dark : TOKENS.light;
   setRagTheme(dark);
   const [tab, setTab] = useState("dept");
+  const [correction, setCorrection] = useState(false);
   const [sidebar, setSidebar] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
 
@@ -1464,6 +1466,7 @@ export default function App() {
     { id: "board", label: "Leaderboard", icon: Trophy },
     { id: "form", label: "Employee Form", icon: FileText, href: "https://script.google.com/a/macros/bhaskarsilkmills.in/s/AKfycbxnMo8AIgEizuCRtoH4bQdza-nFcepsfgn7ayu-u7tdC1ozbwyr6O7oZW9iNz5ZQBxk/exec" },
     { id: "survey", label: "Customer Survey", icon: FileSpreadsheet },
+    { id: "correction", label: "Correction", icon: Wrench },
     ...(isAdmin ? [
       { id: "emails", label: "Employee Emails", icon: Mail },
       { id: "admin", label: "User Management", icon: Settings },
@@ -1793,6 +1796,7 @@ ${motionCss(t)}`}</style>
               onClick={() => {
                 setSidebar(false);
                 setNotifOpen(false);
+                if (n.id === "correction") { setCorrection(true); return; } // opens over the dashboard
                 // Normal dashboard tabs
                 setTab(n.id);
               }}
@@ -2168,6 +2172,7 @@ ${motionCss(t)}`}</style>
               valueColor={scoreColor(parseFloat(kpis.avg))} ragLabel={ragBand(parseFloat(kpis.avg)).label} />
             <KpiCard t={t} icon={TrendingUp} label="Completion Rate" value={`${kpis.completion}%`} growth={5.0} spark={sp(8)} delay={280} />
           </CardDeck>
+          <CorrectionCard onOpen={() => setCorrection(true)} />
 
           {/* AI INSIGHTS */}
           <Panel t={t} title={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><Sparkles size={16} color={t.primary} /> AI Analytics</span>}>
@@ -2899,6 +2904,7 @@ ${motionCss(t)}`}</style>
             </>
           )}
           </div>
+          <CorrectionPage t={t} open={correction} onClose={() => setCorrection(false)} />
           {/* AI assistant: sits above the back-to-top button */}
           <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.guest ? "" : user.fullName} user={user.username} raised={showTop}
             filters={{
