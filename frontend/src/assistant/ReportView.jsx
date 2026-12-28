@@ -4,6 +4,7 @@ import { CheckCircle2, AlertCircle, XCircle } from "lucide-react";
 import { calm } from "../motion";
 import { Trend } from "./ChatChart";
 import { fetchReport } from "./chatApi";
+import ChecklistDashboard from "./ChecklistDashboard";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const FIRST = 10;
@@ -18,9 +19,12 @@ function Rating({ t, rating }) {
   return <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 600 }}><Icon size={14} color={color} aria-hidden="true" />{rating}</span>;
 }
 
+// In a list of pending tasks there is no score to explain.
+const titles = (r) => { const w = words(r.lang); return r.view === "pending" ? { ...w, bad: r.lang === "en" ? "Why work is pending" : "Kaam pending kyu hai" } : w; };
+
 // The whole answer as plain text, for the copy button.
 export function reportText({ text, report: r }) {
-  const w = words(r.lang), list = (title, items) => (items?.length ? `\n\n${title}\n${items.map((x) => `- ${x}`).join("\n")}` : "");
+  const w = titles(r), list = (title, items) => (items?.length ? `\n\n${title}\n${items.map((x) => `- ${x}`).join("\n")}` : "");
   const table = r.table ? `\n\n${[r.table.columns, ...r.table.rows].map((x) => x.join("\t")).join("\n")}` : "";
   return text + (r.empty ? "" : table + list(w.good, r.good) + list(w.bad, [...(r.bad || []), r.unknown].filter(Boolean)) + list(w.act, r.actions) + list(w.issues, r.issues));
 }
@@ -105,7 +109,7 @@ function Filters({ t, w, report, apiUrl, onChange }) {
   const list = [
     ["year", w.year, options.years.map((y) => [y, y]), sel.start || sel.end ? report.period : w.all],
     ["month", w.month, MONTHS.map((m, i) => [i + 1, m]), w.all],
-    ["dept", w.dept, options.depts.map((d) => [d, d]), w.all],
+    ...(options.depts ? [["dept", w.dept, options.depts.map((d) => [d, d]), w.all]] : []),
     ["doer", w.doer, options.doers.map((d) => [d, d]), w.all],
   ];
   return (
@@ -161,7 +165,7 @@ function Dashboard({ t, w, report: r }) {
 
 // Order: total score (the message text above), table, reasons, actions, dashboard.
 export default function ReportView({ t, report: r, apiUrl, onChange, Table }) {
-  const w = words(r.lang);
+  const w = titles(r);
   return (
     <div style={{ whiteSpace: "normal" }}>
       {!r.empty && r.table && <Table t={t} table={r.table} />}
@@ -178,7 +182,7 @@ export default function ReportView({ t, report: r, apiUrl, onChange, Table }) {
         <section aria-label={w.dash} style={{ marginTop: 16, display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 8 }}>
           <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>{w.dash}</h4>
           <Filters t={t} w={w} report={r} apiUrl={apiUrl} onChange={onChange} />
-          {!r.empty && <Dashboard t={t} w={w} report={r} />}
+          {r.type === "checklist" ? <ChecklistDashboard t={t} dashboard={r.dashboard} Table={Table} /> : !r.empty && <Dashboard t={t} w={w} report={r} />}
         </section>
       )}
     </div>

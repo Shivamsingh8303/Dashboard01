@@ -6,6 +6,7 @@ import { DEPT_MAP, normDept } from "../departmentSystems.js";
 import { config } from "./config.js";
 import { GUIDE } from "./knowledge.js";
 import { matchName } from "./functions.js";
+import { PROCESSES, processForAi } from "./fmsProcess.js";
 
 const SPREADSHEET_ID = "1vb3cFYqx3GYUDhJK7AZZF8Ty5HFlgcHH0XLZuFKmDuY";
 const RANGE = "'System Details'!A1:BC";
@@ -161,6 +162,7 @@ export const systemDefinitions = [
     limit: { type: "integer", description: `How many rows, 1 to ${config.maxRows}` },
   }),
   def("getSystemDetail", "Status, score, people and activity counts of one FMS, checklist or system.", { name: str("System name, in English letters") }, ["name"]),
+  def("getFmsProcess", "The steps of one FMS: what is done, who does each step, the time allowed and the purpose. Not for scores or pending counts.", { name: str("FMS name, in English letters", { enum: PROCESSES.map((p) => p.name) }) }, ["name"]),
   def("getGuide", "How things work: score formula, how data reaches the master sheet, FMS structure, system stages, employee sheets.", {
     topic: str(Object.entries(GUIDE).map(([k, v]) => `${k}: ${v.about}`).join("; "), { enum: Object.keys(GUIDE) }),
   }, ["topic"]),
@@ -170,6 +172,7 @@ export const isSystemFunction = (name) => systemDefinitions.some((d) => d.name =
 export async function runSystemFunction(getSystems, name, args) {
   const a = args && typeof args === "object" ? args : {};
   if (name === "getGuide") return Object.hasOwn(GUIDE, a.topic) ? { topic: a.topic, guide: GUIDE[a.topic].en } : { error: `Use one of: ${Object.keys(GUIDE).join(", ")}.` };
+  if (name === "getFmsProcess") return processForAi(a.name);
   let data;
   try { data = await getSystems(); } catch { return { error: "The System Details sheet could not be read right now." }; }
   if (name === "getSystemDetail") {
