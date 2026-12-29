@@ -413,8 +413,14 @@ export const motionCss = (t) => `
   /* 3D: light on the top edge, a thick side below, and a soft shadow on the page */
   .lk-kpi-card{--top:${t.bg === "#F5F6F8" ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.18)"};box-shadow:inset 0 2px 0 var(--top),0 5px 0 var(--tone),0 12px 18px -4px var(--glow);transition:transform var(--lk-base) var(--lk-move),box-shadow var(--lk-base) var(--lk-move)}
   .lk-hover{transition:background var(--lk-fast) ease,border-color var(--lk-fast) ease,box-shadow var(--lk-fast) ease,transform var(--lk-fast) ease}
+  /* 3D buttons: they stand on a thick side and go down while pressed or open */
+  .lk-3d{font-family:inherit;--top:${t.bg === "#F5F6F8" ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.18)"};--side:4px;box-shadow:inset 0 1.5px 0 var(--top),0 var(--side) 0 var(--tone),0 9px 12px -3px var(--glow)!important}
+  .lk-3d svg{stroke:var(--tone)}
+  .lk-3d:active,.lk-3d[aria-expanded=true]{--side:1px}
+  @media(prefers-reduced-motion:no-preference){.lk-3d:active,.lk-3d[aria-expanded=true]{transform:translateY(3px)}}
   @media(hover:hover){
-    .lk-hover:hover:enabled{border-color:${t.primary}80!important;box-shadow:0 2px 10px rgba(60,64,67,.16)}
+    .lk-3d:hover:enabled{border-color:var(--tone)!important;filter:brightness(1.04) saturate(1.15)}
+    .lk-hover:not(.lk-3d):hover:enabled{border-color:${t.primary}80!important;box-shadow:0 2px 10px rgba(60,64,67,.16)}
     .lk-kpi-card:hover{box-shadow:inset 0 2px 0 var(--top),0 7px 0 var(--tone),0 24px 30px -6px var(--glow)}
     .lk-nav-item:hover{padding-left:18px!important}
     .lk-nav-item.lk-nav-sub:hover{padding-left:46px!important}
@@ -516,7 +522,7 @@ export const motionCss = (t) => `
   @media(max-width:640px){
     .lk-page{gap:14px}
     /* filters and cards sit two in a row, so the page starts higher up */
-    .lk-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    .lk-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important;row-gap:13px!important}
     .lk-filters>span{grid-column:1/-1}
     .lk-filters>select{min-height:44px}
     .lk-date-button{overflow:hidden}
