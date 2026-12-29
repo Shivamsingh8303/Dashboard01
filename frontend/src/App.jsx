@@ -64,11 +64,13 @@ const SURVEY_URL = (import.meta.env.VITE_SURVEY_URL || "https://script.google.co
 //   }
 // }
 
+let loginToken = ""; // of the person who is logged in; the server checks it for everything an Admin does
+
 async function api(action, payload = {}) {
   try {
     const res = await fetch(`${API_URL}/${action}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(loginToken && { Authorization: `Bearer ${loginToken}` }) },
       body: JSON.stringify(payload),
     });
     const data = await res.json();
@@ -720,22 +722,6 @@ ${motionCss(t)}`}</style>
               {busy && <ButtonSpin />}
               {busy ? "Signing in…" : "Sign in"}
             </button>
-
-            <button onClick={async () => {
-              setBusy(true);
-              const r = await api("loginUser", { loginId: "admin", password: "admin123" });
-              setBusy(false);
-              if (r.ok) onLogin({ ...r.user, token: r.token });
-              else refuse(`Default admin login failed: ${r.error || "unknown error"}. Backend: ${API_URL}`);
-            }} style={{
-              width: "100%", marginTop: 10, padding: "12px",
-              borderRadius: 10, border: `1px solid ${t.border}`, background: "#fff", color: t.text,
-              fontSize: 14, fontWeight: 500, cursor: "pointer", display: "flex", justifyContent: "center",
-              alignItems: "center", gap: 9
-            }}>
-              <svg width="17" height="17" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.2 13.4 17.6 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.5 3-2.2 5.5-4.7 7.2l7.3 5.7c4.3-4 6.8-9.9 6.8-17.4z" /><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-2.9-.8-4.7s.3-3.3.8-4.7l-7.8-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.8l7.8-6.1z" /><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.3-5.7c-2 1.4-4.7 2.3-7.9 2.3-6.4 0-11.8-3.9-13.6-9.8l-7.8 6.1C6.5 42.6 14.6 48 24 48z" /></svg>
-              Quick login as admin
-            </button>
           </>
         ) : (
           <>
@@ -1018,6 +1004,7 @@ export default function App() {
   const refuseForm = (text) => { setAdminMsg(text); shake(adminCard.current); };
   const [adminForm, setAdminForm] = useState(null); // null = closed; {} = add; {...} = edit
   const openCorrection = () => { setCorrection(true); if (!user.token) setUser(null); }; // login first: it can change the task sheet
+  loginToken = user?.token || ""; // before any effect below calls the server
   const isAdmin = user && String(user.role || "").toLowerCase() === "admin";
 
   // ---- Sheet -> MongoDB sync ("Sync Now", Admin only; runs on the server) ----
@@ -1041,7 +1028,7 @@ export default function App() {
   const startSync = async () => {
     if (sync?.running) return;
     if (!window.confirm("Sync now? This reloads all data from the Google Sheet into the dashboard (about 1 minute).")) return;
-    const r = await api("syncSheet", { username: user.username });
+    const r = await api("syncSheet");
     if (!r.ok) { setSyncMsg(r.error || "Sync could not start."); setTimeout(() => setSyncMsg(""), 6000); return; }
     setSync(r.status);
     setSyncMsg(r.alreadyRunning ? "A sync is already running…" : "Sync started…");

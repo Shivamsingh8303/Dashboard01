@@ -42,9 +42,9 @@ STEP 1 — START THE BACKEND
        npm start
 
    You should see: "Backend running on port 3000"
-   On first run it creates a default login:
+   With no users yet, set ADMIN_PASSWORD in .env first. It then creates:
        username: admin
-       password: admin123
+       password: the ADMIN_PASSWORD you chose
 
    Leave this terminal open.
 
@@ -66,7 +66,7 @@ STEP 2 — START THE DASHBOARD
 
 5. Log in with:
        username: admin
-       password: admin123
+       password: the ADMIN_PASSWORD you chose
 
 =====================================================================
 IMPORTANT — IF TABLES ARE EMPTY AFTER LOGIN

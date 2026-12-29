@@ -26,9 +26,9 @@ Replace USER and PASS with your Atlas database user + password.
 npm start
 ```
 You should see: "Backend running on port 3000"
-On first run it creates a default admin:
+With no users yet, set `ADMIN_PASSWORD` in `.env` first. It then creates:
   username: admin
-  password: admin123
+  password: the ADMIN_PASSWORD you chose
 
 ## 4. Point the React app at this backend
 In your React project, create a file `.env` with:
@@ -39,8 +39,10 @@ Then restart your React dev server.
 
 ## Endpoints (all POST, JSON)
 - /getData        -> { ok, rows: [...] }   (feeds the whole dashboard)
-- /loginUser      -> { ok, user }
+- /loginUser      -> { ok, user, token }
 - /registerUser   -> { ok }
+
+These need `Authorization: Bearer <token>` of an active Admin (also /syncSheet):
 - /listUsers      -> { ok, users }
 - /createUser     -> { ok }
 - /updateUser     -> { ok }
