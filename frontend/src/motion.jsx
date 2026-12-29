@@ -45,12 +45,13 @@ export function CountUp({ value }) {
   useEffect(() => {
     const start = from.current;
     if (!Number.isFinite(target) || calm() || start === target || document.hidden) { from.current = target || 0; setNow(null); return; }
-    let id, t0;
+    let id, t0, drawn = 0;
     const step = (ts) => {
       t0 ??= ts;
       const p = Math.min(1, (ts - t0) / SPEED.count), v = start + (target - start) * (1 - (1 - p) ** 3);
       from.current = v;
-      if (p < 1) { setNow(v); id = requestAnimationFrame(step); } else { from.current = target; setNow(null); }
+      if (p < 1) { if (ts - drawn >= 48) { drawn = ts; setNow(v); } id = requestAnimationFrame(step); } // 20 steps a second look the same and keep a table of these smooth on a phone
+      else { from.current = target; setNow(null); }
     };
     id = requestAnimationFrame(step);
     const settle = setTimeout(() => { cancelAnimationFrame(id); from.current = target; setNow(null); }, SPEED.count + 500); // a paused tab never keeps a half-way number
