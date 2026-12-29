@@ -381,6 +381,8 @@ export const motionCss = (t) => `
   .lk-frame-wait{position:absolute;inset:56px 0 auto;display:flex;align-items:center;justify-content:center;gap:14px;color:${t.sub};font-size:14px}
   .lk-frame{position:relative;display:block;width:100%;height:100%;border:none;opacity:0;transition:opacity var(--lk-slow) ease-out}
   .lk-frame.ready{opacity:1}
+  .lk-over{animation:lkPage var(--lk-base) var(--lk-ease) backwards}
+  .lk-over.closing{pointer-events:none;animation:lkFadeOut var(--lk-fast) ease-in both}
   @keyframes lkToast{from{opacity:0;transform:translate(-50%,16px)}}
   @keyframes lkToastOut{to{opacity:0;transform:translate(-50%,8px)}}
   .lk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1100;box-sizing:border-box;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:10px;background:#202124;color:#fff;font:400 13.5px/1.4 'Inter',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:lkToast var(--lk-base) var(--lk-ease)}

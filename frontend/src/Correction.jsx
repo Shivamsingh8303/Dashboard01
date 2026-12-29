@@ -2,6 +2,7 @@
 // It stays loaded after closing, so a half-filled form is still there when it is opened again.
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Wrench } from "lucide-react";
+import { SPEED, calm } from "./motion";
 
 export function CorrectionCard({ onOpen }) {
   return (
@@ -38,18 +39,24 @@ export function CorrectionPage({ t, apiUrl, token, open, onClose, onExpired }) {
     return () => { removeEventListener("popstate", pop); removeEventListener("keydown", key); document.body.style.overflow = scroll; before?.focus?.(); };
   }, [open]);
 
+  const [shown, setShown] = useState(open); // stays a moment longer than `open`, so the page can fade out
+  useEffect(() => {
+    const id = setTimeout(() => setShown(open), open || calm() ? 0 : SPEED.fast);
+    return () => clearTimeout(id);
+  }, [open]);
+
   if (!used) return null;
   const btn = { display: "inline-flex", alignItems: "center", gap: 7, minHeight: 44, padding: "0 12px", border: "none", borderRadius: 10, background: "transparent", color: t.text, fontSize: 14, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", textDecoration: "none" };
   return (
-    <div role="dialog" aria-modal="true" aria-label="Correction" style={{ position: "fixed", inset: 0, zIndex: 1000, display: open ? "flex" : "none", flexDirection: "column", background: t.bg, color: t.text }}>
+    <div role="dialog" aria-modal="true" aria-label="Correction" className={open ? "lk-over" : "lk-over closing"} style={{ position: "fixed", inset: 0, zIndex: 1000, display: open || shown ? "flex" : "none", flexDirection: "column", background: t.bg, color: t.text }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "calc(4px + env(safe-area-inset-top)) 8px 4px", background: t.card, borderBottom: `1px solid ${t.border}` }}>
         <button ref={back} onClick={() => history.back()} style={btn}><ArrowLeft size={18} /> Dashboard</button>
         <span style={{ flex: 1, textAlign: "center", fontSize: 15, fontWeight: 600 }}>Correction</span>
         <span style={{ width: 118 }} />
       </div>
       <div style={{ position: "relative", flex: 1, minHeight: 0 }}>
-        {loading && <p role="status" style={{ position: "absolute", inset: "40px 0 auto", margin: 0, textAlign: "center", color: t.sub, fontSize: 14 }}>Opening the requests…</p>}
-        <iframe src="/correction.html" title="Correction requests" onLoad={() => setLoading(false)} style={{ position: "relative", display: "block", width: "100%", height: "100%", border: "none" }} />
+        {loading && <div role="status" className="lk-frame-wait"><span className="lk-spinner" /> Opening the requests…</div>}
+        <iframe src="/correction.html" title="Correction requests" onLoad={() => setLoading(false)} className={loading ? "lk-frame" : "lk-frame ready"} />
       </div>
     </div>
   );
