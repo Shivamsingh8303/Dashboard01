@@ -244,10 +244,29 @@ export function Frame({ src, title, t }) {
   );
 }
 
+// "No": a short shake of a form that was refused.
+export const shake = (el) => {
+  if (!calm()) el?.animate({ transform: [0, -8, 7, -5, 3, 0].map((x) => `translateX(${x}px)`) }, { duration: SPEED.slow, easing: "ease-out" });
+};
+
+// Glides to its new height when `on` changes, for a form that is swapped for a longer or shorter one.
+export class SmoothHeight extends Component {
+  box = createRef();
+  getSnapshotBeforeUpdate(prev) { return prev.on === this.props.on || calm() ? null : this.box.current.offsetHeight; }
+  componentDidUpdate(_, __, before) {
+    if (before == null) return;
+    this.box.current.animate({ height: [`${before}px`, `${this.box.current.offsetHeight}px`], overflow: ["hidden", "hidden"] }, { duration: SPEED.base, easing: EASE.move });
+  }
+  render() { return <div ref={this.box}>{this.props.children}</div>; }
+}
+
+// The little wheel inside a button that is working. It takes the colour of the button's text.
+export const ButtonSpin = () => <span className="lk-spinner small" aria-hidden="true" />;
+
 // A short message at the bottom of the screen. "" closes it. It sits in <body>, because the blurred header would hold it inside itself.
-export function Toast({ text, bad = false }) {
+export function Toast({ text, bad = false, good = false }) { // `good` is green and comes from the top
   return createPortal(
-    <Reveal open={!!text}><div role="status" className={bad ? "lk-toast bad" : "lk-toast"}>{text}</div></Reveal>,
+    <Reveal open={!!text}><div role="status" className={`lk-toast${bad ? " bad" : ""}${good ? " good" : ""}`}>{text}</div></Reveal>,
     document.body,
   );
 }
@@ -289,6 +308,10 @@ export const motionCss = (t) => `
   @keyframes lkBack{from{opacity:0;transform:translateX(-16px)}}
   @keyframes lkSlideIn{from{opacity:0;transform:translateX(-14px)}}
   .lk-spinner{width:34px;height:34px;flex:none;border:3px solid ${t.border};border-top-color:${t.primary};border-radius:50%;animation:lkSpin .7s linear infinite}
+  .lk-spinner.small{width:16px;height:16px;border-width:2px;border-color:currentColor;border-top-color:transparent}
+  .lk-modal-backdrop{animation:lkFade var(--lk-base) ease-out backwards}
+  .lk-admin-modal{animation:lkPage var(--lk-base) var(--lk-ease) backwards}
+  .lk-closing .lk-modal-backdrop{animation:lkFadeOut var(--lk-fast) ease-in both}
   .lk-skeleton{position:relative;overflow:hidden;border-radius:16px;background:${t.track}}
   .lk-skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,${t.card}99,transparent);animation:lkShine 1.4s ease-in-out infinite}
 
@@ -362,10 +385,11 @@ export const motionCss = (t) => `
   @keyframes lkToastOut{to{opacity:0;transform:translate(-50%,8px)}}
   .lk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1100;box-sizing:border-box;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:10px;background:#202124;color:#fff;font:400 13.5px/1.4 'Inter',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:lkToast var(--lk-base) var(--lk-ease)}
   .lk-toast.bad{background:${t.danger}}
+  .lk-toast.good{top:22px;bottom:auto;width:max-content;height:max-content;padding:12px 20px;background:#1E8E3E;font-weight:500;box-shadow:0 8px 24px rgba(30,142,62,.35)}
   .lk-closing .lk-toast{animation:lkToastOut var(--lk-fast) ease-in both}
   .lk-reveal .lk-back-top{animation:lkPopScale var(--lk-base) var(--lk-ease) backwards}
   .lk-reveal.lk-closing .lk-back-top{animation:lkPopOut var(--lk-fast) ease-in both}
-  @media(max-width:640px){.lk-toast{bottom:84px;width:max-content}}
+  @media(max-width:640px){.lk-toast:not(.good){bottom:84px;width:max-content}}
 
   /* summary cards */
   @keyframes lkDeal{0%{opacity:0;transform:perspective(900px) translate(var(--dx,0),var(--dy,0)) scale(.08) rotateZ(-40deg) rotateY(180deg)}25%{opacity:1}70%{transform:perspective(900px) translate(0,0) scale(1.05) rotateZ(2deg) rotateY(-12deg)}100%{transform:perspective(900px) translate(0,0) scale(1) rotateZ(0) rotateY(0)}}

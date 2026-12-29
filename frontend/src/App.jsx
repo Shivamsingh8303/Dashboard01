@@ -5,7 +5,7 @@ import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
-import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, LoadingPage, switchTheme, motionCss, calmCss, chartMotion } from "./motion";
+import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, SmoothHeight, ButtonSpin, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
@@ -518,6 +518,14 @@ function LoginPage({ onLogin, onBack }) {
   const [mode, setMode] = useState("login"); // login | signup
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [turn, setTurn] = useState(""); // which side the other form slides in from
+  const card = useRef(null);
+  const go = (m) => { setMode(m); setTurn(m === "signup" ? "next" : "back"); };
+  const refuse = (text) => {
+    setErr(text); shake(card.current);
+    // On a phone the message can be above the screen when the button is pressed.
+    setTimeout(() => card.current?.querySelector("[role=alert]")?.scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" }), SPEED.base);
+  };
   const [toast, setToast] = useState("");
   const [showPw, setShowPw] = useState(false);
 
@@ -535,17 +543,17 @@ function LoginPage({ onLogin, onBack }) {
     const r = await api("loginUser", { loginId: loginId.trim(), password: loginPw });
     setBusy(false);
     if (r.ok) onLogin({ ...r.user, token: r.token });
-    else setErr(r.error || "Invalid credentials.");
+    else refuse(r.error || "Invalid credentials.");
   };
 
   const doSignup = async () => {
     setErr("");
-    if (!su.fullName.trim()) return setErr("Full name is required.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(su.email)) return setErr("Enter a valid email address.");
-    if (!/^\d{10}$/.test(su.mobile)) return setErr("Mobile must be 10 digits.");
-    if (su.username.trim().length < 3) return setErr("Username must be at least 3 characters.");
-    if (pwStrength(su.password) < 2) return setErr("Password too weak. Add length, numbers, or symbols.");
-    if (su.password !== su.confirm) return setErr("Passwords do not match.");
+    if (!su.fullName.trim()) return refuse("Full name is required.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(su.email)) return refuse("Enter a valid email address.");
+    if (!/^\d{10}$/.test(su.mobile)) return refuse("Mobile must be 10 digits.");
+    if (su.username.trim().length < 3) return refuse("Username must be at least 3 characters.");
+    if (pwStrength(su.password) < 2) return refuse("Password too weak. Add length, numbers, or symbols.");
+    if (su.password !== su.confirm) return refuse("Passwords do not match.");
 
     setBusy(true);
     const r = await api("registerUser", {
@@ -555,12 +563,12 @@ function LoginPage({ onLogin, onBack }) {
     setBusy(false);
     if (r.ok) {
       setToast(`Account created! You can sign in now.`);
-      setMode("login");
+      go("login");
       setLoginId(su.username.trim());
       setSu({ fullName: "", email: "", mobile: "", username: "", password: "", confirm: "" });
       setTimeout(() => setToast(""), 4000);
     } else {
-      setErr(r.error || "Registration failed.");
+      refuse(r.error || "Registration failed.");
     }
   };
 
@@ -582,11 +590,12 @@ function LoginPage({ onLogin, onBack }) {
       padding: 20, WebkitFontSmoothing: "antialiased"
     }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-        @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-        @keyframes spin{to{transform:rotate(360deg)}}
-        .lk-login input{transition:border-color .2s, box-shadow .2s}
+        body{margin:0}
+        .lk-login input{transition:border-color var(--lk-fast), box-shadow var(--lk-fast)}
         .lk-login input:focus{outline:none;border-color:#1A73E8!important;box-shadow:0 0 0 3px rgba(26,115,232,.2)!important}
-        .lk-login button{transition:transform .12s, background .2s, box-shadow .2s}
+        .lk-login{animation:lkPage var(--lk-slow) var(--lk-ease) backwards}
+        .lk-login button{transition:transform var(--lk-fast), background var(--lk-fast), color var(--lk-fast), opacity var(--lk-fast)}
+        .lk-login button:disabled{opacity:.85}
         .lk-login button:active{transform:scale(.98)}
         /* Tablet */
         @media(max-width:768px){
@@ -614,23 +623,14 @@ function LoginPage({ onLogin, onBack }) {
           .lk-login button{min-height:44px}
         }
         @media(max-width:360px){.lk-login{padding:20px 14px!important}}
-${calmCss}`}</style>
+${motionCss(t)}`}</style>
 
-      {toast && (
-        <div style={{
-          position: "fixed", top: 22, left: "50%", transform: "translateX(-50%)",
-          background: "#1E8E3E", color: "#fff", padding: "12px 20px", borderRadius: 10,
-          boxShadow: "0 8px 24px rgba(30,142,62,.35)", fontSize: 13.5, fontWeight: 500, zIndex: 100,
-          display: "flex", alignItems: "center", gap: 9, animation: "rise .3s both"
-        }}>
-          <Check size={17} /> {toast}
-        </div>
-      )}
+      <Toast good text={toast && <span style={{ display: "flex", alignItems: "center", gap: 9 }}><Check size={17} /> {toast}</span>} />
 
-      <div className="lk-login" style={{
+      <div className="lk-login" ref={card} style={{
         width: "100%", maxWidth: 420, background: "#fff", borderRadius: 20,
         border: `1px solid ${t.border}`, boxShadow: "0 24px 60px rgba(60,64,67,.16), 0 4px 16px rgba(60,64,67,.08)",
-        padding: "36px 34px", animation: "rise .45s cubic-bezier(.4,0,.2,1) both"
+        padding: "36px 34px"
       }}>
         {onBack && (
           <button onClick={onBack} title="Back to the dashboard (view only)" style={{
@@ -650,13 +650,17 @@ ${calmCss}`}</style>
         </p>
 
         {/* Mode toggle */}
-        <div style={{ display: "flex", background: "#F1F3F4", borderRadius: 10, padding: 4, marginBottom: 20 }}>
+        <div style={{ position: "relative", display: "flex", background: "#F1F3F4", borderRadius: 10, padding: 4, marginBottom: 20 }}>
+          <span aria-hidden="true" style={{
+            position: "absolute", top: 4, bottom: 4, left: 4, width: "calc(50% - 4px)", borderRadius: 7, background: "#fff",
+            boxShadow: "0 1px 3px rgba(60,64,67,.18)", transform: mode === "signup" ? "translateX(100%)" : "none",
+            transition: "transform var(--lk-base) var(--lk-move)"
+          }} />
           {["login", "signup"].map((m) => (
-            <button key={m} onClick={() => { setMode(m); setErr(""); }} style={{
-              flex: 1, padding: "8px",
+            <button key={m} onClick={() => { go(m); setErr(""); }} style={{
+              position: "relative", flex: 1, padding: "8px",
               border: "none", borderRadius: 7, cursor: "pointer", fontSize: 13.5, fontWeight: 600,
-              background: mode === m ? "#fff" : "transparent", color: mode === m ? t.primary : t.sub,
-              boxShadow: mode === m ? "0 1px 3px rgba(60,64,67,.18)" : "none", transition: ".15s"
+              background: "transparent", color: mode === m ? t.primary : t.sub
             }}>
               {m === "login" ? "Sign In" : "Sign Up"}
             </button>
@@ -664,13 +668,15 @@ ${calmCss}`}</style>
 
         </div>
 
-        {err && (
-          <div style={{
+        <Expand open={!!err}>
+          <div role="alert" style={{ scrollMarginTop: 90,
             background: `${t.danger}14`, color: t.danger, fontSize: 12.5,
             padding: "9px 12px", borderRadius: 8, marginBottom: 14
           }}>{err}</div>
-        )}
+        </Expand>
 
+        <SmoothHeight on={mode}>
+        <div key={mode} className={`lk-days ${turn}`}>
         {mode === "login" ? (
           <>
             <LoginLabel t={t}>Username or Email</LoginLabel>
@@ -711,10 +717,7 @@ ${calmCss}`}</style>
               fontWeight: 600, cursor: busy ? "wait" : "pointer", display: "flex", justifyContent: "center",
               alignItems: "center", gap: 9
             }}>
-              {busy && <span style={{
-                width: 16, height: 16, border: "2px solid rgba(255,255,255,.4)",
-                borderTopColor: "#fff", borderRadius: "50%", animation: "spin .7s linear infinite"
-              }} />}
+              {busy && <ButtonSpin />}
               {busy ? "Signing in…" : "Sign in"}
             </button>
 
@@ -723,7 +726,7 @@ ${calmCss}`}</style>
               const r = await api("loginUser", { loginId: "admin", password: "admin123" });
               setBusy(false);
               if (r.ok) onLogin({ ...r.user, token: r.token });
-              else setErr(`Default admin login failed: ${r.error || "unknown error"}. Backend: ${API_URL}`);
+              else refuse(`Default admin login failed: ${r.error || "unknown error"}. Backend: ${API_URL}`);
             }} style={{
               width: "100%", marginTop: 10, padding: "12px",
               borderRadius: 10, border: `1px solid ${t.border}`, background: "#fff", color: t.text,
@@ -765,19 +768,19 @@ ${calmCss}`}</style>
                 {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
             </div>
-            {su.password && (
+            <Expand open={!!su.password}>
               <div style={{ margin: "0 0 12px" }}>
                 <div style={{ display: "flex", gap: 4, marginBottom: 4 }}>
                   {[0, 1, 2, 3].map((i) => (
                     <div key={i} style={{
                       flex: 1, height: 4, borderRadius: 4,
-                      background: i < strength ? strengthColor : "#E8EAED"
+                      background: i < strength ? strengthColor : "#E8EAED", transition: "background var(--lk-base)"
                     }} />
                   ))}
                 </div>
                 <span style={{ fontSize: 11, color: strengthColor, fontWeight: 600 }}>{strengthLabel}</span>
               </div>
-            )}
+            </Expand>
             <LoginLabel t={t}>Confirm Password</LoginLabel>
             <LoginWrap icon={Lock} t={t}>
               <input value={su.confirm} type={showPw ? "text" : "password"}
@@ -790,10 +793,7 @@ ${calmCss}`}</style>
                 borderRadius: 10, background: t.primary, color: t.onPrimary, fontSize: 14.5, fontWeight: 600,
                 cursor: busy ? "wait" : "pointer", display: "flex", justifyContent: "center", alignItems: "center", gap: 9
               }}>
-                {busy && <span style={{
-                  width: 16, height: 16, border: "2px solid rgba(255,255,255,.4)",
-                  borderTopColor: "#fff", borderRadius: "50%", animation: "spin .7s linear infinite"
-                }} />}
+                {busy && <ButtonSpin />}
                 {busy ? "Creating…" : "Register"}
               </button>
               <button onClick={() => setSu({ fullName: "", email: "", mobile: "", username: "", password: "", confirm: "" })}
@@ -806,7 +806,7 @@ ${calmCss}`}</style>
             </div>
             <p style={{ textAlign: "center", fontSize: 12.5, color: t.sub, marginTop: 16 }}>
               Already have an account?{" "}
-              <button onClick={() => { setMode("login"); setErr(""); }} style={{
+              <button onClick={() => { go("login"); setErr(""); }} style={{
                 border: "none",
                 background: "transparent", color: t.primary, fontWeight: 600, cursor: "pointer"
               }}>Sign in</button>
@@ -815,6 +815,8 @@ ${calmCss}`}</style>
           </>
 
         )}
+        </div>
+        </SmoothHeight>
         <div style={{ textAlign: "center", marginTop: 18, fontSize: 12, color: t.sub }}>
           Made by <b style={{ color: t.primary }}>Shivam Sengar</b>
         </div>
@@ -1012,6 +1014,8 @@ export default function App() {
   const [adminUsers, setAdminUsers] = useState([]);
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminMsg, setAdminMsg] = useState("");
+  const adminCard = useRef(null);
+  const refuseForm = (text) => { setAdminMsg(text); shake(adminCard.current); };
   const [adminForm, setAdminForm] = useState(null); // null = closed; {} = add; {...} = edit
   const openCorrection = () => { setCorrection(true); if (!user.token) setUser(null); }; // login first: it can change the task sheet
   const isAdmin = user && String(user.role || "").toLowerCase() === "admin";
@@ -1065,7 +1069,7 @@ export default function App() {
 
   const saveUser = async () => {
     const f = adminForm;
-    if (!f.fullName.trim() || !f.username.trim()) { setAdminMsg("Full name and username are required"); return; }
+    if (!f.fullName.trim() || !f.username.trim()) { refuseForm("Full name and username are required"); return; }
     setAdminBusy(true);
     const action = f._edit ? "updateUser" : "createUser";
     const payload = {
@@ -1075,7 +1079,7 @@ export default function App() {
     if (f.password) payload.password = f.password;
     const r = await api(action, payload);
     if (r.ok) { setAdminMsg(f._edit ? `${f.username} updated` : `${f.username} created`); setAdminForm(null); loadUsers(); }
-    else { setAdminMsg(r.error || "Save failed"); setAdminBusy(false); }
+    else { refuseForm(r.error || "Save failed"); setAdminBusy(false); }
   };
 
   const blockUser = async (u) => {
@@ -1532,7 +1536,6 @@ export default function App() {
     }}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-        @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
         *{box-sizing:border-box}
         html,body,#root{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden}
         input,button{font-family:inherit}
@@ -2643,7 +2646,7 @@ ${motionCss(t)}`}</style>
                 title={<div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", width: "100%", justifyContent: "space-between" }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Settings size={16} color={t.primary} /> User Management · {adminUsers.length} users</span>
                   <div style={{ display: "flex", gap: 8 }}>
-                    <button onClick={() => setAdminForm({ ...blankForm })} disabled={adminBusy} style={{
+                    <button onClick={() => { setAdminMsg(""); setAdminForm({ ...blankForm }); }} disabled={adminBusy} style={{
                       display: "flex", alignItems: "center", gap: 6,
                       padding: "7px 14px", borderRadius: 20, border: "none", background: t.primary,
                       color: t.onPrimary, fontSize: 12.5, fontWeight: 600, cursor: adminBusy ? "wait" : "pointer"
@@ -2659,12 +2662,12 @@ ${motionCss(t)}`}</style>
                     </button>
                   </div>
                 </div>}>
-                {adminMsg && (
-                  <div style={{
+                <Expand open={!!adminMsg && !adminForm}>
+                  <div role="status" style={{
                     margin: "0 0 14px", padding: "9px 14px", borderRadius: 8, fontSize: 12.5,
                     background: `${t.primary}14`, color: t.primary
                   }}>{adminMsg}</div>
-                )}
+                </Expand>
                 <div className="lk-scroll" style={{ overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                     <thead><tr>
@@ -2710,11 +2713,11 @@ ${motionCss(t)}`}</style>
                             </td>
                             <td style={{ padding: "10px 12px" }}>
                               <div style={{ display: "flex", gap: 8 }}>
-                                <button onClick={() => setAdminForm({
+                                <button onClick={() => { setAdminMsg(""); setAdminForm({
                                   fullName: u.fullName || "", email: u.email || "",
                                   mobile: u.mobile || "", username: u.username, password: "", role: u.role || "Employee",
                                   status: u.status || "Active", _edit: true
-                                })} disabled={adminBusy} title="Edit"
+                                }); }} disabled={adminBusy} title="Edit"
                                   style={{
                                     display: "flex", alignItems: "center", gap: 5, padding: "6px 11px", borderRadius: 8,
                                     border: "none", cursor: adminBusy ? "wait" : "pointer", fontSize: 12, fontWeight: 600,
@@ -2753,14 +2756,14 @@ ${motionCss(t)}`}</style>
                 </div>
               </Panel>
 
-              {adminForm && (
+              <Reveal open={!!adminForm}>{adminForm && (
                 <div className="lk-modal-backdrop" onClick={() => setAdminForm(null)} style={{
                   position: "fixed", inset: 0, zIndex: 80,
                   background: "rgba(0,0,0,.45)", backdropFilter: "blur(2px)", display: "grid", placeItems: "center", padding: 20
                 }}>
-                  <div className="lk-admin-modal" onClick={(e) => e.stopPropagation()} style={{
+                  <div className="lk-admin-modal" ref={adminCard} role="dialog" aria-modal="true" aria-label={adminForm._edit ? "Edit User" : "Add User"} onClick={(e) => e.stopPropagation()} style={{
                     width: "100%", maxWidth: 460, background: t.card,
-                    border: `1px solid ${t.border}`, borderRadius: 16, padding: 24, animation: "rise .2s both",
+                    border: `1px solid ${t.border}`, borderRadius: 16, padding: 24,
                     boxShadow: "0 24px 60px rgba(60,64,67,.3)"
                   }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
@@ -2800,6 +2803,9 @@ ${motionCss(t)}`}</style>
                         </select>
                       </div>
                     </div>
+                    <Expand open={!!adminMsg}>
+                      <div role="alert" style={{ marginBottom: 14, padding: "9px 12px", borderRadius: 8, fontSize: 12.5, background: `${t.danger}14`, color: t.danger }}>{adminMsg}</div>
+                    </Expand>
                     <div className="lk-modal-actions" style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
                       <button onClick={() => setAdminForm(null)} style={{
                         padding: "10px 18px", borderRadius: 9,
@@ -2807,14 +2813,15 @@ ${motionCss(t)}`}</style>
                       }}>Cancel</button>
                       <button onClick={saveUser} disabled={adminBusy} style={{
                         padding: "10px 22px", borderRadius: 9,
-                        border: "none", background: t.primary, color: t.onPrimary, fontSize: 14, fontWeight: 600, cursor: adminBusy ? "wait" : "pointer"
+                        border: "none", background: t.primary, color: t.onPrimary, fontSize: 14, fontWeight: 600, cursor: adminBusy ? "wait" : "pointer",
+                        display: "inline-flex", alignItems: "center", gap: 8
                       }}>
-                        {adminBusy ? "Saving…" : (adminForm._edit ? "Save Changes" : "Create User")}
+                        {adminBusy && <ButtonSpin />}{adminBusy ? "Saving…" : (adminForm._edit ? "Save Changes" : "Create User")}
                       </button>
                     </div>
                   </div>
                 </div>
-              )}
+              )}</Reveal>
             </>
           )}
           </div>
