@@ -159,10 +159,16 @@ function pendingBg(p, max) {
 /* ----------------------------------------------------------------
    SMALL UI PRIMITIVES
 ----------------------------------------------------------------- */
-function KpiCard({ t, icon: Icon, label, value, valueColor, ragLabel }) {
+// Overview card colours: [light theme, dark theme]. The Average Score card takes the colour of its band instead.
+const CARD_COLORS = {
+  blue: ["#1A73E8", "#8AB4F8"], green: ["#188038", "#81C995"], red: ["#D93025", "#F28B82"], purple: ["#8430CE", "#C58AF9"],
+  teal: ["#00796B", "#4DD0C1"], orange: ["#C5570B", "#FCAD70"], indigo: ["#3F51B5", "#A3B1FF"],
+};
+function KpiCard({ t, icon: Icon, label, value, valueColor, ragLabel, color }) {
+  const tone = color ? CARD_COLORS[color][t === TOKENS.dark ? 1 : 0] : valueColor || t.primary;
   return (
     <div className="lk-kpi-card" style={{
-      background: t.card, border: `1px solid ${t.border}`, borderRadius: 16,
+      background: `linear-gradient(135deg, ${tone}2E, ${tone}14), ${t.card}`, border: `1px solid ${tone}4D`, borderRadius: 16,
       padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10,
       cursor: "default",
     }}>
@@ -170,7 +176,7 @@ function KpiCard({ t, icon: Icon, label, value, valueColor, ragLabel }) {
         <span style={{ fontSize: 12.5, color: t.header, fontWeight: 500, letterSpacing: ".1px" }}>{label}</span>
         <div className="lk-kpi-icon" style={{
           width: 36, height: 36, borderRadius: 10, display: "grid", placeItems: "center",
-          background: `linear-gradient(135deg, ${t.primary}1F, ${t.primary}10)`, color: t.primary
+          background: tone, color: t.onPrimary
         }}>
           <Icon size={18} />
         </div>
@@ -2104,15 +2110,15 @@ ${motionCss(t)}`}</style>
           }}>
           {/* KPI GRID */}
           <CardDeck title="Overview" hint="Tap to see all 8 numbers">
-            <KpiCard t={t} icon={Users} label="Total Employees" value={fmt(kpis.total)} />
-            <KpiCard t={t} icon={UserCheck} label="Active Employees" value={fmt(kpis.active)} />
-            <KpiCard t={t} icon={UserX} label="Inactive Employees" value={fmt(kpis.inactive)} />
-            <KpiCard t={t} icon={Activity} label="Total Activities" value={fmt(kpis.planned)} />
-            <KpiCard t={t} icon={CheckCircle2} label="Completed Activities" value={fmt(kpis.actual)} />
-            <KpiCard t={t} icon={Clock} label="Pending Activities" value={fmt(kpis.pending)} />
+            <KpiCard t={t} icon={Users} label="Total Employees" color="blue" value={fmt(kpis.total)} />
+            <KpiCard t={t} icon={UserCheck} label="Active Employees" color="green" value={fmt(kpis.active)} />
+            <KpiCard t={t} icon={UserX} label="Inactive Employees" color="red" value={fmt(kpis.inactive)} />
+            <KpiCard t={t} icon={Activity} label="Total Activities" color="purple" value={fmt(kpis.planned)} />
+            <KpiCard t={t} icon={CheckCircle2} label="Completed Activities" color="teal" value={fmt(kpis.actual)} />
+            <KpiCard t={t} icon={Clock} label="Pending Activities" color="orange" value={fmt(kpis.pending)} />
             <KpiCard t={t} icon={Award} label="Average Score" value={kpis.avg}
               valueColor={scoreColor(parseFloat(kpis.avg))} ragLabel={ragBand(parseFloat(kpis.avg)).label} />
-            <KpiCard t={t} icon={TrendingUp} label="Completion Rate" value={`${kpis.completion}%`} />
+            <KpiCard t={t} icon={TrendingUp} label="Completion Rate" color="indigo" value={`${kpis.completion}%`} />
           </CardDeck>
           <CorrectionCard onOpen={openCorrection} />
 
