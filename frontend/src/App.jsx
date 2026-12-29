@@ -540,7 +540,7 @@ function LoginPage({ onLogin, onBack }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [turn, setTurn] = useState(""); // which side the other form slides in from
-  const card = useRef(null);
+  const card = useRef(null), pwBox = useRef(null);
   const go = (m) => { setMode(m); setTurn(m === "signup" ? "next" : "back"); };
   const refuse = (text) => {
     setErr(text); shake(card.current);
@@ -704,12 +704,12 @@ ${motionCss(t)}`}</style>
             <LoginWrap icon={User} t={t}>
               <input value={loginId} onChange={(e) => setLoginId(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && doLogin()}
-                placeholder="username or you@company.com" style={field} />
+                name="username" autoComplete="username" placeholder="username or you@company.com" style={field} />
             </LoginWrap>
             <LoginLabel t={t}>Password</LoginLabel>
             <div style={{ position: "relative", margin: "6px 0 8px" }}>
               <Lock size={17} color={t.sub} style={{ position: "absolute", left: 14, top: 13 }} />
-              <input value={loginPw} type={showPw ? "text" : "password"}
+              <input ref={pwBox} name="password" autoComplete="current-password" value={loginPw} type={showPw ? "text" : "password"}
                 onChange={(e) => setLoginPw(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && doLogin()}
                 placeholder="••••••••" style={field} />
@@ -740,6 +740,13 @@ ${motionCss(t)}`}</style>
             }}>
               {busy && <ButtonSpin />}
               {busy ? "Signing in…" : "Sign in"}
+            </button>
+            {/* Fills in the username only. The password is never in the code: this repository and the site are public. */}
+            <button className="lk-hover" onClick={() => { setErr(""); if (loginId.trim() !== "admin") { setLoginId("admin"); setLoginPw(""); } pwBox.current?.focus(); }} disabled={busy} style={{
+              width: "100%", marginTop: 10, padding: "12px", border: `1px solid ${t.border}`, borderRadius: 10, background: t.card, color: t.text,
+              fontSize: 14, fontWeight: 600, cursor: "pointer", display: "flex", justifyContent: "center", alignItems: "center", gap: 9
+            }}>
+              <Lock size={16} color={t.primary} /> Login as Admin
             </button>
           </>
         ) : (
