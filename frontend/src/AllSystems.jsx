@@ -1,8 +1,8 @@
-// "All Systems": Checklist, FMS, PMS and other systems. Choose a type, then a system; it opens in its own tab.
-// The work (done, date, name of a stage) is done in the system itself, with the person's own Google login and rights.
+// "All Systems": Checklist, FMS, PMS and other systems. Choose a type, then a system.
+// A Google Sheet opens inside the dashboard (WorkPage.jsx); AppSheet and Looker systems open in their own tab.
 // List and links come from the System Details sheet, the same data as on Department Score.
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BarChart3, ClipboardCheck, ExternalLink, Gauge, LayoutGrid, Search, Workflow } from "lucide-react";
+import { ArrowLeft, BarChart3, ChevronRight, ClipboardCheck, ExternalLink, Gauge, LayoutGrid, Search, Workflow } from "lucide-react";
 import { Bones } from "./motion";
 import { allSystems, loadSystems } from "./DepartmentSystems";
 
@@ -19,7 +19,7 @@ const typesOf = (s) => {
   return hits.length ? hits : ["Other"];
 };
 
-export default function AllSystems({ t, api }) {
+export default function AllSystems({ t, api, onOpen }) {
   const [list, setList] = useState(null), [error, setError] = useState("");
   const [type, setType] = useState(""), [q, setQ] = useState("");
   const load = () => { setError(""); loadSystems(api).then((r) => setList(allSystems(r.groups))).catch((e) => setError(e.message)); };
@@ -77,15 +77,15 @@ export default function AllSystems({ t, api }) {
               <h3 style={{ margin: "0 0 9px", fontSize: 12.5, fontWeight: 700, color: t.header }}>{dept} · {systems.length}</h3>
               <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,290px),1fr))" }}>
                 {systems.map((s, i) => {
-                  const Icon = TYPES.find((x) => x.id === (type || typesOf(s)[0])).icon, link = s.fileUrl;
+                  const Icon = TYPES.find((x) => x.id === (type || typesOf(s)[0])).icon, link = s.fileUrl, inside = /\/spreadsheets\/d\//.test(link || "");
                   return (
                     <div key={`${s.name}-${i}`} style={{ display: "flex", border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
-                      <a className="lk-sys" href={link || undefined} target="_blank" rel="noopener noreferrer" style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: "11px 13px", color: t.text, textDecoration: "none" }}>
+                      <a className="lk-sys" href={link || undefined} target="_blank" rel="noopener noreferrer" onClick={(e) => { if (inside) { e.preventDefault(); onOpen(s); } }} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: "11px 13px", color: t.text, textDecoration: "none" }}>
                         <span style={badge}><Icon size={19} /></span>
                         <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, overflowWrap: "anywhere" }}>
                           {s.name}{!link && <span style={{ display: "block", fontSize: 12, fontWeight: 400, color: t.sub }}>No link in the sheet</span>}
                         </span>
-                        {link && <ExternalLink size={15} color={t.sub} aria-label="opens in a new tab" />}
+                        {link && (inside ? <ChevronRight size={17} color={t.sub} aria-hidden="true" /> : <ExternalLink size={15} color={t.sub} aria-label="opens in a new tab" />)}
                       </a>
                       {s.dashboardUrl && (
                         <a className="lk-sys" href={s.dashboardUrl} target="_blank" rel="noopener noreferrer" title={`Dashboard of ${s.name}`} aria-label={`Dashboard of ${s.name}`}
@@ -98,7 +98,6 @@ export default function AllSystems({ t, api }) {
             </section>
           ))}
           {!shown.length && <p style={{ margin: 0, fontSize: 13.5, color: t.sub }}>No system matches "{q}".</p>}
-          <p style={{ margin: 0, fontSize: 12.5, color: t.sub }}>A system opens with your own Google account. If Google asks for access, ask the owner of that sheet.</p>
         </>
       )}
       <style>{`.lk-sys{transition:background var(--lk-fast) ease}.lk-sys[href]:hover{background:${t.hover}}`}</style>

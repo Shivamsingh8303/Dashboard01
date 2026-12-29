@@ -4,6 +4,7 @@ import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import AllSystems from "./AllSystems";
+import WorkPage from "./WorkPage";
 import { readSaved, save } from "./savedData";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
@@ -1026,6 +1027,7 @@ export default function App() {
   const [adminForm, setAdminForm] = useState(null); // null = closed; {} = add; {...} = edit
   const openCorrection = () => { setCorrection(true); if (!user.token) setUser(null); }; // login first: it can change the task sheet
   loginToken = user?.token || ""; // before any effect below calls the server
+  const [work, setWork] = useState(null); // the system that is open in All Systems; needs a login
   const isAdmin = user && String(user.role || "").toLowerCase() === "admin";
 
   // ---- Sheet -> MongoDB sync ("Sync Now", Admin only; runs on the server) ----
@@ -1062,7 +1064,7 @@ export default function App() {
   }, [isAdmin]);
   const lastSyncText = sync?.last?.finishedAt ? `Last sync ${timeAgo(Date.parse(sync.last.finishedAt))}` : "Not synced yet";
 
-  const blankForm = { fullName: "", email: "", mobile: "", username: "", password: "", role: "Employee", status: "Active", _edit: false };
+  const blankForm = { fullName: "", email: "", mobile: "", username: "", password: "", role: "Employee", status: "Active", canWork: false, _edit: false };
 
   // Load all users for the admin page
   const loadUsers = () => {
@@ -1082,7 +1084,7 @@ export default function App() {
     const action = f._edit ? "updateUser" : "createUser";
     const payload = {
       fullName: f.fullName.trim(), email: f.email.trim(), mobile: f.mobile.trim(),
-      username: f.username.trim(), role: f.role, status: f.status
+      username: f.username.trim(), role: f.role, status: f.status, canWork: !!f.canWork
     };
     if (f.password) payload.password = f.password;
     const r = await api(action, payload);
@@ -1465,7 +1467,7 @@ export default function App() {
     ] : []),
   ];
 
-  if (!user) return <LoginPage onLogin={setUser} onBack={() => { setCorrection(false); setUser(GUEST); }} />;
+  if (!user) return <LoginPage onLogin={setUser} onBack={() => { setCorrection(false); setWork(null); setUser(GUEST); }} />;
 
   if (loading) return <LoadingPage t={t} />;
 
@@ -2159,7 +2161,9 @@ ${motionCss(t)}`}</style>
 
           {/* TAB CONTENT */}
           <div key={tab} className="lk-page">
-          {tab === "systems" && <AllSystems t={t} api={api} />}
+          {tab === "systems" && (work && user.token
+            ? <WorkPage t={t} api={api} system={work} onBack={() => setWork(null)} onExpired={() => setUser(null)} />
+            : <AllSystems t={t} api={api} onOpen={(s) => { setWork(s); if (!user.token) setUser(null); }} />)}
           {tab === "dept" && (
             <>
               <Panel t={t} title="Department Performance Ranking" style={{ padding: 0 }} action={
@@ -2730,7 +2734,7 @@ ${motionCss(t)}`}</style>
                                 <button onClick={() => { setAdminMsg(""); setAdminForm({
                                   fullName: u.fullName || "", email: u.email || "",
                                   mobile: u.mobile || "", username: u.username, password: "", role: u.role || "Employee",
-                                  status: u.status || "Active", _edit: true
+                                  status: u.status || "Active", canWork: !!u.canWork, _edit: true
                                 }); }} disabled={adminBusy} title="Edit"
                                   style={{
                                     display: "flex", alignItems: "center", gap: 5, padding: "6px 11px", borderRadius: 8,
@@ -2817,6 +2821,10 @@ ${motionCss(t)}`}</style>
                         </select>
                       </div>
                     </div>
+                    <label style={{ display: "flex", alignItems: "flex-start", gap: 9, marginBottom: 16, fontSize: 13, color: t.text, cursor: "pointer" }}>
+                      <input type="checkbox" checked={adminForm.role === "Admin" || !!adminForm.canWork} disabled={adminForm.role === "Admin"} onChange={(e) => setAdminForm({ ...adminForm, canWork: e.target.checked })} style={{ accentColor: t.primary, width: 17, height: 17, margin: "1px 0 0" }} />
+                      <span>Can work in systems<span style={{ display: "block", fontSize: 12, color: t.sub }}>May see and change the Checklist and FMS sheets</span></span>
+                    </label>
                     <Expand open={!!adminMsg}>
                       <div role="alert" style={{ marginBottom: 14, padding: "9px 12px", borderRadius: 8, fontSize: 12.5, background: `${t.danger}14`, color: t.danger }}>{adminMsg}</div>
                     </Expand>

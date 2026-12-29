@@ -17,6 +17,11 @@ const RANGE = "DATA!A1:R";
 const DB_NAME = "autoscore";
 const COL = "scoring";
 
+// The address a sheet has to be shared with.
+export async function googleAccount() {
+  try { return (await googleAuth().getCredentials()).client_email || ""; } catch { return ""; }
+}
+
 export function googleAuth(scopes = ["https://www.googleapis.com/auth/spreadsheets.readonly"]) {
   if (process.env.GOOGLE_CREDENTIALS_JSON) {
     return new google.auth.GoogleAuth({ credentials: JSON.parse(process.env.GOOGLE_CREDENTIALS_JSON), scopes });

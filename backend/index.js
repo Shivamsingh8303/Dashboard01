@@ -5,12 +5,13 @@ import { MongoClient } from "mongodb";
 import compression from "compression";
 import { registerAssessmentRoutes } from "./assessments.js";
 import registerEmployeeEmailRoutes from "./employeeEmails.js";
-import { syncSheetToMongo } from "./sheetSync.js";
-import registerDepartmentSystemRoutes from "./departmentSystems.js";
+import { syncSheetToMongo, googleAccount } from "./sheetSync.js";
+import registerDepartmentSystemRoutes, { systemSheets } from "./departmentSystems.js";
 import { createStore } from "./assistant/data.js";
 import registerAssistantRoutes from "./assistant/route.js";
 import registerCorrectionRoutes from "./correction/route.js";
 import { createCorrectionStore } from "./correction/store.js";
+import registerWorkRoutes from "./work/route.js";
 import registerUserRoutes, { adminOnly, safeUser } from "./users.js";
 
 /* ----------------------------------------------------------------
@@ -77,6 +78,7 @@ registerAssistantRoutes(app, dataStore); // AI chat (read-only)
 const correctionStore = createCorrectionStore(() => db, USERS_COL, () => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, ""));
 registerCorrectionRoutes(app, correctionStore); // Correction page: reads and changes the task sheet, login needed
 registerUserRoutes(app, () => db.collection(USERS_COL), correctionStore); // user management, Admin login needed
+registerWorkRoutes(app, { store: correctionStore, getSystems: systemSheets, account: await googleAccount(), log: (entry) => db.collection("workLog").insertOne(entry) }); // work in a Checklist or FMS
 registerDepartmentSystemRoutes(app); // Department Score -> rolled-out systems (System Details sheet, read-only)
 
 /* ----------------------------------------------------------------

@@ -28,6 +28,7 @@ export function safeUser(u) {
     role: u.role || "Employee",
     status: u.status || "Active",
     dept: u.dept || "",
+    canWork: u.canWork === true, // may work in the Checklist and FMS sheets
   };
 }
 
@@ -48,7 +49,7 @@ export default function registerUserRoutes(app, getUsers, store) {
     if (await getUsers().findOne({ username })) throw new Error("Username already exists.");
     await getUsers().insertOne({
       fullName: text(b.fullName), email: text(b.email), mobile: text(b.mobile), username,
-      password: String(b.password), role: text(b.role) || "Employee", status: text(b.status) || "Active",
+      password: String(b.password), role: text(b.role) || "Employee", status: text(b.status) || "Active", canWork: b.canWork === true,
       createdDate: new Date().toISOString(), lastLogin: "",
     });
   });
@@ -56,6 +57,7 @@ export default function registerUserRoutes(app, getUsers, store) {
   route("/updateUser", async (b, req) => {
     const username = text(b.username), set = {};
     for (const k of ["fullName", "email", "mobile", "role", "status"]) if (b[k] !== undefined) set[k] = text(b[k]);
+    if (b.canWork !== undefined) set.canWork = b.canWork === true;
     if (b.password) set.password = String(b.password); // only overwrite if provided
     found((await getUsers().updateOne({ username }, { $set: set })).matchedCount);
     if (set.password) await store.logout(username, req.token); // whoever knew the old password is logged out
