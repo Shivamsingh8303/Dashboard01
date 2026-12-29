@@ -5,6 +5,7 @@ import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import AllSystems from "./AllSystems";
 import WorkPage from "./WorkPage";
+import { usePlace } from "./places";
 import { readSaved, save } from "./savedData";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
@@ -861,7 +862,7 @@ export default function App() {
   const [dark, setDark] = useState(false);
   const t = dark ? TOKENS.dark : TOKENS.light;
   setRagTheme(dark);
-  const [tab, setTab] = useState("dept");
+  const place = usePlace(() => setUser((u) => u || GUEST)), { tab, work } = place; // work: the open system; needs a login
   const [correction, setCorrection] = useState(false);
   const [sidebar, setSidebar] = useState(false);
   const navPlace = useRef(null); // where the menu mark last stood
@@ -1034,7 +1035,6 @@ export default function App() {
   const [adminForm, setAdminForm] = useState(null); // null = closed; {} = add; {...} = edit
   const openCorrection = () => { setCorrection(true); if (!user.token) setUser(null); }; // login first: it can change the task sheet
   loginToken = user?.token || ""; // before any effect below calls the server
-  const [work, setWork] = useState(null); // the system that is open in All Systems; needs a login
   const isAdmin = user && String(user.role || "").toLowerCase() === "admin";
 
   // ---- Sheet -> MongoDB sync ("Sync Now", Admin only; runs on the server) ----
@@ -1474,7 +1474,7 @@ export default function App() {
     ] : []),
   ];
 
-  if (!user) return <LoginPage onLogin={setUser} onBack={() => { setCorrection(false); setWork(null); setUser(GUEST); }} />;
+  if (!user) return <LoginPage onLogin={setUser} onBack={() => { setCorrection(false); if (work) place.back(); setUser(GUEST); }} />;
 
   if (loading) return <LoadingPage t={t} />;
 
@@ -1791,7 +1791,7 @@ ${motionCss(t)}`}</style>
                 setNotifOpen(false);
                 if (n.id === "correction") { openCorrection(); return; } // opens over the dashboard
                 // Normal dashboard tabs
-                setTab(n.id);
+                place.go({ tab: n.id });
               }}
               className={n.sub ? "lk-nav-item lk-nav-sub" : "lk-nav-item"}
               style={{
@@ -2059,13 +2059,19 @@ ${motionCss(t)}`}</style>
           position: "sticky", top: 0, zIndex: 30,
           background: dark ? "rgba(27,28,31,.92)" : "rgba(245,246,248,.92)", backdropFilter: "blur(8px)"
         }}>
-          <div className="lk-title-copy">
+          <div className="lk-title-copy" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            {!place.atHome && <button className="lk-hover lk-back" onClick={place.back} title="Back to the page before" style={{
+              display: "inline-flex", alignItems: "center", gap: 5, flexShrink: 0, minHeight: 40, padding: "8px 14px 8px 10px", borderRadius: 22,
+              border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 13, fontWeight: 600, fontFamily: "inherit", cursor: "pointer"
+            }}><ChevronLeft size={17} /> Back</button>}
+            <div style={{ minWidth: 0 }}>
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.6px", color: t.text }}>
               {(NAV.find((n) => n.id === tab) || {}).label}
             </h1>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: t.sub }}>
               Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {kpis.records ? fmt(kpis.records) : 0} records in view
             </p>
+            </div>
           </div>
           {/* the filters and the score cards say nothing about the systems */}
           {tab !== "systems" && <div className="lk-filters" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
@@ -2169,8 +2175,8 @@ ${motionCss(t)}`}</style>
           {/* TAB CONTENT */}
           <div key={tab} className="lk-page">
           {tab === "systems" && (work && user.token
-            ? <WorkPage t={t} api={api} system={work} onBack={() => setWork(null)} onExpired={() => setUser(null)} />
-            : <AllSystems t={t} api={api} onOpen={(s) => { setWork(s); if (!user.token) setUser(null); }} />)}
+            ? <WorkPage t={t} api={api} system={work} onBack={place.back} onExpired={() => setUser(null)} />
+            : <AllSystems t={t} api={api} type={place.type} onType={(type) => (type ? place.go({ tab, type }) : place.back())} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); if (!user.token) setUser(null); }} />)}
           {tab === "dept" && (
             <>
               <Panel t={t} title="Department Performance Ranking" style={{ padding: 0 }} action={
