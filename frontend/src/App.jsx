@@ -5,7 +5,7 @@ import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
-import { Reveal, MenuIcon, CardDeck, CountUp, LoadingPage, switchTheme, motionCss } from "./motion";
+import { Reveal, MenuIcon, CardDeck, CountUp, LoadingPage, switchTheme, motionCss, calmCss, chartMotion } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
@@ -157,13 +157,12 @@ function pendingBg(p, max) {
 /* ----------------------------------------------------------------
    SMALL UI PRIMITIVES
 ----------------------------------------------------------------- */
-function KpiCard({ t, icon: Icon, label, value, delay, valueColor, ragLabel }) {
+function KpiCard({ t, icon: Icon, label, value, valueColor, ragLabel }) {
   return (
     <div className="lk-kpi-card" style={{
       background: t.card, border: `1px solid ${t.border}`, borderRadius: 16,
       padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10,
       boxShadow: "0 1px 2px rgba(60,64,67,.06), 0 2px 8px rgba(60,64,67,.04)",
-      animation: `rise .55s cubic-bezier(.4,0,.2,1) ${delay}ms backwards`,
       transition: "transform .25s cubic-bezier(.4,0,.2,1), box-shadow .25s cubic-bezier(.4,0,.2,1)", cursor: "default",
     }}
       onMouseEnter={(e) => { e.currentTarget.style.transform = "translateY(-4px)"; e.currentTarget.style.boxShadow = "0 12px 28px rgba(60,64,67,.14), 0 2px 8px rgba(60,64,67,.06)"; }}
@@ -617,7 +616,8 @@ function LoginPage({ onLogin, onBack }) {
           .lk-login input{font-size:16px!important}
           .lk-login button{min-height:44px}
         }
-        @media(max-width:360px){.lk-login{padding:20px 14px!important}}`}</style>
+        @media(max-width:360px){.lk-login{padding:20px 14px!important}}
+${calmCss}`}</style>
 
       {toast && (
         <div style={{
@@ -1535,7 +1535,6 @@ export default function App() {
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
         @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
         @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-        @keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
         @keyframes popIn{0%{opacity:0;transform:translateY(8px) scale(.98)}100%{opacity:1;transform:none}}
         @keyframes spin{to{transform:rotate(360deg)}}
         *{box-sizing:border-box}
@@ -2142,15 +2141,15 @@ ${motionCss(t)}`}</style>
           }}>
           {/* KPI GRID */}
           <CardDeck title="Overview" hint="Tap to see all 8 numbers">
-            <KpiCard t={t} icon={Users} label="Total Employees" value={fmt(kpis.total)} delay={0} />
-            <KpiCard t={t} icon={UserCheck} label="Active Employees" value={fmt(kpis.active)} delay={40} />
-            <KpiCard t={t} icon={UserX} label="Inactive Employees" value={fmt(kpis.inactive)} delay={80} />
-            <KpiCard t={t} icon={Activity} label="Total Activities" value={fmt(kpis.planned)} delay={120} />
-            <KpiCard t={t} icon={CheckCircle2} label="Completed Activities" value={fmt(kpis.actual)} delay={160} />
-            <KpiCard t={t} icon={Clock} label="Pending Activities" value={fmt(kpis.pending)} delay={200} />
-            <KpiCard t={t} icon={Award} label="Average Score" value={kpis.avg} delay={240}
+            <KpiCard t={t} icon={Users} label="Total Employees" value={fmt(kpis.total)} />
+            <KpiCard t={t} icon={UserCheck} label="Active Employees" value={fmt(kpis.active)} />
+            <KpiCard t={t} icon={UserX} label="Inactive Employees" value={fmt(kpis.inactive)} />
+            <KpiCard t={t} icon={Activity} label="Total Activities" value={fmt(kpis.planned)} />
+            <KpiCard t={t} icon={CheckCircle2} label="Completed Activities" value={fmt(kpis.actual)} />
+            <KpiCard t={t} icon={Clock} label="Pending Activities" value={fmt(kpis.pending)} />
+            <KpiCard t={t} icon={Award} label="Average Score" value={kpis.avg}
               valueColor={scoreColor(parseFloat(kpis.avg))} ragLabel={ragBand(parseFloat(kpis.avg)).label} />
-            <KpiCard t={t} icon={TrendingUp} label="Completion Rate" value={`${kpis.completion}%`} delay={280} />
+            <KpiCard t={t} icon={TrendingUp} label="Completion Rate" value={`${kpis.completion}%`} />
           </CardDeck>
           <CorrectionCard onOpen={openCorrection} />
 
@@ -2238,7 +2237,7 @@ ${motionCss(t)}`}</style>
                       <XAxis type="number" stroke={t.sub} fontSize={11} />
                       <YAxis type="category" dataKey="dept" stroke={t.sub} fontSize={10.5} width={92} />
                       <Tooltip contentStyle={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, color: t.text }} />
-                      <Bar dataKey="avg" radius={[0, 5, 5, 0]} name="Avg Score">
+                      <Bar dataKey="avg" radius={[0, 5, 5, 0]} name="Avg Score" {...chartMotion()}>
                         {deptAgg.map((d, i) => <Cell key={i} fill={scoreColor(d.avg)} />)}
                       </Bar>
                     </BarChart>
@@ -2257,7 +2256,7 @@ ${motionCss(t)}`}</style>
                       <XAxis dataKey="dept" stroke={t.sub} fontSize={9.5} angle={-30} textAnchor="end" height={70} interval={0} />
                       <YAxis stroke={t.sub} fontSize={11} />
                       <Tooltip contentStyle={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, color: t.text }} />
-                      <Area type="monotone" dataKey="completion" stroke={t.primary} strokeWidth={2} fill="url(#g1)" name="Completion %" />
+                      <Area type="monotone" dataKey="completion" stroke={t.primary} strokeWidth={2} fill="url(#g1)" name="Completion %" {...chartMotion()} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </Panel>

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import { CheckCircle2, AlertCircle, XCircle } from "lucide-react";
-import { calm } from "../motion";
+import { chartMotion } from "../motion";
 import { Trend } from "./ChatChart";
 import { fetchReport } from "./chatApi";
 import ChecklistDashboard from "./ChecklistDashboard";
@@ -73,7 +73,7 @@ function Donut({ t, w, total }) {
       <div aria-hidden="true" style={{ width: 130, height: 130, flex: "none" }}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
-            <Pie data={data} dataKey="value" nameKey="name" innerRadius={40} outerRadius={62} startAngle={90} endAngle={-270} stroke={t.card} strokeWidth={2} isAnimationActive={!calm()} animationDuration={600}>
+            <Pie data={data} dataKey="value" nameKey="name" innerRadius={40} outerRadius={62} startAngle={90} endAngle={-270} stroke={t.card} strokeWidth={2} {...chartMotion()}>
               {data.map((d) => <Cell key={d.name} fill={d.color} />)}
             </Pie>
             <Tooltip content={tip} />

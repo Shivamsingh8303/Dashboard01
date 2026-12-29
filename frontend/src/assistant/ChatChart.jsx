@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { calm } from "../motion";
+import { chartMotion } from "../motion";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 const FIRST = 10;
@@ -49,7 +49,7 @@ export function Trend({ t, chart }) {
         <XAxis dataKey="x" stroke={t.sub} fontSize={11} tickLine={false} minTickGap={14} interval="preserveStartEnd" />
         <YAxis stroke={t.sub} fontSize={11} tickLine={false} axisLine={false} width={36} domain={["auto", "auto"]} />
         <Tooltip content={<Tip t={t} metric={chart.metric} />} cursor={{ stroke: t.sub, strokeWidth: 1 }} />
-        <Line dataKey="v" type="linear" stroke={t.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" dot={dot} activeDot={{ r: 5, stroke: t.card, strokeWidth: 2 }} label={label} isAnimationActive={!calm()} animationDuration={600} animationEasing="ease-out" />
+        <Line dataKey="v" type="linear" stroke={t.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" dot={dot} activeDot={{ r: 5, stroke: t.card, strokeWidth: 2 }} label={label} {...chartMotion()} />
       </LineChart>
     </ResponsiveContainer>
   );
