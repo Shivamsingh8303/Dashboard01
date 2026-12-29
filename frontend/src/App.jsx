@@ -11,7 +11,7 @@ import {
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
 } from "./kpi";
 import {
-  LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis,
+  AreaChart, Area, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer, Cell
 } from "recharts";
 import {
@@ -157,18 +157,7 @@ function pendingBg(p, max) {
 /* ----------------------------------------------------------------
    SMALL UI PRIMITIVES
 ----------------------------------------------------------------- */
-function Sparkline({ data, color }) {
-  return (
-    <ResponsiveContainer width="100%" height={34}>
-      <LineChart data={data.map((v, i) => ({ i, v }))}>
-        <Line type="monotone" dataKey="v" stroke={color} strokeWidth={2} dot={false} />
-      </LineChart>
-    </ResponsiveContainer>
-  );
-}
-
-function KpiCard({ t, icon: Icon, label, value, growth, spark, delay, valueColor, ragLabel }) {
-  const up = growth >= 0;
+function KpiCard({ t, icon: Icon, label, value, delay, valueColor, ragLabel }) {
   return (
     <div className="lk-kpi-card" style={{
       background: t.card, border: `1px solid ${t.border}`, borderRadius: 16,
@@ -196,15 +185,6 @@ function KpiCard({ t, icon: Icon, label, value, growth, spark, delay, valueColor
             background: scoreBg(parseFloat(value)), color: valueColor
           }}>{ragLabel}</span>
         )}
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{
-          display: "flex", alignItems: "center", gap: 3, fontSize: 12,
-          fontWeight: 600, color: up ? t.success : t.danger
-        }}>
-          {up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}{Math.abs(growth)}%
-        </span>
-        <div style={{ flex: 1 }}><Sparkline data={spark} color={up ? t.success : t.danger} /></div>
       </div>
     </div>
   );
@@ -1256,7 +1236,6 @@ export default function App() {
   // KPIs
   const kpis = useMemo(() => kpiTotals(filtered), [filtered]);
 
-  const sp = (n) => Array.from({ length: 10 }, (_, i) => 40 + Math.sin(i + n) * 25 + n * 3);
 
   // dept aggregation
   const deptAgg = useMemo(() => aggregateDepartments(filtered, empAgg), [filtered, empAgg]);
@@ -2163,15 +2142,15 @@ ${motionCss(t)}`}</style>
           }}>
           {/* KPI GRID */}
           <CardDeck title="Overview" hint="Tap to see all 8 numbers">
-            <KpiCard t={t} icon={Users} label="Total Employees" value={fmt(kpis.total)} growth={4.2} spark={sp(1)} delay={0} />
-            <KpiCard t={t} icon={UserCheck} label="Active Employees" value={fmt(kpis.active)} growth={2.8} spark={sp(2)} delay={40} />
-            <KpiCard t={t} icon={UserX} label="Inactive Employees" value={fmt(kpis.inactive)} growth={-1.5} spark={sp(3)} delay={80} />
-            <KpiCard t={t} icon={Activity} label="Total Activities" value={fmt(kpis.planned)} growth={8.1} spark={sp(4)} delay={120} />
-            <KpiCard t={t} icon={CheckCircle2} label="Completed Activities" value={fmt(kpis.actual)} growth={6.4} spark={sp(5)} delay={160} />
-            <KpiCard t={t} icon={Clock} label="Pending Activities" value={fmt(kpis.pending)} growth={-3.2} spark={sp(6)} delay={200} />
-            <KpiCard t={t} icon={Award} label="Average Score" value={kpis.avg} growth={1.9} spark={sp(7)} delay={240}
+            <KpiCard t={t} icon={Users} label="Total Employees" value={fmt(kpis.total)} delay={0} />
+            <KpiCard t={t} icon={UserCheck} label="Active Employees" value={fmt(kpis.active)} delay={40} />
+            <KpiCard t={t} icon={UserX} label="Inactive Employees" value={fmt(kpis.inactive)} delay={80} />
+            <KpiCard t={t} icon={Activity} label="Total Activities" value={fmt(kpis.planned)} delay={120} />
+            <KpiCard t={t} icon={CheckCircle2} label="Completed Activities" value={fmt(kpis.actual)} delay={160} />
+            <KpiCard t={t} icon={Clock} label="Pending Activities" value={fmt(kpis.pending)} delay={200} />
+            <KpiCard t={t} icon={Award} label="Average Score" value={kpis.avg} delay={240}
               valueColor={scoreColor(parseFloat(kpis.avg))} ragLabel={ragBand(parseFloat(kpis.avg)).label} />
-            <KpiCard t={t} icon={TrendingUp} label="Completion Rate" value={`${kpis.completion}%`} growth={5.0} spark={sp(8)} delay={280} />
+            <KpiCard t={t} icon={TrendingUp} label="Completion Rate" value={`${kpis.completion}%`} delay={280} />
           </CardDeck>
           <CorrectionCard onOpen={openCorrection} />
 
