@@ -410,11 +410,12 @@ export const motionCss = (t) => `
   .lk-days.back{animation:lkBack var(--lk-base) var(--lk-ease)}
 
   /* hover, only where there is a real pointer */
-  .lk-kpi-card{box-shadow:0 1px 2px rgba(60,64,67,.06),0 2px 8px rgba(60,64,67,.04);transition:transform var(--lk-base) var(--lk-move),box-shadow var(--lk-base) var(--lk-move)}
+  /* 3D: light on the top edge, a thick side below, and a soft shadow on the page */
+  .lk-kpi-card{--top:${t.bg === "#F5F6F8" ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.18)"};box-shadow:inset 0 2px 0 var(--top),0 5px 0 var(--tone),0 12px 18px -4px var(--glow);transition:transform var(--lk-base) var(--lk-move),box-shadow var(--lk-base) var(--lk-move)}
   .lk-hover{transition:background var(--lk-fast) ease,border-color var(--lk-fast) ease,box-shadow var(--lk-fast) ease,transform var(--lk-fast) ease}
   @media(hover:hover){
     .lk-hover:hover:enabled{border-color:${t.primary}80!important;box-shadow:0 2px 10px rgba(60,64,67,.16)}
-    .lk-kpi-card:hover{box-shadow:0 12px 28px rgba(60,64,67,.14),0 2px 8px rgba(60,64,67,.06)}
+    .lk-kpi-card:hover{box-shadow:inset 0 2px 0 var(--top),0 7px 0 var(--tone),0 24px 30px -6px var(--glow)}
     .lk-nav-item:hover{padding-left:18px!important}
     .lk-nav-item.lk-nav-sub:hover{padding-left:46px!important}
   }
@@ -484,7 +485,9 @@ export const motionCss = (t) => `
   .lk-deck-body{display:grid;grid-template-rows:1fr;padding-top:16px;animation:lkRowsOpen var(--lk-slow) var(--lk-ease) backwards}
   .lk-deck.closing .lk-deck-body{pointer-events:none;animation:lkRowsClose var(--lk-base) ease-in .22s both}
   .lk-deck-inner{min-height:0;min-width:0}
-  .lk-deck-inner .lk-kpis{position:relative}
+  .lk-deck-inner .lk-kpis{position:relative;row-gap:22px!important;padding-bottom:8px}
+  .lk-kpi-icon{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(0,0,0,.18),0 4px 8px var(--glow)}
+  @media(min-width:1000px){.lk-deck-inner .lk-kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
   .lk-deck .lk-kpi-card{position:relative;overflow:hidden;animation:lkDeal .5s cubic-bezier(.22,1,.36,1) calc(var(--i,0)*40ms) backwards!important}
   .lk-deck.closing .lk-kpi-card{animation:lkGather .3s cubic-bezier(.5,0,.75,0) calc(var(--back,0)*20ms) both!important}
   .lk-deck .lk-kpi-card::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 35%,${t.primary}38 50%,transparent 65%);transform:translateX(-130%) skewX(-18deg);animation:lkCardShine var(--lk-slow) ease-out calc(var(--i,0)*40ms + .4s) backwards}
@@ -493,7 +496,7 @@ export const motionCss = (t) => `
   .lk-kpi-icon,.lk-nav-item svg,.lk-spin-hover svg{transition:transform var(--lk-base) var(--lk-ease)}
   .lk-theme-icon{display:grid;animation:lkTurnIn var(--lk-slow) var(--lk-ease) backwards}
   @media(hover:hover) and (prefers-reduced-motion:no-preference){
-    .lk-kpi-card:hover{transform:translateY(-4px)}
+    .lk-kpi-card:hover{transform:perspective(700px) translateY(-6px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
     .lk-deck.closed .lk-deck-bar:hover .lk-deck-icon{transform:scale(1.1) rotate(-8deg)}
     .lk-kpi-card:hover .lk-kpi-icon{transform:scale(1.12) rotate(-6deg)}
     .lk-nav-item:hover svg{transform:scale(1.15)}
