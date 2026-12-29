@@ -1,12 +1,34 @@
-// Work in a Checklist or FMS without opening the Google Sheet. "Sheet view" has the columns and the row order of the
-// sheet; "Short view" has the main columns of one step, newest first. The pencil opens the row. The server (backend/work) writes changes into that sheet.
+// Work in a Checklist or FMS without opening the Google Sheet. It opens with the work of this month, today
+// first. "Sheet view" has the columns of the sheet; "Short view" has the main columns of one step. The pencil opens the row. The server (backend/work) writes changes into that sheet.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, ExternalLink, Pencil, RefreshCw, Search, X } from "lucide-react";
 import { Bones, ButtonSpin, Reveal, Spin, Toast } from "./motion";
 
 const VIEWS = [["due", "Due till today"], ["open", "All pending"], ["all", "Everything"]];
-const PAGE = 40, CHIPS = 7, START = { view: "due", name: "", step: 0, q: "", from: 0 };
+const PAGE = 40, CHIPS = 7;
+const iso = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+const nowIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth(), d.getDate()); };
+const start = () => ({ view: "all", name: "", step: 0, q: "", from: 0, span: "month", day: nowIso() });
+const SPANS = [["day", "Today"], ["month", "This month"], ["year", "This year"], ["all", "All dates"]];
+// The first and last day of the chosen day, month or year; `move` steps to the one before or after.
+function range(span, day, move = 0) {
+  const [y, m, d] = day.split("-").map(Number);
+  if (span === "all") return {};
+  if (span === "day") return { start: iso(y, m - 1, d + move), end: iso(y, m - 1, d + move) };
+  return span === "month" ? { start: iso(y, m - 1 + move, 1), end: iso(y, m + move, 0) } : { start: iso(y + move, 0, 1), end: iso(y + move, 11, 31) };
+}
+const nameOf = (span, day) => (span === "all" ? "All dates" : new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", year: "numeric", ...(span !== "year" && { month: "long" }), ...(span === "day" && { day: "numeric" }) }));
+// The part of a row in the totals above the list. The same rules as on the server.
+function part(row, step, { start: a, end: b }) {
+  const [plan, actual] = row.days[step.n], isOpen = row.open.includes(step.n), now = nowIso(), out = { total: 0, done: 0, late: 0, pending: 0, onTime: 0, lateDone: 0, counted: 0 };
+  if (!plan || (a && plan < a) || (b && plan > b)) return out;
+  const tooLate = !!actual && actual > plan;
+  out.total = 1; out.done = +!isOpen; out.late = +(isOpen ? plan < now : tooLate); out.pending = +(isOpen && plan <= now);
+  if (plan <= now && !/^not required$/i.test(row.cells[step.status]?.v || "")) { out.counted = 1; if (!isOpen) out[tooLate ? "lateDone" : "onTime"] = 1; }
+  return out;
+}
+const scoreOf = (s) => (s.counted ? ((s.onTime + s.lateDone / 2) / s.counted - 1) * 100 : null); // 0 is best, -100 is lowest
 const NAVY = "#16304D", GOLD = "#C08A3E", SERIF = '"Source Serif 4", Georgia, "Times New Roman", serif';
 const FINISHED = /^(done|yes|true|completed?)$/i;
 const num = (n) => Number(n || 0).toLocaleString("en-US");
@@ -55,7 +77,7 @@ function EditRow({ t, tab, steps, row, busy, error, onSave, onClose }) {
     return () => { document.removeEventListener("keydown", key); before?.focus?.(); };
   }, []);
   const set = (c, v) => setDraft((d) => { const n = { ...d, [c]: v }, x = row.cells[c]; if (v === (x.edit === "date" ? x.day || "" : x.v)) delete n[c]; return n; });
-  const part = (title, from, to) => (
+  const block = (title, from, to) => (
     <section>
       <h4 style={{ margin: "4px 0 12px", paddingBottom: 7, borderBottom: `2px solid ${GOLD}`, fontSize: 14, fontWeight: 700 }}>{title}</h4>
       <div className="fu-fields">{Array.from({ length: to - from + 1 }, (_, i) => from + i).filter((c) => tab.labels[c]).map((c) => <Field key={c} step={tab.steps.findIndex((s) => c >= s.start && c <= s.end)} t={t} cell={row.cells[c]} label={tab.labels[c]} draft={draft[c]} onChange={(v) => set(c, v)} />)}</div>
@@ -69,8 +91,8 @@ function EditRow({ t, tab, steps, row, busy, error, onSave, onClose }) {
           <button onClick={close} aria-label="Close" style={{ display: "grid", placeItems: "center", width: 40, height: 40, margin: "-6px -8px -6px 0", border: "none", borderRadius: 8, background: "transparent", color: "#fff", cursor: "pointer" }}><X size={19} /></button>
         </div>
         <div style={{ overflowY: "auto", padding: "16px 18px 4px" }}>
-          {steps.map((s) => <div key={s.n}>{part(s.what || "Work", s.start, s.end)}</div>)}
-          {part("Details", 0, tab.base - 1)}
+          {steps.map((s) => <div key={s.n}>{block(s.what || "Work", s.start, s.end)}</div>)}
+          {block("Details", 0, tab.base - 1)}
         </div>
         <div style={{ padding: "12px 18px", borderTop: `1px solid ${t.border}` }}>
           {error && <p role="alert" style={{ margin: "0 0 10px", fontSize: 13, color: t.danger }}>{error}</p>}
@@ -87,12 +109,12 @@ function EditRow({ t, tab, steps, row, busy, error, onSave, onClose }) {
 export default function WorkPage({ t, api, system, onBack, onExpired }) {
   const id = /\/spreadsheets\/d\/([\w-]+)/.exec(system.fileUrl)?.[1], dark = t.card !== "#FFFFFF";
   const [tabs, setTabs] = useState(null), [at, setAt] = useState(0), [list, setList] = useState(null), [problem, setProblem] = useState(null);
-  const [f, setF] = useState(START), [typed, setTyped] = useState("");
+  const [f, setF] = useState(start), [typed, setTyped] = useState("");
   const [saving, setSaving] = useState(0), [loading, setLoading] = useState(false), [note, setNote] = useState(null), [stepEdit, setStepEdit] = useState(null), [edit, setEdit] = useState(null), [editError, setEditError] = useState("");
   const [narrow, setNarrow] = useState(() => matchMedia("(max-width:760px)").matches);
   const [asSheet, setAsSheet] = useState(() => { try { const x = localStorage.getItem("lk-work-view"); if (x) return x === "sheet"; } catch { /* private window */ } return !matchMedia("(max-width:760px)").matches; });
-  const chooseView = (x) => { setAsSheet(x); setF((p) => ({ ...p, from: 0 })); try { localStorage.setItem("lk-work-view", x ? "sheet" : "short"); } catch { /* only for this visit */ } };
-  const turn = useRef(0), first = useRef(true), tab = tabs?.[at], step = tab?.steps[f.step] || tab?.steps[0];
+  const chooseView = (x) => { setAsSheet(x); try { localStorage.setItem("lk-work-view", x ? "sheet" : "short"); } catch { /* only for this visit */ } };
+  const turn = useRef(0), tab = tabs?.[at], step = tab?.steps[f.step] || tab?.steps[0];
 
   const call = async (fn, ...args) => {
     const r = await api("work/call", { fn, args: [id, ...args] });
@@ -104,20 +126,18 @@ export default function WorkPage({ t, api, system, onBack, onExpired }) {
   useEffect(() => { const m = matchMedia("(max-width:760px)"), on = () => setNarrow(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, []);
   useEffect(() => { const x = setTimeout(() => setF((p) => (p.q === typed ? p : { ...p, q: typed, from: 0 })), 400); return () => clearTimeout(x); }, [typed]);
 
-  const open = async () => { setProblem(null); setTabs(null); setList(null); const r = await call("openSystem"); if (r.ok) { first.current = true; setAt(0); setF(START); setTabs(r.data); } else setProblem(r); };
+  const open = async () => { setProblem(null); setTabs(null); setList(null); const r = await call("openSystem"); if (r.ok) { setAt(0); setF(start()); setTabs(r.data); } else setProblem(r); };
   useEffect(() => { open(); }, [id]);
   const load = async () => {
     if (!tab) return;
     const mine = ++turn.current;
     setLoading(true);
-    const r = await call("listRows", tab.title, { ...f, step: step.n, order: asSheet ? "sheet" : "new" });
+    const r = await call("listRows", tab.title, { ...f, step: step.n, ...range(f.span, f.day) });
     if (mine !== turn.current) return; // a newer question is on its way
-    // Nothing is pending on opening: show the finished work instead of an empty page.
-    if (r.ok && first.current && !r.data.total && f.view === "due") { first.current = false; setF((p) => ({ ...p, view: "all" })); return; }
-    first.current = false; setLoading(false);
+    setLoading(false);
     if (r.ok) setList(r.data); else { setList((l) => l || { rows: [], total: 0, counts: {}, stats: {}, stepDue: {}, names: [] }); say(r.error, true); }
   };
-  useEffect(() => { load(); }, [tab?.title, f, asSheet]);
+  useEffect(() => { load(); }, [tab?.title, f]);
 
   const filter = (x) => setF((p) => ({ ...p, from: 0, ...x }));
   const save = async (row, values, inWindow) => {
@@ -125,8 +145,9 @@ export default function WorkPage({ t, api, system, onBack, onExpired }) {
     const r = await call("saveRow", tab.title, row.row, row.key, Object.fromEntries(Object.entries(values).map(([c, to]) => [c, { was: row.cells[c].v, to }])));
     setSaving(0);
     if (!r.ok) { if (inWindow && !r.stale) setEditError(r.error); else { setEdit(null); say(r.error, true); } if (r.stale) load(); return; }
-    const wasOpen = row.open.includes(step.n), isNowOpen = r.data.open.includes(step.n), change = Number(isNowOpen) - Number(wasOpen);
-    setList((l) => ({ ...l, rows: l.rows.map((x) => (x.row === row.row ? r.data : x)), stats: { ...l.stats, done: l.stats.done - change } }));
+    const days = range(f.span, f.day), was = part(row, step, days), is = part(r.data, step, days), stats = { ...list.stats };
+    for (const k in is) stats[k] += is[k] - was[k];
+    setList((l) => ({ ...l, rows: l.rows.map((x) => (x.row === row.row ? r.data : x)), stats }));
     setEdit(null); say("Saved in the sheet");
   };
   const saveStep = async () => {
@@ -146,7 +167,7 @@ export default function WorkPage({ t, api, system, onBack, onExpired }) {
     .fu-head h2{margin:0;font:700 24px/1.25 ${SERIF};color:#fff;overflow-wrap:anywhere}
     .fu-head button.ghost{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 10px;margin:0 0 6px -10px;border:0;border-radius:7px;background:transparent;color:#C9D6E4;font:500 13px inherit;font-family:inherit;cursor:pointer}
     .fu-head button.ghost:hover{background:rgba(255,255,255,.13);color:#fff}
-    .fu-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+    .fu-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:12px}
     .fu-stat{padding:12px 14px;border:1px solid ${line};border-top:3px solid ${GOLD};border-radius:7px;background:${t.card};font-size:13px;color:${t.sub}}
     .fu-stat b{display:block;margin-top:5px;font:700 24px/1.2 ${SERIF};color:${dark ? t.text : NAVY}}
     .fu-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:11px}
@@ -158,8 +179,8 @@ export default function WorkPage({ t, api, system, onBack, onExpired }) {
     .fu-chip:hover{background:${t.hover}}.fu-chip.on{background:${dark ? "#2F5B8C" : NAVY};border-color:transparent;color:#fff}
     .fu-scroll{overflow-x:auto;border:1px solid ${line};border-radius:8px;background:${t.card}}
     .fu-scroll table{width:100%;border-collapse:collapse;font-size:13.5px}
-    .fu-scroll th{padding:12px 10px;background:${headBg};color:${headText};font-size:13px;font-weight:700;text-align:left;white-space:nowrap}
-    .fu-scroll td{padding:10px;border-top:1px solid ${line};vertical-align:middle}
+    .fu-scroll th{padding:12px 8px;background:${headBg};color:${headText};font-size:13px;font-weight:700;text-align:left;white-space:nowrap}
+    .fu-scroll td{padding:10px 8px;border-top:1px solid ${line};vertical-align:middle}
     .fu-scroll tbody tr:nth-child(even){background:${soft}}
     .fu-scroll .edge{border-left:2px solid ${GOLD}}
     .fu-two{display:block;margin-top:3px;font-size:12px;font-weight:400;color:${t.sub}}
@@ -170,7 +191,7 @@ export default function WorkPage({ t, api, system, onBack, onExpired }) {
     .fu-pen{display:inline-grid;place-items:center;width:40px;height:40px;margin:-6px 0;border:0;border-radius:8px;background:transparent;color:${headText};cursor:pointer}.fu-pen:hover{background:${t.hover}}
     .fu-card{margin-bottom:11px;padding:13px 14px;border:1px solid ${line};border-left:3px solid ${GOLD};border-radius:9px;background:${t.card}}
     .fu-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
-    @media(max-width:760px){.fu-body{padding:14px 12px 18px}.fu-head{padding:14px 16px}.fu-head h2{font-size:21px}.fu-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.fu-row>select{flex:1 1 calc(50% - 4px)!important;min-width:0}.fu-row>label{flex:1 1 100%!important}.fu-fields{grid-template-columns:minmax(0,1fr)}.fu-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.fu-chips>*{flex:none!important}}`;
+    @media(max-width:760px){.fu-body{padding:14px 12px 18px}.fu-head{padding:14px 16px}.fu-head h2{font-size:21px}.fu-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.fu-stat:last-child{grid-column:1/-1}.fu-row>select{flex:1 1 calc(50% - 4px)!important;min-width:0}.fu-row>label{flex:1 1 100%!important}.fu-fields{grid-template-columns:minmax(0,1fr)}.fu-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.fu-chips>*{flex:none!important}}`;
 
   // Who and When of the step, at the right of the dark bar.
   const stepInfo = (key, label) => step && step[key] !== null && (
@@ -204,9 +225,11 @@ export default function WorkPage({ t, api, system, onBack, onExpired }) {
   const m = tab.main, label = (c) => tab.labels[c], text = (row, c) => (c >= 0 ? row.cells[c].v : ""), s = list.stats;
   const lead = m.id >= 0 ? m.id : m.date, sub = m.id >= 0 ? m.date : -1; // the first column: number with its date below
   const columns = [...(m.qty >= 0 ? [m.qty] : []), ...(m.group >= 0 ? [m.group] : []), ...m.more];
-  const stats = [["Total work", s.total], ["Marked done", s.done], ["Late", s.late], m.qty >= 0 ? [/vacanc/i.test(label(m.qty)) ? "Total vacancies" : "Total quantity", s.qty] : ["Pending till today", list.counts.due]];
+  const stats = [["Total work", s.total], ["Marked done", s.done], ["Late", s.late], m.qty >= 0 ? [/vacanc/i.test(label(m.qty)) ? "Total vacancies" : "Total quantity", s.qty] : ["Pending till today", s.pending]];
+  const score = scoreOf(s), here = nameOf(f.span, f.day), unit = f.span === "day" ? "day" : f.span, isNow = range(f.span, f.day).start === range(f.span, nowIso()).start;
+  const move = (n) => filter({ day: range(f.span, f.day, n).start });
   const names = list.names, shownNames = names.length > CHIPS + 1 ? names.slice(0, CHIPS) : names, moreNames = names.slice(shownNames.length);
-  const clean = f.view === "due" && !f.name && !f.q && !typed;
+  const clean = f.view === "all" && !f.name && !f.q && !typed && f.span === "month" && isNow;
   const status = (row, st = step) => {
     const x = row.cells[st.status], isOpen = row.open.includes(st.n), quick = isOpen && (!x?.v || /^pending$/i.test(x.v)) && x?.options?.find((o) => FINISHED.test(o));
     if (quick) return <button className="fu-done" disabled={!!saving} onClick={() => save(row, { [st.status]: quick })}>{saving === row.row ? <ButtonSpin /> : <Check size={14} />} Mark done</button>;
@@ -221,11 +244,11 @@ export default function WorkPage({ t, api, system, onBack, onExpired }) {
   const pager = (where) => list.total > PAGE && (
     <div className="fu-pager" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 10, margin: where === "top" ? "0 0 11px" : "14px 0 0", fontSize: 13, color: t.sub }}>
       <span style={{ marginRight: where === "top" ? "auto" : 0 }}>{num(list.from + 1)}–{num(Math.min(list.from + PAGE, list.total))} of {num(list.total)}</span>
-      <button className="fu-btn" disabled={!f.from || loading} onClick={() => filter({ from: f.from - PAGE })}><ChevronLeft size={15} /> Previous</button>
-      <button className="fu-btn" disabled={f.from + PAGE >= list.total || loading} onClick={() => filter({ from: f.from + PAGE })}>Next <ChevronRight size={15} /></button>
+      <button className="fu-btn" disabled={!f.from || loading} onClick={() => filter({ from: f.from - PAGE })}><ChevronLeft size={15} /> Previous page</button>
+      <button className="fu-btn" disabled={f.from + PAGE >= list.total || loading} onClick={() => filter({ from: f.from + PAGE })}>Next page <ChevronRight size={15} /></button>
     </div>
   );
-  // Every column of the sheet, in the same order, with the row numbers of the sheet.
+  // Every column of the sheet, in the same order, with the row number it has there.
   const sheetTable = () => {
     const groups = [{ start: 0, end: tab.base - 1 }, ...tab.steps].map((g) => ({ ...g, cols: Array.from({ length: g.end - g.start + 1 }, (_, i) => g.start + i).filter(label) }));
     return (
@@ -253,14 +276,25 @@ export default function WorkPage({ t, api, system, onBack, onExpired }) {
   };
 
   return shell(<>
-    <div className="fu-stats">{stats.map(([l, v]) => <div key={l} className="fu-stat">{l}<b>{num(v)}</b></div>)}</div>
+    <div className="fu-stats">{stats.map(([l, v]) => <div key={l} className="fu-stat">{l}<b>{num(v)}</b></div>)}
+      <div className="fu-stat" title="On time counts full, late counts half, pending counts zero. 0 is best, -100 is lowest.">Score: {here}<b style={{ color: score === null ? t.sub : score >= -10 ? okText : score < -40 ? badText : undefined }}>{score === null ? "–" : (Math.round(score * 10) / 10 || 0).toFixed(1)}</b></div>
+    </div>
+    <div className="fu-row" style={{ alignItems: "center" }}>
+      <select className="fu-in" aria-label="Days" value={f.span} onChange={(e) => filter({ span: e.target.value, day: nowIso() })}>{SPANS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      {f.span !== "all" && <>
+        <button className="fu-btn" disabled={loading} onClick={() => move(-1)}><ChevronLeft size={15} /> Previous {unit}</button>
+        <strong aria-live="polite" style={{ padding: "0 4px", fontSize: 14 }}>{here}</strong>
+        <button className="fu-btn" disabled={loading || isNow} onClick={() => move(1)}>Next {unit} <ChevronRight size={15} /></button>
+      </>}
+      {list.before > 0 && <button className="fu-btn" onClick={() => filter({ span: "all", view: "due" })} style={{ color: badText }}>{num(list.before)} older pending</button>}
+    </div>
     <div className="fu-row">
-      {tabs.length > 1 && <select className="fu-in" aria-label="Tab" value={at} onChange={(e) => { first.current = true; setList(null); setTyped(""); setStepEdit(null); setAt(Number(e.target.value)); setF(START); }}>{tabs.map((x, i) => <option key={x.title} value={i}>{x.title.trim()}</option>)}</select>}
+      {tabs.length > 1 && <select className="fu-in" aria-label="Tab" value={at} onChange={(e) => { setList(null); setTyped(""); setStepEdit(null); setAt(Number(e.target.value)); setF(start()); }}>{tabs.map((x, i) => <option key={x.title} value={i}>{x.title.trim()}</option>)}</select>}
       {tab.steps.length > 1 && <select className="fu-in" aria-label="Step" value={f.step} onChange={(e) => { setStepEdit(null); filter({ step: Number(e.target.value) }); }} style={{ flex: "0 1 230px", minWidth: 0 }}>{tab.steps.map((x, i) => <option key={x.n} value={i}>{i + 1}. {x.what || "Step"}{list.stepDue[x.n] ? ` (${num(list.stepDue[x.n])} due)` : ""}</option>)}</select>}
       <select className="fu-in" aria-label="Which work" value={f.view} onChange={(e) => filter({ view: e.target.value })}>{VIEWS.map(([v, l]) => <option key={v} value={v}>{l} ({num(list.counts[v])})</option>)}</select>
       <label className="fu-in" style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 210px" }}><Search size={15} color={t.sub} style={{ flexShrink: 0 }} /><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search in this list" aria-label="Search in this list" style={{ width: "100%", minWidth: 0, border: 0, outline: "none", background: "transparent", color: t.text, font: "inherit" }} /></label>
       <div role="group" aria-label="View" style={{ display: "flex" }}>{[[true, "Sheet view"], [false, "Short view"]].map(([v, l], i) => <button key={l} className={asSheet === v ? "fu-btn main" : "fu-btn"} aria-pressed={asSheet === v} onClick={() => chooseView(v)} style={{ borderRadius: i ? "0 7px 7px 0" : "7px 0 0 7px" }}>{l}</button>)}</div>
-      <button className="fu-btn" disabled={clean} onClick={() => { setTyped(""); filter({ view: "due", name: "", q: "" }); }}>Clear filters</button>
+      <button className="fu-btn" disabled={clean} onClick={() => { setTyped(""); filter({ view: "all", name: "", q: "", span: "month", day: nowIso() }); }}>Clear filters</button>
       <button className="fu-btn" onClick={load} disabled={loading} aria-label="Refresh"><Spin busy={loading}><RefreshCw size={15} /></Spin></button>
     </div>
     {names.length > 1 && (
@@ -271,7 +305,7 @@ export default function WorkPage({ t, api, system, onBack, onExpired }) {
     )}
     {pager("top")}
     <div style={{ opacity: loading ? .55 : 1, transition: "opacity var(--lk-fast)" }} aria-busy={loading}>
-      {!list.rows.length ? <p style={{ margin: "22px 2px", fontSize: 14, color: t.sub }}>{f.view === "due" && !f.q && !f.name ? "Nothing is pending till today in this step." : "Nothing found for this choice."}</p>
+      {!list.rows.length ? <p style={{ margin: "22px 2px", fontSize: 14, color: t.sub }}>{f.q || f.name ? "Nothing found for this choice." : `No work here for ${here}.`} {list.latest && <button className="fu-btn" style={{ marginLeft: 8 }} onClick={() => filter({ day: list.latest })}>Show {nameOf(f.span, list.latest)}</button>}</p>
         : asSheet ? sheetTable() : narrow ? list.rows.map((row) => (
           <article key={row.row} className="fu-card">
             <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
