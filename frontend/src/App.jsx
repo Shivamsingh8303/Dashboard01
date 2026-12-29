@@ -5,7 +5,7 @@ import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
-import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, LoadingPage, switchTheme, motionCss, calmCss, chartMotion } from "./motion";
+import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, LoadingPage, switchTheme, motionCss, calmCss, chartMotion } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
@@ -1533,8 +1533,6 @@ export default function App() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
         @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-        @keyframes popIn{0%{opacity:0;transform:translateY(8px) scale(.98)}100%{opacity:1;transform:none}}
-        @keyframes spin{to{transform:rotate(360deg)}}
         *{box-sizing:border-box}
         html,body,#root{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden}
         input,button{font-family:inherit}
@@ -1870,14 +1868,14 @@ ${motionCss(t)}`}</style>
               display: "flex", alignItems: "center", gap: 5,
               fontSize: 12, color: t.sub, whiteSpace: "nowrap"
             }}>
-              <Clock3 size={13} /> {timeAgo(lastUpdated)}
+              <Clock3 size={13} /> <span key={lastUpdated} className="lk-fade">{timeAgo(lastUpdated)}</span>
             </span>
             <button className="lk-spin-hover lk-hover" onClick={() => refreshData(true)} disabled={refreshing} title="Refresh data now"
               style={{
                 border: `1px solid ${t.border}`, background: t.card, color: t.text, cursor: refreshing ? "wait" : "pointer",
                 width: 36, height: 36, borderRadius: "50%", display: "grid", placeItems: "center"
               }}>
-              <RefreshCw size={16} style={{ animation: refreshing ? "spin .7s linear infinite" : "none" }} />
+              <Spin busy={refreshing}><RefreshCw size={16} /></Spin>
             </button>
             {isAdmin && (
               <button className="lk-hover" onClick={startSync} disabled={!!sync?.running}
@@ -1887,17 +1885,11 @@ ${motionCss(t)}`}</style>
                   border: `1px solid ${sync?.running ? t.primary : t.border}`, background: sync?.running ? `${t.primary}14` : t.card,
                   color: sync?.running ? t.primary : t.text, fontSize: 13, fontWeight: 500, cursor: sync?.running ? "wait" : "pointer"
                 }}>
-                <DatabaseZap size={15} style={{ animation: sync?.running ? "spin 1.2s linear infinite" : "none" }} />
+                <Spin busy={!!sync?.running}><DatabaseZap size={15} /></Spin>
                 <span className="lk-export-label">{sync?.running ? "Syncing…" : "Sync Now"}</span>
               </button>
             )}
-            {syncMsg && (
-              <div role="status" style={{
-                position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", zIndex: 200,
-                background: syncMsg.startsWith("Sync failed") || syncMsg.startsWith("Only") || syncMsg.startsWith("Data was") ? t.danger : "#202124",
-                color: "#fff", padding: "10px 18px", borderRadius: 10, fontSize: 13.5, boxShadow: "0 6px 20px rgba(0,0,0,.25)"
-              }}>{syncMsg}</div>
-            )}
+            <Toast text={syncMsg} bad={/^(Sync failed|Only|Data was)/.test(syncMsg)} />
             <div style={{ position: "relative" }}>
               <button className="lk-hover" onClick={() => setReportOpen(!reportOpen)} style={{
                 display: "flex", alignItems: "center", gap: 7,
@@ -2518,47 +2510,9 @@ ${motionCss(t)}`}</style>
             </div>
           )}
 
-          {tab === "form" && (
-            <div
-              style={{
-                width: "100%",
-                height: "calc(100vh - 120px)",
-                overflow: "hidden",
-                borderRadius: 12,
-                background: "#fff",
-                border: `1px solid ${t.border}`
-              }}
-            >
-              <iframe
-                src={FORM_URL}
-                title="Employee Form"
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  border: "none"
-                }}
-              />
-            </div>
-          )}
+          {tab === "form" && <Frame key="form" src={FORM_URL} title="Employee Form" t={t} />}
 
-          {tab === "survey" && (
-            <div
-              style={{
-                width: "100%",
-                height: "calc(100vh - 120px)",
-                overflow: "hidden",
-                borderRadius: 12,
-                background: "#fff",
-                border: `1px solid ${t.border}`
-              }}
-            >
-              <iframe
-                src={SURVEY_URL}
-                title="Customer Survey"
-                style={{ width: "100%", height: "100%", border: "none" }}
-              />
-            </div>
-          )}
+          {tab === "survey" && <Frame key="survey" src={SURVEY_URL} title="Customer Survey" t={t} />}
 
 
           {tab === "scores" && (
@@ -2727,7 +2681,7 @@ ${motionCss(t)}`}</style>
                     <SlideRows order={adminUsers.map((u) => u.username).join("|")}>
                       {adminUsers.length === 0 && (
                         <tr><td colSpan={8} style={{ padding: 24, textAlign: "center", color: t.sub }}>
-                          {adminBusy ? "Loading users…" : "No users found."}</td></tr>
+                          {adminBusy ? <Bones n={5} label="Loading users…" /> : "No users found."}</td></tr>
                       )}
                       {adminUsers.map((u, i) => {
                         const active = String(u.status).toLowerCase() === "active";
@@ -2872,18 +2826,18 @@ ${motionCss(t)}`}</style>
               start: dateRange.start ? fmtDate(dateRange.start) : "", end: dateRange.end ? fmtDate(dateRange.end) : ""
             }} />
           {/* NEW: back-to-top button */}
-          {showTop && (
-            <button className="lk-back-top" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          <Reveal open={showTop}>
+            <button className="lk-back-top" onClick={() => window.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" })}
               title="Back to top"
               style={{
                 position: "fixed", bottom: 24, right: 24,
                 width: 44, height: 44, borderRadius: "50%", border: "none", cursor: "pointer",
                 background: t.primary, color: t.onPrimary, boxShadow: "0 6px 20px rgba(26,115,232,.4)",
-                display: "grid", placeItems: "center", zIndex: 40, animation: "popIn .2s both"
+                display: "grid", placeItems: "center", zIndex: 40
               }}>
               <ArrowUp size={20} />
             </button>
-          )}
+          </Reveal>
         </main>
       </div>
     </div>

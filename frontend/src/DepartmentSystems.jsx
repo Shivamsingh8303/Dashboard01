@@ -2,6 +2,7 @@
 // or every department's systems together (the "All systems" button, prop `all`).
 // Data comes from POST /getDepartmentSystems (System Details sheet, read-only), loaded on the first open
 // and shared by every department. Values are shown exactly as in the sheet.
+import { Bones } from "./motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 const normDept = (s) => String(s || "").trim().replace(/\s+/g, " ").toUpperCase();
@@ -89,9 +90,7 @@ export default function DepartmentSystems({ dept, all = false, api, t }) {
       position: "sticky", left: 0, width: width ? `${width}px` : "100%", maxWidth: "100%",
       boxSizing: "border-box", padding: "12px 14px 16px", background: t.bg, borderTop: `1px solid ${t.border}`,
     }}>
-      {state.loading && (
-        <div style={{ fontSize: 13, color: t.sub, padding: "6px 2px" }}>Loading rolled-out systems…</div>
-      )}
+      {state.loading && <Bones label="Loading rolled-out systems…" />}
 
       {!state.loading && state.error && (
         <div style={{ fontSize: 13, color: t.danger, padding: "6px 2px" }}>
