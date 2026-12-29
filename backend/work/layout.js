@@ -7,6 +7,20 @@ export const letter = (i) => { let s = ""; for (i++; i; i = Math.floor((i - 1) /
 const tidy = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
 const PLAN = /^plan(ned)?( date| time)?$/i, ACTUAL = /^actual( date| time)?$/i, STATUS = /status|^yes ?\/ ?no$/i, NAME = /^(name|doer|doer name)$/i;
 
+// Which columns the dashboard shows in its short list. The others are in the edit window. -1 = the sheet has no such column.
+export function mainColumns(labels, base) {
+  const used = new Set(), take = (...res) => { for (const re of res) for (let c = 0; c < base; c++) if (!used.has(c) && re.test(labels[c]) && !/e-?mail|phone|mobile|link|password/i.test(labels[c])) { used.add(c); return c; } return -1; };
+  const group = take(NAME, /vendor|supplier|party|customer/i, /accountable|doer/i, /dep(art)?(ment|t)\b(?!.*head)/i);
+  const qty = take(/^(total )?(qty|quantity)\b/i, /no\.? of vacanc/i);
+  const item = take(/^task$/i, /item|product|particular|system name|candidate name/i, /task|designation|description/i, /name/i);
+  const under = take(/machine/i, /dep(art)?(ment|t)\b(?!.*head)/i, /position|location|designation/i);
+  const date = take(/^time ?stamp$/i, /^date$/i, /date/i);
+  const id = take(/^task ?id$/i, /\b(gp|po|order|bill|challan|lot|job|biodata)\b.*\b(no|code|id)\b/i, /\bno\.?$|\bid$|\bcode$/i);
+  const more = [take(/deliver/i, /^freq/i, /frq|frequency/i, /priority|ranking/i)].filter((c) => c >= 0);
+  if (item < 0 && id < 0 && date < 0) { const c = take(/./); return { group, qty, item: c, under, date, id, more }; }
+  return { group, qty, item, under, date, id, more };
+}
+
 // `top` = the first rows of the tab as shown. Null when it is not a tab where work is done.
 export function findLayout(top) {
   let head = -1, most = 0;
@@ -28,7 +42,7 @@ export function findLayout(top) {
   const checklist = labels.some((l) => /^task ?id$/i.test(l));
   if (checklist && !labels[0]) labels[0] = "Name"; // some checklists leave this header empty
   return {
-    kind: checklist ? "checklist" : "fms", headRow: head + 1, labels, steps, base: starts[0],
+    kind: checklist ? "checklist" : "fms", main: mainColumns(labels, starts[0]), headRow: head + 1, labels, steps, base: starts[0],
     name: labels.findIndex((l, i) => i < starts[0] && NAME.test(l)),
   };
 }
