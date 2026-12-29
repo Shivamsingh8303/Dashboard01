@@ -1,4 +1,5 @@
 import { DoerName } from "./doerLinks";
+import { SlideRows } from "./motion";
 import React, { useState, useEffect, useMemo } from "react";
 import { Search, Mail, Check, Save, RefreshCw } from "lucide-react";
 
@@ -159,7 +160,7 @@ export default function EmployeeEmails({ t, employees, api }) {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <SlideRows order={loading ? "" : list.map((e) => e.name).join("|")}>
             {loading && (
               <tr><td colSpan={6} style={{ padding: 28, textAlign: "center", color: t.sub }}>Loading…</td></tr>
             )}
@@ -215,7 +216,7 @@ export default function EmployeeEmails({ t, employees, api }) {
                 </tr>
               );
             })}
-          </tbody>
+          </SlideRows>
         </table>
       </div>
       <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>

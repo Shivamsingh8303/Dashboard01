@@ -1,5 +1,5 @@
 // Shared motion for the dashboard. Everything here is visual only.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Component, createContext, createRef, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 export const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -82,6 +82,52 @@ export function Score({ value, count = false }) {
       {count ? <CountUp value={value} /> : value}
     </span>
   );
+}
+
+// Rows that slide to their new place when `order` changes (a new ranking, a sort, a filter); rows that are new fade in.
+// `order` is a text of the row keys. Every row needs a React key that stays with its person or department.
+export class SlideRows extends Component {
+  box = createRef();
+  running = new WeakMap(); // row -> its animation
+  getSnapshotBeforeUpdate(prev) {
+    if (prev.order === this.props.order || calm()) return null;
+    const top = this.box.current.getBoundingClientRect().top;
+    return new Map([...this.box.current.children].map((el) => [el, el.getBoundingClientRect().top - top])); // where the eye sees it, even in mid-slide
+  }
+  componentDidUpdate(_, __, before) {
+    if (!before) return;
+    const rows = [...this.box.current.children];
+    rows.forEach((el) => this.running.get(el)?.cancel());
+    const top = this.box.current.getBoundingClientRect().top; // read everything first, then move
+    const moves = rows.map((el, i) => {
+      const r = el.getBoundingClientRect();
+      if (i >= 40 && (r.bottom < -200 || r.top > window.innerHeight + 200)) return null; // nobody would see it
+      return before.has(el) ? before.get(el) - (r.top - top) : "new";
+    });
+    rows.forEach((el, i) => {
+      const m = moves[i];
+      if (m === "new") this.running.set(el, el.animate({ opacity: [0, 1] }, { duration: SPEED.base, easing: "ease-out" }));
+      else if (m && Math.abs(m) >= 1) this.running.set(el, el.animate({ transform: [`translateY(${Math.max(-400, Math.min(400, m))}px)`, "none"] }, { duration: SPEED.slow, easing: EASE.move }));
+    });
+  }
+  render() {
+    const { as: Tag = "tbody", children } = this.props;
+    return <Tag ref={this.box}>{children}</Tag>;
+  }
+}
+
+// Unfolds its children when `open` turns true and folds them away before removing them.
+export function Expand({ open, children, wrap = (x) => x }) {
+  const [shown, setShown] = useState(open), [moving, setMoving] = useState(open);
+  const last = useRef(children);
+  if (open) last.current = children;
+  useLayoutEffect(() => { // before the first paint, so it never shows unfolded for a moment
+    if (open) { setShown(true); setMoving(true); }
+    const id = setTimeout(() => (open ? setMoving(false) : setShown(false)), calm() ? 0 : SPEED.base);
+    return () => clearTimeout(id);
+  }, [open]);
+  if (!open && !shown) return null;
+  return wrap(<div className={open ? (moving ? "lk-expand" : undefined) : "lk-expand closing"} aria-hidden={open ? undefined : true}><div>{last.current}</div></div>);
 }
 
 const SPARKS = Array.from({ length: 14 }, (_, i) => i);
@@ -185,6 +231,14 @@ export const motionCss = (t) => `
   .lk-score{position:relative;isolation:isolate;display:inline-block;text-align:right;font-variant-numeric:tabular-nums}
   .lk-flash{position:absolute;z-index:-1;inset:-3px -8px;border-radius:12px;background:${t.danger};opacity:0;pointer-events:none;animation:lkFlash ${SPEED.count}ms ease-out}
   .lk-flash.up{background:${t.success}}
+
+  /* a row or box that unfolds */
+  @keyframes lkUnfold{from{grid-template-rows:0fr;opacity:0}}
+  @keyframes lkFold{to{grid-template-rows:0fr;opacity:0}}
+  .lk-expand{display:grid;grid-template-rows:1fr;animation:lkUnfold var(--lk-base) var(--lk-move) backwards}
+  .lk-scroll td.lk-unfold-cell{padding:0!important}
+  .lk-expand>div{min-height:0;min-width:0;overflow:hidden}
+  .lk-expand.closing{pointer-events:none;animation:lkFold var(--lk-base) var(--lk-move) both}
 
   /* popups: open from their button, and close instead of vanishing */
   .lk-reveal{display:contents}

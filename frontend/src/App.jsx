@@ -5,7 +5,7 @@ import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
-import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, LoadingPage, switchTheme, motionCss, calmCss, chartMotion } from "./motion";
+import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, LoadingPage, switchTheme, motionCss, calmCss, chartMotion } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
@@ -1470,7 +1470,7 @@ export default function App() {
             }}>{h}</th>
           ))}
         </tr></thead>
-        <tbody>
+        <SlideRows order={list.map((r) => r.id).join("|")}>
           {list.length === 0 && (
             <tr><td colSpan={10} style={{ padding: "24px", textAlign: "center", color: t.sub }}>No employee data for this period.</td></tr>
           )}
@@ -1499,7 +1499,7 @@ export default function App() {
               </td>
             </tr>
           ))}
-        </tbody>
+        </SlideRows>
       </table>
     </div>
   );
@@ -2186,11 +2186,11 @@ ${motionCss(t)}`}</style>
                   <ChevronDown size={15} style={{ transform: allSystemsOpen ? "rotate(180deg)" : "none", transition: ".2s" }} />
                 </button>
               }>
-                {allSystemsOpen && (
+                <Expand open={allSystemsOpen}>
                   <div style={{ marginBottom: 18, border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
                     <DepartmentSystems all api={api} t={t} />
                   </div>
-                )}
+                </Expand>
                 <div className="lk-scroll" style={{ overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                     <thead><tr>
@@ -2198,7 +2198,7 @@ ${motionCss(t)}`}</style>
                       <Th align="right">Score</Th><Th align="right">Pending</Th>
                       <Th align="right">Completion %</Th><Th align="right">On-Time %</Th><Th align="right">Late %</Th>
                     </tr></thead>
-                    <tbody>
+                    <SlideRows order={deptAgg.map((d) => d.dept).join("|")}>
                       {deptAgg.map((d, i) => (
                         <Fragment key={d.dept}>
                         <tr style={{ borderTop: `1px solid ${t.border}`, cursor: "pointer" }}
@@ -2220,12 +2220,12 @@ ${motionCss(t)}`}</style>
                           <td style={{ padding: "11px 12px", textAlign: "right", color: t.success }}>{d.onTimePct}%</td>
                           <td style={{ padding: "11px 12px", textAlign: "right", color: t.danger }}>{d.latePct}%</td>
                         </tr>
-                        {openDept === d.dept && (
-                          <tr><td colSpan={8} style={{ padding: 0 }}><DepartmentSystems dept={d.dept} api={api} t={t} /></td></tr>
-                        )}
+                        <Expand open={openDept === d.dept} wrap={(box) => <tr><td className="lk-unfold-cell" colSpan={8}>{box}</td></tr>}>
+                          <DepartmentSystems dept={d.dept} api={api} t={t} />
+                        </Expand>
                         </Fragment>
                       ))}
-                    </tbody>
+                    </SlideRows>
                   </table>
                 </div>
               </Panel>
@@ -2286,7 +2286,7 @@ ${motionCss(t)}`}</style>
                       <Th align="right">Score</Th><Th align="right">Planned</Th><Th align="right">Actual</Th>
                       <Th align="right">On-Time</Th><Th align="right">Late</Th><Th align="right">Pending</Th>
                     </tr></thead>
-                    <tbody>
+                    <SlideRows order={list.map((r) => r.dept).join("|")}>
                       {list.map((r, i) => (
                         <tr key={r.dept} style={{ borderTop: `1px solid ${t.border}` }}>
                           <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}.</td>
@@ -2303,7 +2303,7 @@ ${motionCss(t)}`}</style>
                       {!list.length && (
                         <tr><td colSpan={9} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for the current filters.</td></tr>
                       )}
-                    </tbody>
+                    </SlideRows>
                   </table>
                 </div>
               </Panel>
@@ -2321,7 +2321,7 @@ ${motionCss(t)}`}</style>
                     <Th k="late" align="right">Late</Th><Th k="pending" align="right">Pending</Th>
                     <Th k="active">Status</Th>
                   </tr></thead>
-                  <tbody>
+                  <SlideRows order={visibleRows.map((r) => r.id).join("|")}>
                     {visibleRows.length === 0 && (
                       <tr><td colSpan={10} style={{ padding: "40px 24px", textAlign: "center", color: t.sub }}>
                         <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>No employees match your filters</div>
@@ -2353,7 +2353,7 @@ ${motionCss(t)}`}</style>
                         </td>
                       </tr>
                     ))}
-                  </tbody>
+                  </SlideRows>
                 </table>
                 {visibleCount < sorted.length && (
                   <div style={{ textAlign: "center", padding: "14px", fontSize: 12.5, color: t.sub }}>
@@ -2399,7 +2399,7 @@ ${motionCss(t)}`}</style>
                           }}>{h}</th>
                         ))}
                     </tr></thead>
-                    <tbody>
+                    <SlideRows order={scoringData.map((g) => g.label).join("|")}>
                       {scoringData.length === 0 && (
                         <tr><td colSpan={7} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for this view.</td></tr>
                       )}
@@ -2419,7 +2419,7 @@ ${motionCss(t)}`}</style>
                           <td style={{ padding: "11px 12px", textAlign: "right" }}>{g.completion}%</td>
                         </tr>
                       ))}
-                    </tbody>
+                    </SlideRows>
                   </table>
                 </div>
                 <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
@@ -2615,7 +2615,7 @@ ${motionCss(t)}`}</style>
                       </th>
                     ))}
                   </tr></thead>
-                  <tbody>
+                  <SlideRows order={scoreSummarySorted.map((r) => r.name).join("|")}>
                     {scoreSummarySorted.length === 0 && (
                       <tr><td colSpan={6} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data.</td></tr>
                     )}
@@ -2643,7 +2643,7 @@ ${motionCss(t)}`}</style>
                         }}><Score value={r.yearly} /></td>
                       </tr>
                     ))}
-                  </tbody>
+                  </SlideRows>
                 </table>
               </div>
               <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
@@ -2655,6 +2655,7 @@ ${motionCss(t)}`}</style>
           {tab === "board" && (
             <div className="lk-chart-grid" style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))" }}>
               <Panel t={t} title={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><Trophy size={16} color={t.success} /> Top 10 Performers</span>} style={{ padding: 0 }}>
+                <SlideRows as="div" order={top10.map((r) => r.id).join("|")}>
                 {top10.map((r, i) => (
                   <div key={r.id} style={{
                     display: "flex", alignItems: "center", gap: 12, padding: "11px 18px",
@@ -2675,8 +2676,10 @@ ${motionCss(t)}`}</style>
                     }}><Score count value={r.score} /></span>
                   </div>
                 ))}
+                </SlideRows>
               </Panel>
               <Panel t={t} title={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><TrendingDown size={16} color={t.danger} /> Bottom 10 Performers</span>} style={{ padding: 0 }}>
+                <SlideRows as="div" order={bottom10.map((r) => r.id).join("|")}>
                 {bottom10.map((r, i) => (
                   <div key={r.id} style={{
                     display: "flex", alignItems: "center", gap: 12, padding: "11px 18px",
@@ -2696,6 +2699,7 @@ ${motionCss(t)}`}</style>
                     }}><Score count value={r.score} /></span>
                   </div>
                 ))}
+                </SlideRows>
               </Panel>
             </div>
           )}
@@ -2741,7 +2745,7 @@ ${motionCss(t)}`}</style>
                         </th>
                       ))}
                     </tr></thead>
-                    <tbody>
+                    <SlideRows order={adminUsers.map((u) => u.username).join("|")}>
                       {adminUsers.length === 0 && (
                         <tr><td colSpan={8} style={{ padding: 24, textAlign: "center", color: t.sub }}>
                           {adminBusy ? "Loading users…" : "No users found."}</td></tr>
@@ -2808,7 +2812,7 @@ ${motionCss(t)}`}</style>
                           </tr>
                         );
                       })}
-                    </tbody>
+                    </SlideRows>
                   </table>
                 </div>
                 <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
