@@ -292,7 +292,7 @@ export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filte
         lang={lang} setLang={(v) => { setLang(v); save("bsm-voice-lang", v); }} muted={muted} toggleMute={toggleMute} onPreview={preview} speaking={speaking} onStop={() => speaker.current.stop()} />}</Reveal>
       <div style={{ flex: 1, minWidth: 0, position: "relative", display: "flex" }}>
       {/* company logo behind the messages: full colour in an empty chat, faint once there is text to read */}
-      <img src="/bhas2.png" alt="" aria-hidden="true" className="lk-logo" style={{ opacity: msgs.length ? 0.16 : 1 }} />
+      <img src="/logo.webp" alt="" aria-hidden="true" className="lk-logo" style={{ opacity: msgs.length ? 0.16 : 1 }} />
       <div ref={listRef} aria-live="polite" aria-busy={busy}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}
         style={{ flex: 1, minWidth: 0, position: "relative", overflowY: "auto", overscrollBehavior: "contain", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>

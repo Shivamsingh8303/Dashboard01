@@ -4,6 +4,7 @@ import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import AllSystems from "./AllSystems";
+import { readSaved, save } from "./savedData";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
 import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, SmoothHeight, ButtonSpin, Confetti, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
@@ -74,7 +75,9 @@ async function api(action, payload = {}) {
       headers: { "Content-Type": "application/json", ...(loginToken && { Authorization: `Bearer ${loginToken}` }) },
       body: JSON.stringify(payload),
     });
+    const copy = action === "getData" ? res.clone() : null;
     const data = await res.json();
+    if (copy && data.ok && data.rows?.length) save(copy);
     return data;
   } catch (err) {
     console.error("API error:", err);
@@ -606,7 +609,7 @@ function LoginPage({ onLogin, onBack }) {
       background: "radial-gradient(1200px 600px at 50% -10%, #E8F0FE 0%, #F5F6F8 45%, #E6F4EA 100%)",
       padding: 20, WebkitFontSmoothing: "antialiased"
     }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+      <style>{`
         body{margin:0}
         .lk-login input{transition:border-color var(--lk-fast), box-shadow var(--lk-fast)}
         .lk-login input:focus{outline:none;border-color:#1A73E8!important;box-shadow:0 0 0 3px rgba(26,115,232,.2)!important}
@@ -659,7 +662,7 @@ ${motionCss(t)}`}</style>
           </button>
         )}
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, marginBottom: 10 }}>
-          <img src="/bhas2.png" alt="logo" style={{ height: 150, width: "auto", objectFit: "contain", display: "block", marginTop: "-30px" }} />
+          <img src="/logo.webp" alt="logo" style={{ height: 150, width: "auto", objectFit: "contain", display: "block", marginTop: "-30px" }} />
           <div style={{ fontWeight: 700, fontSize: 19, color: t.text, letterSpacing: "-.4px", marginTop: "-30px" }}>Bhaskar Employee Score</div>
         </div>
         <p style={{ margin: "0 0 20px", color: t.sub, fontSize: 13.5 }}>
@@ -880,7 +883,7 @@ export default function App() {
     if (manual) setRefreshing(true);
     return api("getData", { fresh: true, version: dataVersion.current }).then((r) => {
       applyData(r);
-      setLastUpdated(Date.now());
+      if (r.ok) setLastUpdated(Date.now()); // after a failure the old time stays, so old numbers never look new
       if (manual) setRefreshing(false);
     }).catch(() => { if (manual) setRefreshing(false); });
   };
@@ -891,11 +894,14 @@ export default function App() {
   useEffect(() => {
     if (!user || rows.length) return;
     setLoading(true);
-    api("getData").then((r) => {
+    (async () => {
+      const old = await readSaved(); // the last visit's numbers, shown with their own time until the server answers
+      if (old) { applyData(old); setLastUpdated(old.at); setLoading(false); setRefreshing(true); }
+      const r = await api("getData", old ? { version: old.version } : {});
       applyData(r);
-      setLastUpdated(Date.now());
-      setLoading(false);
-    });
+      if (r.ok) setLastUpdated(Date.now());
+      setLoading(false); setRefreshing(false);
+    })();
   }, [user]);
 
   // 👇 NEW: unique employee list (name + dept + status) for the Employee Emails page
@@ -1539,7 +1545,7 @@ export default function App() {
       transition: "background .35s cubic-bezier(.4,0,.2,1)", WebkitFontSmoothing: "antialiased"
     }}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        
         *{box-sizing:border-box}
         html,body,#root{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden}
         input,button{font-family:inherit}
@@ -1760,7 +1766,7 @@ ${motionCss(t)}`}</style>
         WebkitOverflowScrolling: "touch"
       }}>
         <button className="lk-drawer-close" onClick={() => setSidebar(false)} aria-label="Close menu"><MenuIcon open={sidebar} /></button>
-        <img src="/bhas2.png" alt="logo" style={{ height: 170, width: "auto", objectFit: "contain", display: "block", marginBottom: 8, marginTop: "-40px" }} />
+        <img src="/logo.webp" alt="logo" style={{ height: 170, width: "auto", objectFit: "contain", display: "block", marginBottom: 8, marginTop: "-40px" }} />
         <span style={{
           fontSize: 10.5, fontWeight: 700, color: t.sub, letterSpacing: ".8px",
           textTransform: "uppercase", padding: "0 12px 6px", marginTop: "-50px"
