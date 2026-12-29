@@ -164,11 +164,19 @@ const CARD_COLORS = {
   blue: ["#1A73E8", "#8AB4F8"], green: ["#188038", "#81C995"], red: ["#D93025", "#F28B82"], purple: ["#8430CE", "#C58AF9"],
   teal: ["#00796B", "#4DD0C1"], orange: ["#C5570B", "#FCAD70"], indigo: ["#3F51B5", "#A3B1FF"],
 };
+// Leans the card towards the mouse. Only sets two CSS variables, so nothing is drawn again by React.
+const leanCard = (e) => {
+  if (e.pointerType !== "mouse") return;
+  const el = e.currentTarget, r = el.getBoundingClientRect();
+  el.style.setProperty("--rx", `${(0.5 - (e.clientY - r.top) / r.height) * 12}deg`);
+  el.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - 0.5) * 14}deg`);
+};
 function KpiCard({ t, icon: Icon, label, value, valueColor, ragLabel, color }) {
   const tone = color ? CARD_COLORS[color][t === TOKENS.dark ? 1 : 0] : valueColor || t.primary;
   return (
-    <div className="lk-kpi-card" style={{
-      background: `linear-gradient(135deg, ${tone}2E, ${tone}14), ${t.card}`, border: `1px solid ${tone}4D`, borderRadius: 16,
+    <div className="lk-kpi-card" onPointerMove={leanCard} style={{
+      "--tone": tone, "--glow": `${tone}40`,
+      background: `linear-gradient(160deg, ${tone}1F, ${tone}42), ${t.card}`, border: `1px solid ${tone}66`, borderRadius: 16,
       padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10,
       cursor: "default",
     }}>
