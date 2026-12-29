@@ -109,7 +109,7 @@ export function createWork({ getApi, getSystems, log, account = "", now = Date.n
       return tabs.map((x) => ({ title: x.title, kind: x.kind, labels: x.labels, base: x.base, main: x.main, steps: x.steps.map((s) => ({ n: s.n, start: s.start, end: s.end, planned: s.planned, actual: s.actual, status: s.status, what: s.what, how: s.how, who: s.who?.text ?? null, when: s.when?.text ?? null })) }));
     },
 
-    // filter: { view: "due" | "open" | "all", step, name (a value of the group column: doer, vendor, department), q, from }
+    // filter: { view: "due" | "open" | "all", step, name (a value of the group column: doer, vendor, department), q, from, order: "sheet" or newest first }
     async listRows(user, id, title, filter = {}) {
       const tab = await tabOf(id, title), first = tab.headRow + 1, f = filter || {};
       const all = await remember(`${id}|rows ${title}`, async () => (await ask((s) => s.values.get({ spreadsheetId: id, range: `${quote(title)}!A${first}:${letter(tab.labels.length - 1)}`, valueRenderOption: "UNFORMATTED_VALUE" }))).values || []);
@@ -133,7 +133,7 @@ export function createWork({ getApi, getSystems, log, account = "", now = Date.n
         const use = f.view === "all" ? planned : f.view === "open" ? open : due;
         if (use.length) hits.push({ n: first + i, at: Math.max(...use.map((s) => (typeof r[s.planned] === "number" ? r[s.planned] : 0))) });
       });
-      hits.sort((a, b) => b.at - a.at || b.n - a.n); // newest plan date first
+      if (f.order !== "sheet") hits.sort((a, b) => b.at - a.at || b.n - a.n); // newest plan date first, or as in the sheet
       const from = Math.max(0, Math.floor(Number(f.from)) || 0), rows = [];
       for (const r of await readRows(id, tab, hits.slice(from, from + PAGE).map((h) => h.n))) rows.push(await present(id, tab, r));
       return { rows, total: hits.length, from, counts, stats, stepDue, names: [...names].sort((a, b) => a.localeCompare(b)) };

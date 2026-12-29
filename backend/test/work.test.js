@@ -73,6 +73,7 @@ test("only tabs where work is done are shown; password tabs are never read", asy
 test("lists what is due, open or everything, by person and by text", async () => {
   const { w } = setup(), ids = async (x) => (await w.listRows(me, ID, "Master", x)).rows.map((r) => r.cells[3].v);
   assert.deepEqual(await ids({ view: "due" }), ["5", "1", "2"]); assert.deepEqual(await ids({ view: "open" }), ["3", "5", "1", "2"]);
+  assert.deepEqual(await ids({ view: "due", order: "sheet" }), ["1", "2", "5"]);
   assert.deepEqual(await ids({ view: "all", name: "Asha" }), ["3", "1", "4"]); assert.deepEqual(await ids({ view: "all", q: "backup" }), ["2"]);
   const r = await w.listRows(me, ID, "Master", { view: "due" });
   assert.deepEqual(r.counts, { due: 3, open: 4, all: 5 }); assert.deepEqual(r.names, ["Asha", "Ravi"]); assert.deepEqual(r.rows[2].late, [0]); assert.deepEqual(r.rows[1].late, []);
