@@ -9,7 +9,7 @@ const normDept = (s) => String(s || "").trim().replace(/\s+/g, " ").toUpperCase(
 const show = (v) => (v == null || String(v).trim() === "" || /^#N\/A$/i.test(String(v).trim()) ? "–" : String(v).trim());
 
 let shared = null; // { promise } for the one load shared by all rows; reset on error so "Try again" refetches
-function loadSystems(api) {
+export function loadSystems(api) {
   if (!shared) {
     shared = api("getDepartmentSystems").then((r) => {
       if (!r || !r.ok) throw new Error((r && r.error) || "Could not load rolled-out systems.");
@@ -47,7 +47,7 @@ const COLUMNS = [
 ];
 
 // Every system once: one that belongs to two departments is listed under both in `groups`.
-function allSystems(groups) {
+export function allSystems(groups) {
   const unique = new Map(Object.values(groups || {}).flat().map((s) => [JSON.stringify(s), s]));
   return [...unique.values()].sort((a, b) => a.department.localeCompare(b.department) || a.name.localeCompare(b.name));
 }

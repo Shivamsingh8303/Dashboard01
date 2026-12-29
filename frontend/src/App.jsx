@@ -3,6 +3,7 @@ import EmployeeEmails from "./EmployeeEmails";
 import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
+import AllSystems from "./AllSystems";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
 import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, SmoothHeight, ButtonSpin, Confetti, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
@@ -159,17 +160,10 @@ function pendingBg(p, max) {
 /* ----------------------------------------------------------------
    SMALL UI PRIMITIVES
 ----------------------------------------------------------------- */
-// Colours of the Overview cards and the dropdown buttons: [light theme, dark theme].
-// The Average Score card takes the colour of its band instead.
+// Overview card colours: [light theme, dark theme]. The Average Score card takes the colour of its band instead.
 const CARD_COLORS = {
   blue: ["#1A73E8", "#8AB4F8"], green: ["#188038", "#81C995"], red: ["#D93025", "#F28B82"], purple: ["#8430CE", "#C58AF9"],
   teal: ["#00796B", "#4DD0C1"], orange: ["#C5570B", "#FCAD70"], indigo: ["#3F51B5", "#A3B1FF"],
-  cyan: ["#00738C", "#5CD0E8"],
-};
-// Look of a coloured 3D button; goes with the class "lk-3d".
-const button3d = (t, color) => {
-  const tone = CARD_COLORS[color][t === TOKENS.dark ? 1 : 0];
-  return { "--tone": tone, "--glow": `${tone}40`, border: `1px solid ${tone}66`, background: `linear-gradient(180deg, ${tone}17, ${tone}3D), ${t.card}` };
 };
 // Leans the card towards the mouse. Only sets two CSS variables, so nothing is drawn again by React.
 const leanCard = (e) => {
@@ -233,7 +227,7 @@ function Panel({ t, title, action, children, style }) {
 /* ----------------------------------------------------------------
    FILTER DROPDOWN (multi-select, searchable)
 ----------------------------------------------------------------- */
-function MultiSelect({ t, label, color, options, selected, setSelected }) {
+function MultiSelect({ t, label, options, selected, setSelected }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const ref = useRef(null);
@@ -246,9 +240,10 @@ function MultiSelect({ t, label, color, options, selected, setSelected }) {
   const toggle = (o) => setSelected(selected.includes(o) ? selected.filter((x) => x !== o) : [...selected, o]);
   return (
     <div ref={ref} className="lk-multiselect" style={{ position: "relative", minWidth: 170 }}>
-      <button className="lk-hover lk-3d" aria-expanded={open} onClick={() => setOpen(!open)} style={{
+      <button className="lk-hover" onClick={() => setOpen(!open)} style={{
         width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
-        gap: 8, padding: "9px 14px", borderRadius: 22, ...button3d(t, color), color: t.text, fontSize: 13, cursor: "pointer", fontWeight: 500
+        gap: 8, padding: "9px 14px", borderRadius: 22, border: `1px solid ${t.border}`,
+        background: t.card, color: t.text, fontSize: 13, cursor: "pointer", fontWeight: 500
       }}>
         <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {label}{selected.length ? ` · ${selected.length}` : ""}
@@ -447,9 +442,9 @@ function DateRangePicker({ t, range, setRange, min, max }) {
 
   return (
     <div ref={ref} className="lk-date-picker" style={{ position: "relative" }}>
-      <button className="lk-date-button lk-hover lk-3d" aria-expanded={open} onClick={() => setOpen(!open)} style={{
+      <button className="lk-date-button lk-hover" onClick={() => setOpen(!open)} style={{
         display: "flex", alignItems: "center", gap: 8, padding: "9px 14px", borderRadius: 22,
-        ...button3d(t, "indigo"), color: t.text, fontSize: 13,
+        border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 13,
         fontWeight: 500, cursor: "pointer", whiteSpace: "nowrap"
       }}>
         <CalendarRange size={15} color={t.sub} /> {label}
@@ -1454,6 +1449,7 @@ export default function App() {
     { id: "yearly", label: "Yearly Analytics", icon: CalendarRange },
     { id: "scores", label: "Score Summary", icon: Award },
     { id: "board", label: "Leaderboard", icon: Trophy },
+    { id: "systems", label: "All Systems", icon: Layers },
     { id: "form", label: "Employee Form", icon: FileText, href: "https://script.google.com/a/macros/bhaskarsilkmills.in/s/AKfycbxnMo8AIgEizuCRtoH4bQdza-nFcepsfgn7ayu-u7tdC1ozbwyr6O7oZW9iNz5ZQBxk/exec" },
     { id: "survey", label: "Customer Survey", icon: FileSpreadsheet },
     { id: "correction", label: "Correction", icon: Wrench },
@@ -1902,9 +1898,10 @@ ${motionCss(t)}`}</style>
             )}
             <Toast text={syncMsg} bad={/^(Sync failed|Only|Data was)/.test(syncMsg)} />
             <div style={{ position: "relative" }}>
-              <button className="lk-hover lk-3d" aria-expanded={reportOpen} onClick={() => setReportOpen(!reportOpen)} style={{
+              <button className="lk-hover" onClick={() => setReportOpen(!reportOpen)} style={{
                 display: "flex", alignItems: "center", gap: 7,
-                padding: "8px 14px", borderRadius: 22, ...button3d(t, "green"), color: t.text, fontSize: 13, fontWeight: 500, cursor: "pointer"
+                padding: "8px 14px", borderRadius: 22, border: `1px solid ${t.border}`,
+                background: t.card, color: t.text, fontSize: 13, fontWeight: 500, cursor: "pointer"
               }}>
                 <Download size={15} /> <span className="lk-export-label">Export Report</span>
                 <ChevronDown size={14} style={{ transform: reportOpen ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
@@ -2055,7 +2052,8 @@ ${motionCss(t)}`}</style>
               Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {kpis.records ? fmt(kpis.records) : 0} records in view
             </p>
           </div>
-          <div className="lk-filters" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          {/* the filters and the score cards say nothing about the systems */}
+          {tab !== "systems" && <div className="lk-filters" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: t.sub, fontWeight: 500 }}>
               <Filter size={15} /> Filters
               {(() => {
@@ -2067,12 +2065,12 @@ ${motionCss(t)}`}</style>
                 }}>{n}</span> : null;
               })()}
             </span>
-            <MultiSelect t={t} label="Department" color="blue" options={deptOptions} selected={fDept} setSelected={setFDept} />
-            <MultiSelect t={t} label="Status" color="teal" options={["Active", "Inactive", "#N/A", "Blank"]} selected={fStatus} setSelected={setFStatus} />
-            <select className="lk-hover lk-3d" value={fScore} onChange={(e) => setFScore(e.target.value)} title="Filter employees by score"
+            <MultiSelect t={t} label="Department" options={deptOptions} selected={fDept} setSelected={setFDept} />
+            <MultiSelect t={t} label="Status" options={["Active", "Inactive", "#N/A", "Blank"]} selected={fStatus} setSelected={setFStatus} />
+            <select className="lk-hover" value={fScore} onChange={(e) => setFScore(e.target.value)} title="Filter employees by score"
               style={{
-                padding: "9px 14px", borderRadius: 22, ...button3d(t, "purple"),
-                color: t.text, fontSize: 13, fontWeight: 500, cursor: "pointer"
+                padding: "9px 14px", borderRadius: 22, border: `1px solid ${t.border}`, background: t.card,
+                color: t.text, fontSize: 13, fontWeight: 500, cursor: "pointer", outline: "none"
               }}>
               <option value="">All Scores</option>
               {SCORE_BANDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
@@ -2095,11 +2093,11 @@ ${motionCss(t)}`}</style>
             )}
             <DateRangePicker t={t} range={dateRange} setRange={setDateRange} min={dataDateRange.min} max={dataDateRange.max} />
             {/* NEW: density toggle */}
-            <button className="lk-hover lk-3d" onClick={() => setDensity(density === "comfortable" ? "compact" : "comfortable")}
+            <button className="lk-hover" onClick={() => setDensity(density === "comfortable" ? "compact" : "comfortable")}
               title="Toggle table density"
               style={{
                 display: "flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 22,
-                ...button3d(t, "cyan"), color: t.text, fontSize: 13, fontWeight: 500, cursor: "pointer"
+                border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 13, fontWeight: 500, cursor: "pointer"
               }}>
               <Rows3 size={15} /> {density === "comfortable" ? "Compact" : "Comfortable"}
             </button>
@@ -2112,7 +2110,7 @@ ${motionCss(t)}`}</style>
                 <X size={14} /> Clear all
               </button>
             ) : null}
-          </div>
+          </div>}
         </div>
 
         <main className={`lk-main lk-density-${density}`}
@@ -2121,6 +2119,7 @@ ${motionCss(t)}`}</style>
             padding: "18px 24px 28px", display: "flex", flexDirection: "column", gap: 20,
             position: "relative"
           }}>
+          {tab !== "systems" && <>
           {/* KPI GRID */}
           <CardDeck title="Overview" hint="Tap to see all 8 numbers">
             <KpiCard t={t} icon={Users} label="Total Employees" color="blue" value={fmt(kpis.total)} />
@@ -2150,17 +2149,20 @@ ${motionCss(t)}`}</style>
               ))}
             </div>
           </Panel>
+          </>}
 
           {/* TAB CONTENT */}
           <div key={tab} className="lk-page">
+          {tab === "systems" && <AllSystems t={t} api={api} />}
           {tab === "dept" && (
             <>
               <Panel t={t} title="Department Performance Ranking" style={{ padding: 0 }} action={
-                <button className="lk-hover lk-3d" onClick={() => setAllSystemsOpen(!allSystemsOpen)} aria-expanded={allSystemsOpen}
+                <button className="lk-hover" onClick={() => setAllSystemsOpen(!allSystemsOpen)} aria-expanded={allSystemsOpen}
                   title={allSystemsOpen ? "Hide all systems" : "Show the systems of all departments"}
                   style={{
                     display: "flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 20, cursor: "pointer",
-                    ...button3d(t, "blue"), color: t.text, fontSize: 13, fontWeight: 600, fontFamily: "inherit"
+                    border: `1px solid ${allSystemsOpen ? t.primary : t.border}`, background: allSystemsOpen ? `${t.primary}1A` : t.card,
+                    color: t.primary, fontSize: 13, fontWeight: 600, fontFamily: "inherit"
                   }}>
                   <Layers size={16} /> All systems
                   <ChevronDown size={15} style={{ transform: allSystemsOpen ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
@@ -2355,10 +2357,10 @@ ${motionCss(t)}`}</style>
               <Panel t={t} style={{ padding: 0 }}
                 title={<div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", width: "100%", justifyContent: "space-between" }}>
                   <span>Scoring View</span>
-                  <select className="lk-hover lk-3d" value={scoringView} onChange={(e) => setScoringView(e.target.value)}
+                  <select value={scoringView} onChange={(e) => setScoringView(e.target.value)}
                     style={{
-                      padding: "8px 14px", borderRadius: 22, ...button3d(t, "purple"),
-                      color: t.text, fontSize: 13, fontWeight: 600, cursor: "pointer"
+                      padding: "8px 14px", borderRadius: 10, border: `1px solid ${t.border}`,
+                      background: t.card, color: t.text, fontSize: 13, fontWeight: 600, cursor: "pointer", outline: "none"
                     }}>
                     <option value="doer">Doer Name Wise Score</option>
                     <option value="dept">Department Wise Score</option>
