@@ -80,3 +80,10 @@ For production, hash them with bcrypt.
 - History: `history.js` saves up to 50 chats per dashboard user in the browser's localStorage. Nothing is saved on the server.
 - Connectors: `GET /assistant/connectors` gives the real state of Scoring data, System Details and Gemini. The chat sends the ones switched off as `off`, and `route.js` then does not use them.
 - Plugins: listed in `modules.js`. Each adds buttons and `/` commands. A new command must be a question the assistant can answer.
+
+## Work in a Checklist or FMS from the dashboard
+
+- `POST /work/call { fn, args }` with `openSystem`, `listRows`, `saveRow` or `saveStep` (`work/`). It needs a login and "Can work in systems" (User Management); an Admin always may.
+- Only spreadsheets of the "System Details" list, and only tabs with Planned, Actual and Status. The owner must share the sheet as Editor with the Google account of the sheet sync.
+- Cells with a formula, Actual, Task ID, Timestamp and Time Delay cannot be changed. In a checklist, setting Status fills Actual with the current time. A row that changed meanwhile is refused.
+- Every change is saved in the `workLog` collection: who, when, which cell, old and new value.

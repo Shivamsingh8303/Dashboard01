@@ -22,8 +22,8 @@ export function createCorrectionStore(getDb, usersCol, baseUrl) {
     },
     async user(token) {
       const s = await db().collection("correctionSessions").findOne({ _id: hash(token), at: { $gt: new Date(Date.now() - 12 * HOURS * 1000) } });
-      const u = s && await db().collection(usersCol).findOne({ username: s.username }, { projection: { username: 1, status: 1, role: 1 } });
-      return u && String(u.status).toLowerCase() !== "blocked" ? { username: u.username, role: u.role } : null;
+      const u = s && await db().collection(usersCol).findOne({ username: s.username }, { projection: { username: 1, status: 1, role: 1, canWork: 1 } });
+      return u && String(u.status).toLowerCase() !== "blocked" ? { username: u.username, role: u.role, canWork: u.canWork === true } : null;
     },
     logout: (username, exceptToken = "") => db().collection("correctionSessions").deleteMany({ username, _id: { $ne: hash(exceptToken) } }),
     log: (entry) => db().collection("correctionLog").insertOne(entry),

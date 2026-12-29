@@ -102,13 +102,21 @@ async function fetchSystems() {
 let cache = null;       // last good result
 let inflight = null;    // shared promise while Google is being read
 
+async function current() {
+  if (cache && Date.now() - Date.parse(cache.fetchedAt) < CACHE_MS) return cache;
+  inflight ||= fetchSystems().finally(() => { inflight = null; });
+  return (cache = await inflight);
+}
+// The spreadsheets of the rolled-out systems: the only ones that can be worked in from the dashboard.
+export async function systemSheets() {
+  const { groups } = await current().catch((e) => { if (cache) return cache; throw e; });
+  return Object.values(groups).flat().map((s) => ({ name: s.name, id: /\/spreadsheets\/d\/([\w-]{20,})/.exec(s.fileUrl)?.[1] })).filter((s) => s.id);
+}
+
 export default function registerDepartmentSystemRoutes(app) {
   app.post("/getDepartmentSystems", async (req, res) => {
     try {
-      if (cache && Date.now() - Date.parse(cache.fetchedAt) < CACHE_MS) return res.json({ ok: true, ...cache });
-      inflight ||= fetchSystems().finally(() => { inflight = null; });
-      cache = await inflight;
-      res.json({ ok: true, ...cache });
+      res.json({ ok: true, ...(await current()) });
     } catch (e) {
       console.error("getDepartmentSystems:", e.message);
       if (cache) return res.json({ ok: true, ...cache, stale: true });
