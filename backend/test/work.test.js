@@ -72,9 +72,8 @@ test("only tabs where work is done are shown; password tabs are never read", asy
 
 test("lists what is due, open or everything, by person and by text", async () => {
   const { w } = setup(), ids = async (x) => (await w.listRows(me, ID, "Master", x)).rows.map((r) => r.cells[3].v);
-  assert.deepEqual(await ids({ view: "due" }), ["5", "1", "2"]); assert.deepEqual(await ids({ view: "open" }), ["3", "5", "1", "2"]);
-  assert.deepEqual(await ids({ view: "due", order: "sheet" }), ["1", "2", "5"]);
-  assert.deepEqual(await ids({ view: "all", name: "Asha" }), ["3", "1", "4"]); assert.deepEqual(await ids({ view: "all", q: "backup" }), ["2"]);
+  assert.deepEqual(await ids({ view: "due" }), ["1", "5", "2"]); assert.deepEqual(await ids({ view: "open" }), ["1", "5", "2", "3"]); // today, older, to come
+  assert.deepEqual(await ids({ view: "all", name: "Asha" }), ["1", "4", "3"]); assert.deepEqual(await ids({ view: "all", q: "backup" }), ["2"]);
   const r = await w.listRows(me, ID, "Master", { view: "due" });
   assert.deepEqual(r.counts, { due: 3, open: 4, all: 5 }); assert.deepEqual(r.names, ["Asha", "Ravi"]); assert.deepEqual(r.rows[2].late, [0]); assert.deepEqual(r.rows[1].late, []);
 });
@@ -82,7 +81,11 @@ test("lists what is due, open or everything, by person and by text", async () =>
 test("the short list: main columns, totals and days", async () => {
   const { w } = setup(), [tab] = await w.openSystem(me, ID), r = await w.listRows(me, ID, "Master", { view: "all", step: 0 });
   assert.deepEqual(tab.main, { group: 0, qty: -1, item: 5, under: 2, date: -1, id: 3, more: [4] });
-  assert.deepEqual(r.stats, { total: 5, done: 1, late: 1, qty: 0 }); assert.deepEqual(r.stepDue, { 0: 3 }); assert.deepEqual(r.rows[0].days[0], ["2027-01-02", null]);
+  assert.deepEqual(r.stats, { total: 5, done: 1, late: 1, pending: 3, onTime: 1, lateDone: 0, counted: 4, qty: 0 }); assert.deepEqual(r.stepDue, { 0: 3 }); assert.deepEqual(r.rows.at(-1).days[0], ["2027-01-02", null]);
+  const month = await w.listRows(me, ID, "Master", { view: "all", step: 0, start: "2026-12-25", end: "2026-12-31" }); // Asha today, Ravi today and 26 Dec
+  assert.deepEqual([month.rows.map((x) => x.cells[3].v), month.stats.total, month.counts.all, month.before, month.latest], [["1", "5", "2"], 3, 3, 0, "2026-12-20"]);
+  const day = await w.listRows(me, ID, "Master", { view: "all", step: 0, start: "2026-12-29", end: "2026-12-29" });
+  assert.deepEqual([day.total, day.before, day.latest], [2, 1, "2026-12-26"]);
   const gp = mainColumns(["Timestamp", "GP No.", "Item Name", "Machine", "Qty", "Vendor", "Delivery Days", "Vendor Phone"], 8);
   assert.deepEqual(gp, { group: 5, qty: 4, item: 2, under: 3, date: 0, id: 1, more: [6] });
   const f2 = setup({ Work: fms() }).w, step2 = await f2.listRows(me, ID, "Work", { view: "all", step: 1 });
@@ -110,7 +113,7 @@ test("the plan date and the name can be changed, with checks", async () => {
 });
 
 test("never overwrites a formula, an automatic column, a moved row or somebody else's change", async () => {
-  const { book, w } = setup(), rows = (await w.listRows(me, ID, "Master", { view: "due" })).rows, [formula, report] = rows;
+  const { book, w } = setup(), rows = (await w.listRows(me, ID, "Master", { view: "due" })).rows, [report, formula] = rows;
   assert.equal(formula.cells[8].edit, undefined);
   await assert.rejects(w.saveRow(me, ID, "Master", formula.row, formula.key, { 8: { was: "", to: "Done" } }), says(/formula/));
   for (const c of [3, 7]) await assert.rejects(w.saveRow(me, ID, "Master", report.row, report.key, { [c]: { was: report.cells[c].v, to: "9" } }), says(/automatically/));

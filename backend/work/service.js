@@ -109,34 +109,42 @@ export function createWork({ getApi, getSystems, log, account = "", now = Date.n
       return tabs.map((x) => ({ title: x.title, kind: x.kind, labels: x.labels, base: x.base, main: x.main, steps: x.steps.map((s) => ({ n: s.n, start: s.start, end: s.end, planned: s.planned, actual: s.actual, status: s.status, what: s.what, how: s.how, who: s.who?.text ?? null, when: s.when?.text ?? null })) }));
     },
 
-    // filter: { view: "due" | "open" | "all", step, name (a value of the group column: doer, vendor, department), q, from, order: "sheet" or newest first }
+    // filter: { view: "due" | "open" | "all", step, name (a value of the group column: doer, vendor, department), q, from,
+    //   start, end: only work planned on these days (yyyy-mm-dd) }. Today comes first, then older days, then what is still to come.
     async listRows(user, id, title, filter = {}) {
       const tab = await tabOf(id, title), first = tab.headRow + 1, f = filter || {};
       const all = await remember(`${id}|rows ${title}`, async () => (await ask((s) => s.values.get({ spreadsheetId: id, range: `${quote(title)}!A${first}:${letter(tab.labels.length - 1)}`, valueRenderOption: "UNFORMATTED_VALUE" }))).values || []);
       const tomorrow = Math.floor(nowSerial(now())) + 1, q = clean(f.q).toLowerCase(), name = clean(f.name), steps = tab.steps.filter((s) => f.step == null || s.n === f.step), group = tab.main.group, names = new Set(), hits = [];
-      const counts = { due: 0, open: 0, all: 0 }, stats = { total: 0, done: 0, late: 0, qty: 0 }, stepDue = {}, today = tomorrow - 1, isDay = (v) => typeof v === "number" && v > 30000;
+      const counts = { due: 0, open: 0, all: 0 }, stats = { total: 0, done: 0, late: 0, pending: 0, onTime: 0, lateDone: 0, counted: 0, qty: 0 }, stepDue = {}, today = tomorrow - 1, isDay = (v) => typeof v === "number" && v > 30000;
+      const serial = (x) => (/^\d{4}-\d\d-\d\d$/.test(x || "") && Number.isFinite(Date.parse(x)) ? Date.parse(x) / 86400000 + 25569 : null), start = serial(f.start), end = serial(f.end);
+      const within = (v) => (start == null && end == null) || (isDay(v) && (start == null || v >= start) && (end == null || v < end + 1));
+      let before = 0, latest = 0; // still pending from before these days; the last day before them that has work
       all.forEach((r, i) => {
         if (!r.slice(0, tab.base).some((v) => clean(v))) return;
-        if (group >= 0 && clean(r[group])) names.add(clean(r[group]));
+        if (group >= 0 && clean(r[group]) && steps.some((s) => within(r[s.planned]))) names.add(clean(r[group]));
         if (name && clean(r[group]) !== name) return;
         if (q && !r.some((v) => (typeof v === "number" && v > 30000 && v < 73051 ? dayText(v) : String(v ?? "")).toLowerCase().includes(q))) return;
-        const open = steps.filter((s) => isOpen(r, s)), due = open.filter((s) => r[s.planned] < tomorrow);
+        if (start != null) for (const s of steps) if (isDay(r[s.planned]) && r[s.planned] < start) { if (isOpen(r, s)) before++; latest = Math.max(latest, r[s.planned]); }
+        const open = steps.filter((s) => isOpen(r, s) && within(r[s.planned])), due = open.filter((s) => r[s.planned] < tomorrow);
         for (const s of tab.steps) if (isOpen(r, s) && r[s.planned] < tomorrow) stepDue[s.n] = (stepDue[s.n] || 0) + 1;
-        const planned = f.step == null ? steps : steps.filter((s) => isDay(r[s.planned]));
-        for (const s of steps) if (isDay(r[s.planned])) {
-          const actual = r[s.actual] ?? "";
+        const planned = f.step == null && start == null && end == null ? steps : steps.filter((s) => isDay(r[s.planned]) && within(r[s.planned]));
+        for (const s of planned) if (isDay(r[s.planned])) {
+          const actual = r[s.actual] ?? "", tooLate = isDay(actual) && Math.floor(actual) > Math.floor(r[s.planned]);
           stats.total++; if (actual !== "") stats.done++;
-          if (actual === "" ? r[s.planned] < today : isDay(actual) && Math.floor(actual) > Math.floor(r[s.planned])) stats.late++;
+          if (actual === "" ? r[s.planned] < today : tooLate) stats.late++;
+          if (actual === "" && r[s.planned] < tomorrow) stats.pending++;
+          // For the score: work planned till today, without "Not Required".
+          if (r[s.planned] < tomorrow && !/^not required$/i.test(clean(r[s.status]))) { stats.counted++; if (actual !== "") stats[tooLate ? "lateDone" : "onTime"]++; }
         }
         if (planned.length && typeof r[tab.main.qty] === "number") stats.qty += r[tab.main.qty];
         if (planned.length) counts.all++; if (open.length) counts.open++; if (due.length) counts.due++;
         const use = f.view === "all" ? planned : f.view === "open" ? open : due;
         if (use.length) hits.push({ n: first + i, at: Math.max(...use.map((s) => (typeof r[s.planned] === "number" ? r[s.planned] : 0))) });
       });
-      if (f.order !== "sheet") hits.sort((a, b) => b.at - a.at || b.n - a.n); // newest plan date first, or as in the sheet
+      hits.sort((a, b) => { const x = a.at >= tomorrow, y = b.at >= tomorrow; return x - y || (x ? a.at - b.at : Math.floor(b.at) - Math.floor(a.at)) || a.n - b.n; });
       const from = Math.max(0, Math.floor(Number(f.from)) || 0), rows = [];
       for (const r of await readRows(id, tab, hits.slice(from, from + PAGE).map((h) => h.n))) rows.push(await present(id, tab, r));
-      return { rows, total: hits.length, from, counts, stats, stepDue, names: [...names].sort((a, b) => a.localeCompare(b)) };
+      return { rows, total: hits.length, from, counts, stats, stepDue, before, latest: isoDay(latest), names: [...names].sort((a, b) => a.localeCompare(b)) };
     },
 
     // changes: { "<column number>": { was: "text shown before", to: "new value" } }
