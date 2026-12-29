@@ -26,7 +26,7 @@ function Cell({ t, cell, draft, onChange, label, quick }) {
     );
   }
   if (!open) return (
-    <button className="lk-sys" onClick={() => setOpen(true)} aria-label={`Change ${label}`} style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", minHeight: 32, padding: "4px 6px", margin: "0 -6px", border: "none", borderRadius: 6, background: changed ? `${t.primary}1A` : "transparent", color: shown ? t.text : t.sub, font: "inherit", textAlign: "left", cursor: "pointer", overflowWrap: "anywhere" }}>
+    <button className="lk-sys" onClick={() => setOpen(true)} aria-label={`Change ${label}`} style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", minWidth: "min-content", minHeight: 32, padding: "4px 6px", margin: "0 -6px", border: "none", borderRadius: 6, background: changed ? `${t.primary}1A` : "transparent", color: shown ? t.text : t.sub, font: "inherit", textAlign: "left", cursor: "pointer", overflowWrap: "break-word" }}>
       <span style={{ flex: 1 }}>{shown || "–"}</span><Pencil size={12} color={t.sub} style={{ flexShrink: 0, opacity: .6 }} />
     </button>
   );
@@ -182,7 +182,7 @@ export default function WorkPage({ t, api, system, onBack, onExpired }) {
                   {list.rows.map((row) => (
                     <tr key={row.row} style={{ background: drafts[row.row] ? `${t.primary}0D` : "transparent" }}>
                       <td style={{ ...pad, borderTop: `1px solid ${t.border}` }}>{saveButton(row)}</td>
-                      {groups.flatMap((g, i) => cols[i].map((c, k) => <td key={c} style={{ ...pad, ...(k ? {} : edge(i)), borderTop: `1px solid ${t.border}`, minWidth: wide(tab.labels[c]), maxWidth: 320, overflowWrap: "anywhere" }}>{cellOf(row, c, i ? g : null)}{i > 0 && c === g.planned && row.late.includes(g.n) && <div style={{ marginTop: 4 }}>{lateTag}</div>}</td>))}
+                      {groups.flatMap((g, i) => cols[i].map((c, k) => <td key={c} style={{ ...pad, ...(k ? {} : edge(i)), borderTop: `1px solid ${t.border}`, minWidth: wide(tab.labels[c]), maxWidth: 320, overflowWrap: "break-word" }}>{cellOf(row, c, i ? g : null)}{i > 0 && c === g.planned && row.late.includes(g.n) && <div style={{ marginTop: 4 }}>{lateTag}</div>}</td>))}
                     </tr>
                   ))}
                 </tbody>
