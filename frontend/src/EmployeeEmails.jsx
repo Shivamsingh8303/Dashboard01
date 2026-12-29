@@ -1,5 +1,5 @@
 import { DoerName } from "./doerLinks";
-import { SlideRows } from "./motion";
+import { Bones, SlideRows, Spin } from "./motion";
 import React, { useState, useEffect, useMemo } from "react";
 import { Search, Mail, Check, Save, RefreshCw } from "lucide-react";
 
@@ -105,7 +105,7 @@ export default function EmployeeEmails({ t, employees, api }) {
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button onClick={load} disabled={loading || busy} style={pill(false)} title="Reload saved emails">
-            <RefreshCw size={14} style={{ animation: loading ? "spin .7s linear infinite" : "none" }} /> Reload
+            <Spin busy={loading}><RefreshCw size={14} /></Spin> Reload
           </button>
           <button
             onClick={() => saveNames(dirtyNames)}
@@ -162,7 +162,7 @@ export default function EmployeeEmails({ t, employees, api }) {
           </thead>
           <SlideRows order={loading ? "" : list.map((e) => e.name).join("|")}>
             {loading && (
-              <tr><td colSpan={6} style={{ padding: 28, textAlign: "center", color: t.sub }}>Loading…</td></tr>
+              <tr><td colSpan={6} style={{ padding: 28, textAlign: "center", color: t.sub }}><Bones n={6} label="Loading saved emails…" /></td></tr>
             )}
             {!loading && list.length === 0 && (
               <tr><td colSpan={6} style={{ padding: 28, textAlign: "center", color: t.sub }}>No employees match.</td></tr>

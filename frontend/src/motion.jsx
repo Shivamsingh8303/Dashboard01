@@ -1,6 +1,6 @@
 // Shared motion for the dashboard. Everything here is visual only.
 import { Component, createContext, createRef, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
 export const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -211,6 +211,47 @@ export function switchTheme(button, apply) {
   }).catch(() => { /* the theme has changed; only the effect was skipped */ });
 }
 
+// Grey lines in place of rows that are still loading.
+export function Bones({ n = 4, label = "Loading…" }) {
+  return (
+    <div role="status" aria-label={label} className="lk-bones">
+      {Array.from({ length: n }, (_, i) => <div key={i} className="lk-skeleton" />)}
+    </div>
+  );
+}
+
+// Turns an icon while `busy`, and lets the last turn finish instead of snapping back.
+export function Spin({ busy, children }) {
+  const [on, setOn] = useState(busy);
+  useEffect(() => { if (busy || calm()) setOn(busy); }, [busy]);
+  return <span className={on ? "lk-spin on" : "lk-spin"} onAnimationIteration={() => { if (!busy) setOn(false); }}>{children}</span>;
+}
+
+// A page of another site, behind a loader until it appears. A page that never reports back is shown after 15 seconds.
+export function Frame({ src, title, t }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setReady(true), 15000);
+    return () => clearTimeout(id);
+  }, []);
+  return (
+    <div style={{ position: "relative", width: "100%", height: "calc(100vh - 120px)", overflow: "hidden", borderRadius: 12, background: ready ? "#fff" : t.card, border: `1px solid ${t.border}` }}>
+      {!ready && (
+        <div role="status" className="lk-frame-wait"><span className="lk-spinner" /> Opening {title}…</div>
+      )}
+      <iframe src={src} title={title} onLoad={() => setReady(true)} className={ready ? "lk-frame ready" : "lk-frame"} />
+    </div>
+  );
+}
+
+// A short message at the bottom of the screen. "" closes it. It sits in <body>, because the blurred header would hold it inside itself.
+export function Toast({ text, bad = false }) {
+  return createPortal(
+    <Reveal open={!!text}><div role="status" className={bad ? "lk-toast bad" : "lk-toast"}>{text}</div></Reveal>,
+    document.body,
+  );
+}
+
 // Shown while the first data load runs: the shape of the page instead of an empty screen.
 export function LoadingPage({ t }) {
   return (
@@ -305,6 +346,26 @@ export const motionCss = (t) => `
     .lk-nav-item:hover{padding-left:18px!important}
     .lk-nav-item.lk-nav-sub:hover{padding-left:46px!important}
   }
+
+  .lk-bones{display:grid;gap:9px;padding:6px 2px}
+  .lk-bones .lk-skeleton{height:18px;border-radius:6px}
+  .lk-bones .lk-skeleton:nth-child(3n+2){width:88%}
+  .lk-bones .lk-skeleton:nth-child(3n){width:94%}
+  .lk-spin{display:grid;place-items:center}
+  .lk-spin.on{animation:lkSpin .7s linear infinite}
+  @media(prefers-reduced-motion:reduce){.lk-spin.on{opacity:.45}}
+  .lk-fade{animation:lkFade var(--lk-slow) ease-out}
+  .lk-frame-wait{position:absolute;inset:56px 0 auto;display:flex;align-items:center;justify-content:center;gap:14px;color:${t.sub};font-size:14px}
+  .lk-frame{position:relative;display:block;width:100%;height:100%;border:none;opacity:0;transition:opacity var(--lk-slow) ease-out}
+  .lk-frame.ready{opacity:1}
+  @keyframes lkToast{from{opacity:0;transform:translate(-50%,16px)}}
+  @keyframes lkToastOut{to{opacity:0;transform:translate(-50%,8px)}}
+  .lk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1100;box-sizing:border-box;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:10px;background:#202124;color:#fff;font:400 13.5px/1.4 'Inter',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:lkToast var(--lk-base) var(--lk-ease)}
+  .lk-toast.bad{background:${t.danger}}
+  .lk-closing .lk-toast{animation:lkToastOut var(--lk-fast) ease-in both}
+  .lk-reveal .lk-back-top{animation:lkPopScale var(--lk-base) var(--lk-ease) backwards}
+  .lk-reveal.lk-closing .lk-back-top{animation:lkPopOut var(--lk-fast) ease-in both}
+  @media(max-width:640px){.lk-toast{bottom:84px;width:max-content}}
 
   /* summary cards */
   @keyframes lkDeal{0%{opacity:0;transform:perspective(900px) translate(var(--dx,0),var(--dy,0)) scale(.08) rotateZ(-40deg) rotateY(180deg)}25%{opacity:1}70%{transform:perspective(900px) translate(0,0) scale(1.05) rotateZ(2deg) rotateY(-12deg)}100%{transform:perspective(900px) translate(0,0) scale(1) rotateZ(0) rotateY(0)}}
