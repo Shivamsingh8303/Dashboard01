@@ -5,7 +5,7 @@ import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
-import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, SmoothHeight, ButtonSpin, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
+import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, SmoothHeight, ButtonSpin, Confetti, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
@@ -1249,6 +1249,7 @@ export default function App() {
 
   const ranked = useMemo(() => [...empAgg].sort((a, b) => b.score - a.score), [empAgg]);
   const top10 = ranked.slice(0, 10);
+  const [newLeader, leaderSeen] = useNewLeader(ranked, rows, !(fDept.length || fStatus.length || fScore || search || dateRange.start));
   const bottom10 = ranked.slice(-10).reverse();
   const maxPending = Math.max(...empAgg.map((r) => r.pending), 1);
 
@@ -2597,11 +2598,11 @@ ${motionCss(t)}`}</style>
                     display: "flex", alignItems: "center", gap: 12, padding: "11px 18px",
                     borderTop: i ? `1px solid ${t.border}` : "none"
                   }}>
-                    <span style={{
+                    <span style={{ position: "relative",
                       width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center",
                       fontSize: 12, fontWeight: 700, color: "#fff",
                       background: i === 0 ? "#FBBC04" : i === 1 ? "#9AA0A6" : i === 2 ? "#CD7F32" : t.primary
-                    }}>{i + 1}</span>
+                    }}>{i + 1}{i === 0 && <Confetti go={newLeader === r.id} onDone={leaderSeen} colors={[t.primary, t.success, t.warning, t.danger]} />}</span>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 600, fontSize: 13.5 }}><DoerName name={r.name} /></div>
                       <div style={{ fontSize: 11.5, color: t.sub }}>{r.dept}</div>

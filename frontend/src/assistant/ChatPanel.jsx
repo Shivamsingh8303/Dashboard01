@@ -91,6 +91,8 @@ const chatCss = (t) => `
   @keyframes lkSideOut{to{transform:translateX(-24px);opacity:0}}
   @media(min-width:641px){.lk-chat.wide .lk-side{position:static;flex:none;width:260px;box-shadow:none}}
   @keyframes lkSide{from{transform:translateX(-24px);opacity:0}}
+  .lk-custom{animation:lkMsg var(--lk-base) var(--lk-ease)}
+  .lk-closing>.lk-custom{animation:lkFadeOut var(--lk-fast) ease-in both}
   .lk-chatrow{display:flex;align-items:center}
   .lk-chatrow:hover,.lk-cmd:hover,.lk-cmd.on{background:${t.hover}}
   .lk-rowbtns{display:flex;flex:none}

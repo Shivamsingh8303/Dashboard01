@@ -81,6 +81,54 @@ export function useMonthTurn(view) {
   return at.current.turn;
 }
 
+// The id of somebody whom new data has just brought to first place, until `done` is called; otherwise null.
+// `plain` = no filter is on. Sharing the top score already is not news, and neither is a filter.
+export function useNewLeader(ranked, stamp, plain) {
+  const was = useRef(null);
+  const [news, setNews] = useState(null);
+  useEffect(() => {
+    if (!plain || !ranked.length) return;
+    const before = was.current, { id, score } = ranked[0];
+    was.current = { stamp, top: new Set(ranked.filter((r) => r.score === score).map((r) => r.id)) };
+    if (before && before.stamp !== stamp && !before.top.has(id)) setNews(id);
+  }, [ranked, stamp, plain]);
+  return [news, () => setNews(null)];
+}
+
+// A small burst from the element it sits in (which needs position: relative), as soon as that is on the screen.
+export function Confetti({ go, onDone, colors }) {
+  const spot = useRef(null);
+  const [at, setAt] = useState(null);
+  useEffect(() => {
+    if (!go) return;
+    if (calm()) { onDone(); return; }
+    let id;
+    const seen = new IntersectionObserver((es) => {
+      if (!es.at(-1).isIntersecting) return;
+      seen.disconnect();
+      id = setTimeout(() => { // after the row has slid to the top
+        const r = spot.current.getBoundingClientRect();
+        setAt({ left: r.left + r.width / 2, top: r.top + r.height / 2 });
+        id = setTimeout(() => { setAt(null); onDone(); }, 1000);
+      }, SPEED.slow);
+    });
+    seen.observe(spot.current);
+    return () => { seen.disconnect(); clearTimeout(id); };
+  }, [go]);
+  return (
+    <>
+      <span ref={spot} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
+      {at && createPortal(
+        <div className="lk-confetti" aria-hidden="true" style={at}>
+          {Array.from({ length: 24 }, (_, i) => {
+            const a = (i / 24) * 2 * Math.PI, far = 46 + ((i * 37) % 50);
+            return <i key={i} style={{ background: colors[i % colors.length], "--x": `${Math.cos(a) * far}px`, "--y": `${Math.sin(a) * far - 24}px`, "--r": `${(i * 97) % 540}deg` }} />;
+          })}
+        </div>, document.body)}
+    </>
+  );
+}
+
 const DECK_CLOSE = 480; // the cards fly back within this time
 // Changes only when new data arrives, so a filter or another period is not taken for a changed score.
 export const DataStamp = createContext(null);
@@ -383,6 +431,9 @@ export const motionCss = (t) => `
   .lk-frame.ready{opacity:1}
   .lk-over{animation:lkPage var(--lk-base) var(--lk-ease) backwards}
   .lk-over.closing{pointer-events:none;animation:lkFadeOut var(--lk-fast) ease-in both}
+  @keyframes lkConfetti{0%{transform:scale(.4)}55%{opacity:1;transform:translate(var(--x),var(--y)) rotate(var(--r))}100%{opacity:0;transform:translate(calc(var(--x)*1.15),calc(var(--y) + 60px)) rotate(calc(var(--r)*1.6))}}
+  .lk-confetti{position:fixed;z-index:70;pointer-events:none}
+  .lk-confetti i{position:absolute;left:-4px;top:-3px;width:8px;height:6px;border-radius:1.5px;animation:lkConfetti .95s cubic-bezier(.2,.7,.4,1) both}
   @keyframes lkToast{from{opacity:0;transform:translate(-50%,16px)}}
   @keyframes lkToastOut{to{opacity:0;transform:translate(-50%,8px)}}
   .lk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1100;box-sizing:border-box;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:10px;background:#202124;color:#fff;font:400 13.5px/1.4 'Inter',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:lkToast var(--lk-base) var(--lk-ease)}

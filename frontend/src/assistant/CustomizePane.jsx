@@ -96,7 +96,7 @@ function ConnectorsTab({ t, apiUrl, prefs, toggle }) {
 export default function CustomizePane({ t, apiUrl, tab, setTab, prefs, setPref, onClose, btn, ...voice }) {
   const toggle = (key, id) => setPref(key, prefs[key].includes(id) ? prefs[key].filter((x) => x !== id) : [...prefs[key], id]);
   return (
-    <div role="region" aria-label="Customize" style={{ position: "absolute", inset: 0, zIndex: 3, display: "flex", flexDirection: "column", background: t.card }}>
+    <div className="lk-custom" role="region" aria-label="Customize" style={{ position: "absolute", inset: 0, zIndex: 3, display: "flex", flexDirection: "column", background: t.card }}>
       <div style={{ display: "flex", alignItems: "center", gap: 2, padding: "8px 10px", borderBottom: `1px solid ${t.border}` }}>
         <div role="tablist" aria-label="Customize" style={{ flex: 1, display: "flex", gap: 2 }}>
           {TABS.map(([id, label, Icon]) => (
