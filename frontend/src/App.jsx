@@ -5,13 +5,13 @@ import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
-import { Reveal, MenuIcon, CardDeck, CountUp, LoadingPage, switchTheme, motionCss } from "./motion";
+import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, LoadingPage, switchTheme, motionCss, calmCss, chartMotion } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
 } from "./kpi";
 import {
-  LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis,
+  AreaChart, Area, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer, Cell
 } from "recharts";
 import {
@@ -157,28 +157,13 @@ function pendingBg(p, max) {
 /* ----------------------------------------------------------------
    SMALL UI PRIMITIVES
 ----------------------------------------------------------------- */
-function Sparkline({ data, color }) {
-  return (
-    <ResponsiveContainer width="100%" height={34}>
-      <LineChart data={data.map((v, i) => ({ i, v }))}>
-        <Line type="monotone" dataKey="v" stroke={color} strokeWidth={2} dot={false} />
-      </LineChart>
-    </ResponsiveContainer>
-  );
-}
-
-function KpiCard({ t, icon: Icon, label, value, growth, spark, delay, valueColor, ragLabel }) {
-  const up = growth >= 0;
+function KpiCard({ t, icon: Icon, label, value, valueColor, ragLabel }) {
   return (
     <div className="lk-kpi-card" style={{
       background: t.card, border: `1px solid ${t.border}`, borderRadius: 16,
       padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10,
-      boxShadow: "0 1px 2px rgba(60,64,67,.06), 0 2px 8px rgba(60,64,67,.04)",
-      animation: `rise .55s cubic-bezier(.4,0,.2,1) ${delay}ms backwards`,
-      transition: "transform .25s cubic-bezier(.4,0,.2,1), box-shadow .25s cubic-bezier(.4,0,.2,1)", cursor: "default",
-    }}
-      onMouseEnter={(e) => { e.currentTarget.style.transform = "translateY(-4px)"; e.currentTarget.style.boxShadow = "0 12px 28px rgba(60,64,67,.14), 0 2px 8px rgba(60,64,67,.06)"; }}
-      onMouseLeave={(e) => { e.currentTarget.style.transform = "none"; e.currentTarget.style.boxShadow = "0 1px 2px rgba(60,64,67,.06), 0 2px 8px rgba(60,64,67,.04)"; }}>
+      cursor: "default",
+    }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span style={{ fontSize: 12.5, color: t.header, fontWeight: 500, letterSpacing: ".1px" }}>{label}</span>
         <div className="lk-kpi-icon" style={{
@@ -189,22 +174,13 @@ function KpiCard({ t, icon: Icon, label, value, growth, spark, delay, valueColor
         </div>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 9px" }}>
-        <div className="lk-kpi-val" style={{ fontSize: "clamp(20px, 5vw, 28px)", fontWeight: 700, color: valueColor || t.text, letterSpacing: "-.8px", lineHeight: 1.05, minWidth: 0 }}><CountUp value={value} /></div>
+        <div className="lk-kpi-val" style={{ fontSize: "clamp(20px, 5vw, 28px)", fontWeight: 700, color: valueColor || t.text, letterSpacing: "-.8px", lineHeight: 1.05, minWidth: 0 }}>{ragLabel ? <Score count value={value} /> : <CountUp value={value} />}</div>
         {ragLabel && (
           <span style={{
             padding: "2px 9px", borderRadius: 20, fontSize: 10.5, fontWeight: 700,
             background: scoreBg(parseFloat(value)), color: valueColor
           }}>{ragLabel}</span>
         )}
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{
-          display: "flex", alignItems: "center", gap: 3, fontSize: 12,
-          fontWeight: 600, color: up ? t.success : t.danger
-        }}>
-          {up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}{Math.abs(growth)}%
-        </span>
-        <div style={{ flex: 1 }}><Sparkline data={spark} color={up ? t.success : t.danger} /></div>
       </div>
     </div>
   );
@@ -215,8 +191,7 @@ function Panel({ t, title, action, children, style }) {
     <div className="lk-panel" style={{
       background: t.card, border: `1px solid ${t.border}`, borderRadius: 16,
       boxShadow: "0 1px 2px rgba(60,64,67,.06), 0 2px 8px rgba(60,64,67,.04)",
-      overflow: "hidden", animation: "fadeIn .4s ease both",
-      transition: "box-shadow .25s ease", ...style
+      overflow: "hidden", ...style
     }}>
       {title && (
         <div className="lk-panel-head" style={{
@@ -248,7 +223,7 @@ function MultiSelect({ t, label, options, selected, setSelected }) {
   const toggle = (o) => setSelected(selected.includes(o) ? selected.filter((x) => x !== o) : [...selected, o]);
   return (
     <div ref={ref} className="lk-multiselect" style={{ position: "relative", minWidth: 170 }}>
-      <button onClick={() => setOpen(!open)} style={{
+      <button className="lk-hover" onClick={() => setOpen(!open)} style={{
         width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
         gap: 8, padding: "9px 14px", borderRadius: 22, border: `1px solid ${t.border}`,
         background: t.card, color: t.text, fontSize: 13, cursor: "pointer", fontWeight: 500
@@ -256,13 +231,13 @@ function MultiSelect({ t, label, options, selected, setSelected }) {
         <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {label}{selected.length ? ` · ${selected.length}` : ""}
         </span>
-        <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: ".2s" }} />
+        <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
       </button>
       <Reveal open={open}>
         <div className="lk-multiselect-menu lk-pop" style={{
           position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 40, width: 240,
           background: t.card, border: `1px solid ${t.border}`, borderRadius: 10,
-          boxShadow: "0 8px 24px rgba(60,64,67,.2)", padding: 8, animation: "rise .15s both"
+          boxShadow: "0 8px 24px rgba(60,64,67,.2)", padding: 8
         }}>
           <div style={{
             display: "flex", alignItems: "center", gap: 6, padding: "6px 8px",
@@ -330,6 +305,7 @@ function MultiSelect({ t, label, options, selected, setSelected }) {
 function Calendar({ t, view, setView, value, onPick, rangeStart, rangeEnd }) {
   const y = view.getFullYear(), mo = view.getMonth();
   const first = new Date(y, mo, 1);
+  const turn = useMonthTurn(first);
   const startDow = (first.getDay() + 6) % 7; // Mon-first
   const days = new Date(y, mo + 1, 0).getDate();
   const cells = [];
@@ -346,7 +322,7 @@ function Calendar({ t, view, setView, value, onPick, rangeStart, rangeEnd }) {
         </span>
         <button onClick={() => setView(new Date(y, mo + 1, 1))} style={navBtn(t)}><ChevronRight size={14} /></button>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 1 }}>
+      <div key={`${y}-${mo}`} className={`lk-days ${turn}`} style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 1 }}>
         {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
           <div key={i} style={{ textAlign: "center", fontSize: 9.5, color: t.sub, fontWeight: 600, padding: "1px 0" }}>{d}</div>
         ))}
@@ -358,7 +334,7 @@ function Calendar({ t, view, setView, value, onPick, rangeStart, rangeEnd }) {
             <button key={i} onClick={() => onPick(d)} style={{
               border: "none", cursor: "pointer", padding: "4px 0", fontSize: 11, borderRadius: 6,
               background: sel ? t.primary : within ? `${t.primary}22` : "transparent",
-              color: sel ? "#fff" : t.text, fontWeight: sel ? 600 : 400, transition: ".12s"
+              color: sel ? "#fff" : t.text, fontWeight: sel ? 600 : 400
             }}
               onMouseEnter={(e) => { if (!sel) e.currentTarget.style.background = t.hover; }}
               onMouseLeave={(e) => { if (!sel) e.currentTarget.style.background = within ? `${t.primary}22` : "transparent"; }}>
@@ -449,19 +425,19 @@ function DateRangePicker({ t, range, setRange, min, max }) {
 
   return (
     <div ref={ref} className="lk-date-picker" style={{ position: "relative" }}>
-      <button className="lk-date-button" onClick={() => setOpen(!open)} style={{
+      <button className="lk-date-button lk-hover" onClick={() => setOpen(!open)} style={{
         display: "flex", alignItems: "center", gap: 8, padding: "9px 14px", borderRadius: 22,
         border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 13,
         fontWeight: 500, cursor: "pointer", whiteSpace: "nowrap"
       }}>
         <CalendarRange size={15} color={t.sub} /> {label}
-        <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: ".2s" }} />
+        <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
       </button>
       <Reveal open={open}>
         <div className="lk-daterange-pop" style={{
           position: "absolute", top: "calc(100% + 8px)", right: 0, zIndex: 70,
           background: t.card, border: `1px solid ${t.border}`, borderRadius: 12,
-          boxShadow: "0 12px 40px rgba(60,64,67,.25)", padding: 12, animation: "rise .15s both",
+          boxShadow: "0 12px 40px rgba(60,64,67,.25)", padding: 12,
           display: "flex", gap: 12, flexWrap: "nowrap", alignItems: "flex-start"
         }}>
           <div style={{
@@ -637,7 +613,8 @@ function LoginPage({ onLogin, onBack }) {
           .lk-login input{font-size:16px!important}
           .lk-login button{min-height:44px}
         }
-        @media(max-width:360px){.lk-login{padding:20px 14px!important}}`}</style>
+        @media(max-width:360px){.lk-login{padding:20px 14px!important}}
+${calmCss}`}</style>
 
       {toast && (
         <div style={{
@@ -873,6 +850,7 @@ export default function App() {
   const [tab, setTab] = useState("dept");
   const [correction, setCorrection] = useState(false);
   const [sidebar, setSidebar] = useState(false);
+  const navPlace = useRef(null); // where the menu mark last stood
   const [reportOpen, setReportOpen] = useState(false);
 
   // DATA from Node.js + MongoDB backend
@@ -1256,7 +1234,6 @@ export default function App() {
   // KPIs
   const kpis = useMemo(() => kpiTotals(filtered), [filtered]);
 
-  const sp = (n) => Array.from({ length: 10 }, (_, i) => 40 + Math.sin(i + n) * 25 + n * 3);
 
   // dept aggregation
   const deptAgg = useMemo(() => aggregateDepartments(filtered, empAgg), [filtered, empAgg]);
@@ -1491,7 +1468,7 @@ export default function App() {
             }}>{h}</th>
           ))}
         </tr></thead>
-        <tbody>
+        <SlideRows order={list.map((r) => r.id).join("|")}>
           {list.length === 0 && (
             <tr><td colSpan={10} style={{ padding: "24px", textAlign: "center", color: t.sub }}>No employee data for this period.</td></tr>
           )}
@@ -1505,7 +1482,7 @@ export default function App() {
               <td style={{
                 padding: "11px 12px", textAlign: "right", fontWeight: 600,
                 background: scoreBg(r.score), color: scoreColor(r.score)
-              }}>{r.score}</td>
+              }}><Score value={r.score} /></td>
               <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(r.planned)}</td>
               <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(r.actual)}</td>
               <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(r.onTime)}</td>
@@ -1520,7 +1497,7 @@ export default function App() {
               </td>
             </tr>
           ))}
-        </tbody>
+        </SlideRows>
       </table>
     </div>
   );
@@ -1543,6 +1520,7 @@ export default function App() {
   );
 
   return (
+    <DataStamp.Provider value={rows}>
     <div style={{
       minHeight: "100vh", width: "100%", maxWidth: "100vw", overflowX: "hidden",
       background: dark
@@ -1555,8 +1533,6 @@ export default function App() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
         @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-        @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-        @keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
         @keyframes popIn{0%{opacity:0;transform:translateY(8px) scale(.98)}100%{opacity:1;transform:none}}
         @keyframes spin{to{transform:rotate(360deg)}}
         *{box-sizing:border-box}
@@ -1588,11 +1564,7 @@ export default function App() {
         .lk-scroll tbody tr:nth-child(even){background:${dark ? "rgba(255,255,255,.015)" : "rgba(60,64,67,.012)"}}
         .lk-scroll tbody tr:hover{background:${t.hover}!important}
         /* UI upgrade: nav items get a smooth slide on hover */
-        .lk-nav-item{transition:background .18s ease,color .18s ease,padding-left .18s ease}
-        .lk-nav-item:hover{padding-left:18px!important}
-        .lk-nav-item.lk-nav-sub:hover{padding-left:46px!important}
-        /* UI upgrade: popovers animate in */
-        .lk-daterange-pop,.lk-pop{animation:popIn .18s cubic-bezier(.4,0,.2,1) both}
+        .lk-nav-item{transition:background var(--lk-fast) ease,color var(--lk-fast) ease,padding-left var(--lk-fast) ease}
         .lk-mobtog{display:none}
         .lk-header-actions{min-width:0}
         .lk-panel,.lk-kpi-card,.lk-chart-grid,.lk-ai-grid{min-width:0}
@@ -1825,21 +1797,7 @@ ${motionCss(t)}`}</style>
                 if (!on) e.currentTarget.style.background = "transparent";
               }}
             >
-              {on && (
-                <span
-                  className="lk-nav-mark"
-                  style={{
-                    position: "absolute",
-                    left: 0,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    width: 3,
-                    height: 18,
-                    borderRadius: 3,
-                    background: t.primary
-                  }}
-                />
-              )}
+              {on && <NavMark place={navPlace} color={t.primary} />}
 
               {n.sub && (
                 <span style={{
@@ -1914,7 +1872,7 @@ ${motionCss(t)}`}</style>
             }}>
               <Clock3 size={13} /> {timeAgo(lastUpdated)}
             </span>
-            <button className="lk-spin-hover" onClick={() => refreshData(true)} disabled={refreshing} title="Refresh data now"
+            <button className="lk-spin-hover lk-hover" onClick={() => refreshData(true)} disabled={refreshing} title="Refresh data now"
               style={{
                 border: `1px solid ${t.border}`, background: t.card, color: t.text, cursor: refreshing ? "wait" : "pointer",
                 width: 36, height: 36, borderRadius: "50%", display: "grid", placeItems: "center"
@@ -1922,7 +1880,7 @@ ${motionCss(t)}`}</style>
               <RefreshCw size={16} style={{ animation: refreshing ? "spin .7s linear infinite" : "none" }} />
             </button>
             {isAdmin && (
-              <button onClick={startSync} disabled={!!sync?.running}
+              <button className="lk-hover" onClick={startSync} disabled={!!sync?.running}
                 title={sync?.running ? (sync.message || "Syncing…") : `Load latest data from the Google Sheet · ${lastSyncText}`}
                 style={{
                   display: "flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 22,
@@ -1941,13 +1899,13 @@ ${motionCss(t)}`}</style>
               }}>{syncMsg}</div>
             )}
             <div style={{ position: "relative" }}>
-              <button onClick={() => setReportOpen(!reportOpen)} style={{
+              <button className="lk-hover" onClick={() => setReportOpen(!reportOpen)} style={{
                 display: "flex", alignItems: "center", gap: 7,
                 padding: "8px 14px", borderRadius: 22, border: `1px solid ${t.border}`,
                 background: t.card, color: t.text, fontSize: 13, fontWeight: 500, cursor: "pointer"
               }}>
                 <Download size={15} /> <span className="lk-export-label">Export Report</span>
-                <ChevronDown size={14} style={{ transform: reportOpen ? "rotate(180deg)" : "none", transition: ".2s" }} />
+                <ChevronDown size={14} style={{ transform: reportOpen ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
               </button>
               <Reveal open={reportOpen}>
                 <>
@@ -1955,7 +1913,7 @@ ${motionCss(t)}`}</style>
                   <div className="lk-pop lk-report-pop" style={{
                     position: "absolute", right: 0, top: "calc(100% + 10px)", width: 270,
                     background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, zIndex: 61,
-                    boxShadow: "0 10px 32px rgba(60,64,67,.22)", overflow: "hidden", animation: "rise .15s both"
+                    boxShadow: "0 10px 32px rgba(60,64,67,.22)", overflow: "hidden"
                   }}>
                     <div style={{
                       padding: "11px 16px", borderBottom: `1px solid ${t.border}`, fontWeight: 600,
@@ -2003,7 +1961,7 @@ ${motionCss(t)}`}</style>
                   <div className="lk-pop lk-notification-pop" style={{
                     position: "absolute", right: 0, top: "calc(100% + 10px)", width: 300,
                     background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, zIndex: 60,
-                    boxShadow: "0 8px 28px rgba(60,64,67,.22)", overflow: "hidden", animation: "rise .15s both"
+                    boxShadow: "0 8px 28px rgba(60,64,67,.22)", overflow: "hidden"
                   }}>
                     <div style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}`, fontWeight: 600, fontSize: 14 }}>Notifications</div>
                     {notifications.map((n, i) => (
@@ -2027,7 +1985,7 @@ ${motionCss(t)}`}</style>
                 </>
               </Reveal>
             </div>
-            <button onClick={(e) => switchTheme(e.currentTarget, () => setDark(!dark))} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} style={{
+            <button className="lk-hover" onClick={(e) => switchTheme(e.currentTarget, () => setDark(!dark))} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} style={{
               border: "none", background: t.hover,
               color: t.text, cursor: "pointer", width: 36, height: 36, borderRadius: "50%",
               display: "grid", placeItems: "center"
@@ -2052,7 +2010,7 @@ ${motionCss(t)}`}</style>
                   <div className="lk-pop lk-user-pop" style={{
                     position: "absolute", right: 0, top: "calc(100% + 10px)", width: 220,
                     background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, zIndex: 61,
-                    boxShadow: "0 10px 32px rgba(60,64,67,.22)", overflow: "hidden", animation: "rise .15s both"
+                    boxShadow: "0 10px 32px rgba(60,64,67,.22)", overflow: "hidden"
                   }}>
                     <div style={{ padding: "14px 16px", borderBottom: `1px solid ${t.border}` }}>
                       <div style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{user.fullName}</div>
@@ -2100,7 +2058,7 @@ ${motionCss(t)}`}</style>
               <Filter size={15} /> Filters
               {(() => {
                 const n = fDept.length + fStatus.length + (fScore ? 1 : 0) + (search ? 1 : 0) + (dateRange.start ? 1 : 0);
-                return n ? <span style={{
+                return n ? <span key={n} className="lk-appear" style={{
                   marginLeft: 2, minWidth: 18, height: 18, borderRadius: 9, padding: "0 5px",
                   background: t.primary, color: t.onPrimary, fontSize: 11, fontWeight: 700,
                   display: "inline-flex", alignItems: "center", justifyContent: "center"
@@ -2109,7 +2067,7 @@ ${motionCss(t)}`}</style>
             </span>
             <MultiSelect t={t} label="Department" options={deptOptions} selected={fDept} setSelected={setFDept} />
             <MultiSelect t={t} label="Status" options={["Active", "Inactive", "#N/A", "Blank"]} selected={fStatus} setSelected={setFStatus} />
-            <select value={fScore} onChange={(e) => setFScore(e.target.value)} title="Filter employees by score"
+            <select className="lk-hover" value={fScore} onChange={(e) => setFScore(e.target.value)} title="Filter employees by score"
               style={{
                 padding: "9px 14px", borderRadius: 22, border: `1px solid ${t.border}`, background: t.card,
                 color: t.text, fontSize: 13, fontWeight: 500, cursor: "pointer", outline: "none"
@@ -2119,7 +2077,7 @@ ${motionCss(t)}`}</style>
               <option value="custom">Custom range…</option>
             </select>
             {fScore === "custom" && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <span className="lk-appear" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                 {[["From", scoreMin, setScoreMin, "e.g. -20"], ["To", scoreMax, setScoreMax, "e.g. 0"]].map(([lbl, val, set, ph]) => (
                   <label key={lbl} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: t.sub }}>
                     {lbl}
@@ -2135,7 +2093,7 @@ ${motionCss(t)}`}</style>
             )}
             <DateRangePicker t={t} range={dateRange} setRange={setDateRange} min={dataDateRange.min} max={dataDateRange.max} />
             {/* NEW: density toggle */}
-            <button onClick={() => setDensity(density === "comfortable" ? "compact" : "comfortable")}
+            <button className="lk-hover" onClick={() => setDensity(density === "comfortable" ? "compact" : "comfortable")}
               title="Toggle table density"
               style={{
                 display: "flex", alignItems: "center", gap: 6, padding: "9px 14px", borderRadius: 22,
@@ -2144,7 +2102,7 @@ ${motionCss(t)}`}</style>
               <Rows3 size={15} /> {density === "comfortable" ? "Compact" : "Comfortable"}
             </button>
             {(fDept.length || fStatus.length || fScore || search || dateRange.start) ? (
-              <button onClick={() => { setFDept([]); setFStatus([]); setFScore(""); setScoreMin(""); setScoreMax(""); setSearch(""); setDateRange({ start: null, end: null }); }} style={{
+              <button className="lk-hover lk-appear" onClick={() => { setFDept([]); setFStatus([]); setFScore(""); setScoreMin(""); setScoreMax(""); setSearch(""); setDateRange({ start: null, end: null }); }} style={{
                 display: "flex", alignItems: "center", gap: 5, padding: "9px 14px", borderRadius: 22,
                 border: "none", background: `${t.danger}14`, color: t.danger, fontSize: 13,
                 fontWeight: 600, cursor: "pointer"
@@ -2163,15 +2121,15 @@ ${motionCss(t)}`}</style>
           }}>
           {/* KPI GRID */}
           <CardDeck title="Overview" hint="Tap to see all 8 numbers">
-            <KpiCard t={t} icon={Users} label="Total Employees" value={fmt(kpis.total)} growth={4.2} spark={sp(1)} delay={0} />
-            <KpiCard t={t} icon={UserCheck} label="Active Employees" value={fmt(kpis.active)} growth={2.8} spark={sp(2)} delay={40} />
-            <KpiCard t={t} icon={UserX} label="Inactive Employees" value={fmt(kpis.inactive)} growth={-1.5} spark={sp(3)} delay={80} />
-            <KpiCard t={t} icon={Activity} label="Total Activities" value={fmt(kpis.planned)} growth={8.1} spark={sp(4)} delay={120} />
-            <KpiCard t={t} icon={CheckCircle2} label="Completed Activities" value={fmt(kpis.actual)} growth={6.4} spark={sp(5)} delay={160} />
-            <KpiCard t={t} icon={Clock} label="Pending Activities" value={fmt(kpis.pending)} growth={-3.2} spark={sp(6)} delay={200} />
-            <KpiCard t={t} icon={Award} label="Average Score" value={kpis.avg} growth={1.9} spark={sp(7)} delay={240}
+            <KpiCard t={t} icon={Users} label="Total Employees" value={fmt(kpis.total)} />
+            <KpiCard t={t} icon={UserCheck} label="Active Employees" value={fmt(kpis.active)} />
+            <KpiCard t={t} icon={UserX} label="Inactive Employees" value={fmt(kpis.inactive)} />
+            <KpiCard t={t} icon={Activity} label="Total Activities" value={fmt(kpis.planned)} />
+            <KpiCard t={t} icon={CheckCircle2} label="Completed Activities" value={fmt(kpis.actual)} />
+            <KpiCard t={t} icon={Clock} label="Pending Activities" value={fmt(kpis.pending)} />
+            <KpiCard t={t} icon={Award} label="Average Score" value={kpis.avg}
               valueColor={scoreColor(parseFloat(kpis.avg))} ragLabel={ragBand(parseFloat(kpis.avg)).label} />
-            <KpiCard t={t} icon={TrendingUp} label="Completion Rate" value={`${kpis.completion}%`} growth={5.0} spark={sp(8)} delay={280} />
+            <KpiCard t={t} icon={TrendingUp} label="Completion Rate" value={`${kpis.completion}%`} />
           </CardDeck>
           <CorrectionCard onOpen={openCorrection} />
 
@@ -2196,7 +2154,7 @@ ${motionCss(t)}`}</style>
           {tab === "dept" && (
             <>
               <Panel t={t} title="Department Performance Ranking" style={{ padding: 0 }} action={
-                <button onClick={() => setAllSystemsOpen(!allSystemsOpen)} aria-expanded={allSystemsOpen}
+                <button className="lk-hover" onClick={() => setAllSystemsOpen(!allSystemsOpen)} aria-expanded={allSystemsOpen}
                   title={allSystemsOpen ? "Hide all systems" : "Show the systems of all departments"}
                   style={{
                     display: "flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 20, cursor: "pointer",
@@ -2204,14 +2162,14 @@ ${motionCss(t)}`}</style>
                     color: t.primary, fontSize: 13, fontWeight: 600, fontFamily: "inherit"
                   }}>
                   <Layers size={16} /> All systems
-                  <ChevronDown size={15} style={{ transform: allSystemsOpen ? "rotate(180deg)" : "none", transition: ".2s" }} />
+                  <ChevronDown size={15} style={{ transform: allSystemsOpen ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
                 </button>
               }>
-                {allSystemsOpen && (
+                <Expand open={allSystemsOpen}>
                   <div style={{ marginBottom: 18, border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
                     <DepartmentSystems all api={api} t={t} />
                   </div>
-                )}
+                </Expand>
                 <div className="lk-scroll" style={{ overflowX: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                     <thead><tr>
@@ -2219,7 +2177,7 @@ ${motionCss(t)}`}</style>
                       <Th align="right">Score</Th><Th align="right">Pending</Th>
                       <Th align="right">Completion %</Th><Th align="right">On-Time %</Th><Th align="right">Late %</Th>
                     </tr></thead>
-                    <tbody>
+                    <SlideRows order={deptAgg.map((d) => d.dept).join("|")}>
                       {deptAgg.map((d, i) => (
                         <Fragment key={d.dept}>
                         <tr style={{ borderTop: `1px solid ${t.border}`, cursor: "pointer" }}
@@ -2227,12 +2185,12 @@ ${motionCss(t)}`}</style>
                           onClick={() => setOpenDept(openDept === d.dept ? null : d.dept)}
                           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenDept(openDept === d.dept ? null : d.dept); } }}>
                           <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}</td>
-                          <td className="name-cell" title={d.dept}><span aria-hidden="true" style={{ display: "inline-block", marginRight: 6, color: t.sub, fontSize: 11, transition: "transform .15s", transform: openDept === d.dept ? "rotate(90deg)" : "none" }}>▶</span>{d.dept}</td>
+                          <td className="name-cell" title={d.dept}><span aria-hidden="true" style={{ display: "inline-block", marginRight: 6, color: t.sub, fontSize: 11, transition: "transform var(--lk-base) var(--lk-move)", transform: openDept === d.dept ? "rotate(90deg)" : "none" }}>▶</span>{d.dept}</td>
                           <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(d.count)}</td>
                           <td style={{
                             padding: "11px 12px", textAlign: "right", fontWeight: 600,
                             background: scoreBg(d.avg), color: scoreColor(d.avg)
-                          }}>{d.avg}</td>
+                          }}><Score count value={d.avg} /></td>
                           <td style={{
                             padding: "11px 12px", textAlign: "right",
                             background: pendingBg(d.pending, Math.max(...deptAgg.map(x => x.pending), 1))
@@ -2241,12 +2199,12 @@ ${motionCss(t)}`}</style>
                           <td style={{ padding: "11px 12px", textAlign: "right", color: t.success }}>{d.onTimePct}%</td>
                           <td style={{ padding: "11px 12px", textAlign: "right", color: t.danger }}>{d.latePct}%</td>
                         </tr>
-                        {openDept === d.dept && (
-                          <tr><td colSpan={8} style={{ padding: 0 }}><DepartmentSystems dept={d.dept} api={api} t={t} /></td></tr>
-                        )}
+                        <Expand open={openDept === d.dept} wrap={(box) => <tr><td className="lk-unfold-cell" colSpan={8}>{box}</td></tr>}>
+                          <DepartmentSystems dept={d.dept} api={api} t={t} />
+                        </Expand>
                         </Fragment>
                       ))}
-                    </tbody>
+                    </SlideRows>
                   </table>
                 </div>
               </Panel>
@@ -2259,7 +2217,7 @@ ${motionCss(t)}`}</style>
                       <XAxis type="number" stroke={t.sub} fontSize={11} />
                       <YAxis type="category" dataKey="dept" stroke={t.sub} fontSize={10.5} width={92} />
                       <Tooltip contentStyle={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, color: t.text }} />
-                      <Bar dataKey="avg" radius={[0, 5, 5, 0]} name="Avg Score">
+                      <Bar dataKey="avg" radius={[0, 5, 5, 0]} name="Avg Score" {...chartMotion()}>
                         {deptAgg.map((d, i) => <Cell key={i} fill={scoreColor(d.avg)} />)}
                       </Bar>
                     </BarChart>
@@ -2278,7 +2236,7 @@ ${motionCss(t)}`}</style>
                       <XAxis dataKey="dept" stroke={t.sub} fontSize={9.5} angle={-30} textAnchor="end" height={70} interval={0} />
                       <YAxis stroke={t.sub} fontSize={11} />
                       <Tooltip contentStyle={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, color: t.text }} />
-                      <Area type="monotone" dataKey="completion" stroke={t.primary} strokeWidth={2} fill="url(#g1)" name="Completion %" />
+                      <Area type="monotone" dataKey="completion" stroke={t.primary} strokeWidth={2} fill="url(#g1)" name="Completion %" {...chartMotion()} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </Panel>
@@ -2307,13 +2265,13 @@ ${motionCss(t)}`}</style>
                       <Th align="right">Score</Th><Th align="right">Planned</Th><Th align="right">Actual</Th>
                       <Th align="right">On-Time</Th><Th align="right">Late</Th><Th align="right">Pending</Th>
                     </tr></thead>
-                    <tbody>
+                    <SlideRows order={list.map((r) => r.dept).join("|")}>
                       {list.map((r, i) => (
                         <tr key={r.dept} style={{ borderTop: `1px solid ${t.border}` }}>
                           <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}.</td>
                           <td style={{ padding: "11px 12px", fontWeight: 600, whiteSpace: "nowrap" }}><DoerName name={r.name} link={r.link} /></td>
                           <td className="name-cell" title={r.dept} style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
-                          <td style={{ ...td, fontWeight: 700, background: scoreBg(r.score), color: scoreColor(r.score) }}>{r.score}</td>
+                          <td style={{ ...td, fontWeight: 700, background: scoreBg(r.score), color: scoreColor(r.score) }}><Score key={r.name} count value={r.score} /></td>
                           <td style={td}>{fmt(r.planned)}</td>
                           <td style={td}>{fmt(r.actual)}</td>
                           <td style={{ ...td, color: t.success }}>{fmt(r.onTime)}</td>
@@ -2324,7 +2282,7 @@ ${motionCss(t)}`}</style>
                       {!list.length && (
                         <tr><td colSpan={9} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for the current filters.</td></tr>
                       )}
-                    </tbody>
+                    </SlideRows>
                   </table>
                 </div>
               </Panel>
@@ -2342,7 +2300,7 @@ ${motionCss(t)}`}</style>
                     <Th k="late" align="right">Late</Th><Th k="pending" align="right">Pending</Th>
                     <Th k="active">Status</Th>
                   </tr></thead>
-                  <tbody>
+                  <SlideRows order={visibleRows.map((r) => r.id).join("|")}>
                     {visibleRows.length === 0 && (
                       <tr><td colSpan={10} style={{ padding: "40px 24px", textAlign: "center", color: t.sub }}>
                         <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>No employees match your filters</div>
@@ -2359,7 +2317,7 @@ ${motionCss(t)}`}</style>
                         <td style={{
                           padding: "10px 12px", textAlign: "right", fontWeight: 600,
                           background: scoreBg(r.score), color: scoreColor(r.score)
-                        }}>{r.score}</td>
+                        }}><Score value={r.score} /></td>
                         <td style={{ padding: "10px 12px", textAlign: "right" }}>{fmt(r.planned)}</td>
                         <td style={{ padding: "10px 12px", textAlign: "right" }}>{fmt(r.actual)}</td>
                         <td style={{ padding: "10px 12px", textAlign: "right" }}>{fmt(r.onTime)}</td>
@@ -2374,7 +2332,7 @@ ${motionCss(t)}`}</style>
                         </td>
                       </tr>
                     ))}
-                  </tbody>
+                  </SlideRows>
                 </table>
                 {visibleCount < sorted.length && (
                   <div style={{ textAlign: "center", padding: "14px", fontSize: 12.5, color: t.sub }}>
@@ -2420,12 +2378,12 @@ ${motionCss(t)}`}</style>
                           }}>{h}</th>
                         ))}
                     </tr></thead>
-                    <tbody>
+                    <SlideRows order={scoringData.map((g) => g.label).join("|")}>
                       {scoringData.length === 0 && (
                         <tr><td colSpan={7} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for this view.</td></tr>
                       )}
                       {scoringData.map((g, i) => (
-                        <tr key={`${g.label}-${i}`} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
+                        <tr key={g.label} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
                           onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                           onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                           <td className="rank-cell">{i + 1}</td>
@@ -2433,14 +2391,14 @@ ${motionCss(t)}`}</style>
                           <td style={{
                             padding: "11px 12px", textAlign: "right", fontWeight: 600,
                             background: scoreBg(g.score), color: scoreColor(g.score)
-                          }}>{g.score}</td>
+                          }}><Score value={g.score} /></td>
                           <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(g.planned)}</td>
                           <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(g.actual)}</td>
                           <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(g.pending)}</td>
                           <td style={{ padding: "11px 12px", textAlign: "right" }}>{g.completion}%</td>
                         </tr>
                       ))}
-                    </tbody>
+                    </SlideRows>
                   </table>
                 </div>
                 <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
@@ -2468,7 +2426,7 @@ ${motionCss(t)}`}</style>
                             <td style={{
                               padding: "11px 12px", textAlign: "right", fontWeight: 600,
                               background: scoreBg(m.score), color: scoreColor(m.score)
-                            }}>{m.score}</td>
+                            }}><Score value={m.score} /></td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(m.activities)}</td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>{m.completion}%</td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>
@@ -2524,7 +2482,7 @@ ${motionCss(t)}`}</style>
                             <td style={{
                               padding: "11px 12px", textAlign: "right", fontWeight: 600,
                               background: scoreBg(y.score), color: scoreColor(y.score)
-                            }}>{y.score}</td>
+                            }}><Score value={y.score} /></td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>{y.productivity}%</td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(y.activities)}</td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>
@@ -2636,12 +2594,12 @@ ${motionCss(t)}`}</style>
                       </th>
                     ))}
                   </tr></thead>
-                  <tbody>
+                  <SlideRows order={scoreSummarySorted.map((r) => r.name).join("|")}>
                     {scoreSummarySorted.length === 0 && (
                       <tr><td colSpan={6} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data.</td></tr>
                     )}
                     {scoreSummarySorted.map((r, i) => (
-                      <tr key={`${r.name}-${i}`} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
+                      <tr key={r.name} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
                         onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                         onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                         <td className="rank-cell">{i + 1}</td>
@@ -2651,20 +2609,20 @@ ${motionCss(t)}`}</style>
                           padding: "11px 12px", textAlign: "right", fontWeight: 600,
                           background: r.weekly != null ? scoreBg(r.weekly) : "transparent",
                           color: r.weekly != null ? scoreColor(r.weekly) : t.sub
-                        }}>{r.weekly ?? "—"}</td>
+                        }}><Score value={r.weekly} /></td>
                         <td style={{
                           padding: "11px 12px", textAlign: "right", fontWeight: 600,
                           background: r.monthly != null ? scoreBg(r.monthly) : "transparent",
                           color: r.monthly != null ? scoreColor(r.monthly) : t.sub
-                        }}>{r.monthly ?? "—"}</td>
+                        }}><Score value={r.monthly} /></td>
                         <td style={{
                           padding: "11px 12px", textAlign: "right", fontWeight: 600,
                           background: r.yearly != null ? scoreBg(r.yearly) : "transparent",
                           color: r.yearly != null ? scoreColor(r.yearly) : t.sub
-                        }}>{r.yearly ?? "—"}</td>
+                        }}><Score value={r.yearly} /></td>
                       </tr>
                     ))}
-                  </tbody>
+                  </SlideRows>
                 </table>
               </div>
               <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
@@ -2676,6 +2634,7 @@ ${motionCss(t)}`}</style>
           {tab === "board" && (
             <div className="lk-chart-grid" style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))" }}>
               <Panel t={t} title={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><Trophy size={16} color={t.success} /> Top 10 Performers</span>} style={{ padding: 0 }}>
+                <SlideRows as="div" order={top10.map((r) => r.id).join("|")}>
                 {top10.map((r, i) => (
                   <div key={r.id} style={{
                     display: "flex", alignItems: "center", gap: 12, padding: "11px 18px",
@@ -2693,11 +2652,13 @@ ${motionCss(t)}`}</style>
                     <span style={{
                       padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
                       background: scoreBg(r.score), color: scoreColor(r.score)
-                    }}>{r.score}</span>
+                    }}><Score count value={r.score} /></span>
                   </div>
                 ))}
+                </SlideRows>
               </Panel>
               <Panel t={t} title={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><TrendingDown size={16} color={t.danger} /> Bottom 10 Performers</span>} style={{ padding: 0 }}>
+                <SlideRows as="div" order={bottom10.map((r) => r.id).join("|")}>
                 {bottom10.map((r, i) => (
                   <div key={r.id} style={{
                     display: "flex", alignItems: "center", gap: 12, padding: "11px 18px",
@@ -2714,15 +2675,13 @@ ${motionCss(t)}`}</style>
                     <span style={{
                       padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
                       background: scoreBg(r.score), color: scoreColor(r.score)
-                    }}>{r.score}</span>
+                    }}><Score count value={r.score} /></span>
                   </div>
                 ))}
+                </SlideRows>
               </Panel>
             </div>
           )}
-          {tab === "emails" && <div style={{ padding: 20, background: "yellow", color: "#000" }}>
-            EMAILS TAB TEST · isAdmin={String(isAdmin)} · employees={allEmployees.length}
-          </div>}
           {tab === "emails" && isAdmin && <EmployeeEmails t={t} employees={allEmployees} api={api} />}
           {tab === "admin" && isAdmin && (
             <>
@@ -2765,7 +2724,7 @@ ${motionCss(t)}`}</style>
                         </th>
                       ))}
                     </tr></thead>
-                    <tbody>
+                    <SlideRows order={adminUsers.map((u) => u.username).join("|")}>
                       {adminUsers.length === 0 && (
                         <tr><td colSpan={8} style={{ padding: 24, textAlign: "center", color: t.sub }}>
                           {adminBusy ? "Loading users…" : "No users found."}</td></tr>
@@ -2832,7 +2791,7 @@ ${motionCss(t)}`}</style>
                           </tr>
                         );
                       })}
-                    </tbody>
+                    </SlideRows>
                   </table>
                 </div>
                 <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
@@ -2928,5 +2887,6 @@ ${motionCss(t)}`}</style>
         </main>
       </div>
     </div>
+    </DataStamp.Provider>
   );
 }
