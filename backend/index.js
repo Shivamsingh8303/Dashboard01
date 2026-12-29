@@ -11,6 +11,7 @@ import { createStore } from "./assistant/data.js";
 import registerAssistantRoutes from "./assistant/route.js";
 import registerCorrectionRoutes from "./correction/route.js";
 import { createCorrectionStore } from "./correction/store.js";
+import registerUserRoutes, { adminOnly, safeUser } from "./users.js";
 
 /* ----------------------------------------------------------------
    CONFIG — set these as environment variables in production.
@@ -75,24 +76,8 @@ const dataStore = createStore(() => db, SCORES_COL);
 registerAssistantRoutes(app, dataStore); // AI chat (read-only)
 const correctionStore = createCorrectionStore(() => db, USERS_COL, () => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, ""));
 registerCorrectionRoutes(app, correctionStore); // Correction page: reads and changes the task sheet, login needed
+registerUserRoutes(app, () => db.collection(USERS_COL), correctionStore); // user management, Admin login needed
 registerDepartmentSystemRoutes(app); // Department Score -> rolled-out systems (System Details sheet, read-only)
-
-/* ----------------------------------------------------------------
-   HELPERS
------------------------------------------------------------------ */
-// Strip Mongo internals before sending a user object to the frontend.
-function safeUser(u) {
-  if (!u) return null;
-  return {
-    fullName: u.fullName || "",
-    email: u.email || "",
-    mobile: u.mobile || "",
-    username: u.username || "",
-    role: u.role || "Employee",
-    status: u.status || "Active",
-    dept: u.dept || "",
-  };
-}
 
 /* ----------------------------------------------------------------
    DATA ENDPOINT — feeds the whole dashboard
@@ -150,70 +135,6 @@ app.post("/registerUser", async (req, res) => {
 });
 
 /* ----------------------------------------------------------------
-   ADMIN — user management
------------------------------------------------------------------ */
-app.post("/listUsers", async (req, res) => {
-  try {
-    const users = await db.collection(USERS_COL).find({}).toArray();
-    res.json({ ok: true, users: users.map(safeUser) });
-  } catch (e) {
-    res.json({ ok: false, error: e.message });
-  }
-});
-
-app.post("/createUser", async (req, res) => {
-  try {
-    const { fullName, email, mobile, username, password, role, status } = req.body;
-    const exists = await db.collection(USERS_COL).findOne({ username });
-    if (exists) return res.json({ ok: false, error: "Username already exists." });
-    await db.collection(USERS_COL).insertOne({
-      fullName, email, mobile, username,
-      password: password || "changeme",
-      role: role || "Employee", status: status || "Active",
-      createdDate: new Date().toISOString(), lastLogin: "",
-    });
-    res.json({ ok: true });
-  } catch (e) {
-    res.json({ ok: false, error: e.message });
-  }
-});
-
-app.post("/updateUser", async (req, res) => {
-  try {
-    const { fullName, email, mobile, username, password, role, status } = req.body;
-    const set = { fullName, email, mobile, role, status };
-    if (password) set.password = password; // only overwrite if provided
-    const r = await db.collection(USERS_COL).updateOne({ username }, { $set: set });
-    if (!r.matchedCount) return res.json({ ok: false, error: "User not found." });
-    res.json({ ok: true });
-  } catch (e) {
-    res.json({ ok: false, error: e.message });
-  }
-});
-
-app.post("/setUserStatus", async (req, res) => {
-  try {
-    const { username, status } = req.body;
-    const r = await db.collection(USERS_COL).updateOne({ username }, { $set: { status } });
-    if (!r.matchedCount) return res.json({ ok: false, error: "User not found." });
-    res.json({ ok: true });
-  } catch (e) {
-    res.json({ ok: false, error: e.message });
-  }
-});
-
-app.post("/deleteUser", async (req, res) => {
-  try {
-    const { username } = req.body;
-    const r = await db.collection(USERS_COL).deleteOne({ username });
-    if (!r.deletedCount) return res.json({ ok: false, error: "User not found." });
-    res.json({ ok: true });
-  } catch (e) {
-    res.json({ ok: false, error: e.message });
-  }
-});
-
-/* ----------------------------------------------------------------
    SHEET SYNC — "Sync Now" button (Admin) + automatic sync
    Google Sheet DATA!A:R -> autoscore.scoring (see sheetSync.js)
 ----------------------------------------------------------------- */
@@ -236,17 +157,13 @@ async function runSheetSync(by) {
   return true;
 }
 
-app.post("/syncSheet", async (req, res) => {
+app.post("/syncSheet", adminOnly(correctionStore), async (req, res) => {
   try {
-    const username = String(req.body?.username || "").trim();
-    const u = username && await db.collection(USERS_COL).findOne({ username });
-    if (!u || String(u.role).toLowerCase() !== "admin" || String(u.status).toLowerCase() === "blocked")
-      return res.json({ ok: false, error: "Only an Admin can run the sync." });
     if (syncState.running) return res.json({ ok: true, alreadyRunning: true, status: syncState });
     const lastEnd = syncState.last?.finishedAt ? Date.parse(syncState.last.finishedAt) : 0;
     if (Date.now() - lastEnd < SYNC_COOLDOWN_MS)
       return res.json({ ok: false, error: "Data was synced less than 2 minutes ago. Please wait a moment." });
-    runSheetSync(username); // runs in the background; poll /syncStatus
+    runSheetSync(req.admin.username); // runs in the background; poll /syncStatus
     res.json({ ok: true, started: true, status: syncState });
   } catch (e) {
     res.json({ ok: false, error: e.message });
@@ -271,16 +188,16 @@ app.post("/syncStatus", async (req, res) => {
 app.get("/", (req, res) => res.send("Scoring backend is running."));
 
 async function seedAdmin() {
-  // Create a default admin the first time so you can log in.
-  const count = await db.collection(USERS_COL).countDocuments();
-  if (count === 0) {
-    await db.collection(USERS_COL).insertOne({
-      fullName: "Administrator", email: "admin@company.com", mobile: "0000000000",
-      username: "admin", password: "admin123", role: "Admin", status: "Active",
-      createdDate: new Date().toISOString(), lastLogin: "",
-    });
-    console.log("Seeded default admin → username: admin / password: admin123");
-  }
+  // With no users yet, create the first admin. Its password comes from the environment, never from the code.
+  if (await db.collection(USERS_COL).countDocuments()) return;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password) return console.warn("There are no users. Set ADMIN_PASSWORD and restart to create the first admin.");
+  await db.collection(USERS_COL).insertOne({
+    fullName: "Administrator", email: "admin@company.com", mobile: "0000000000",
+    username: "admin", password, role: "Admin", status: "Active",
+    createdDate: new Date().toISOString(), lastLogin: "",
+  });
+  console.log("Created the first admin. Username: admin");
 }
 
 async function ensureIndexes() {
