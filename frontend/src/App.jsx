@@ -3,6 +3,7 @@ import EmployeeEmails from "./EmployeeEmails";
 import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
+import AllSystems from "./AllSystems";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
 import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, SmoothHeight, ButtonSpin, Confetti, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
@@ -1448,6 +1449,7 @@ export default function App() {
     { id: "yearly", label: "Yearly Analytics", icon: CalendarRange },
     { id: "scores", label: "Score Summary", icon: Award },
     { id: "board", label: "Leaderboard", icon: Trophy },
+    { id: "systems", label: "All Systems", icon: Layers },
     { id: "form", label: "Employee Form", icon: FileText, href: "https://script.google.com/a/macros/bhaskarsilkmills.in/s/AKfycbxnMo8AIgEizuCRtoH4bQdza-nFcepsfgn7ayu-u7tdC1ozbwyr6O7oZW9iNz5ZQBxk/exec" },
     { id: "survey", label: "Customer Survey", icon: FileSpreadsheet },
     { id: "correction", label: "Correction", icon: Wrench },
@@ -2050,7 +2052,8 @@ ${motionCss(t)}`}</style>
               Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {kpis.records ? fmt(kpis.records) : 0} records in view
             </p>
           </div>
-          <div className="lk-filters" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          {/* the filters and the score cards say nothing about the systems */}
+          {tab !== "systems" && <div className="lk-filters" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: t.sub, fontWeight: 500 }}>
               <Filter size={15} /> Filters
               {(() => {
@@ -2107,7 +2110,7 @@ ${motionCss(t)}`}</style>
                 <X size={14} /> Clear all
               </button>
             ) : null}
-          </div>
+          </div>}
         </div>
 
         <main className={`lk-main lk-density-${density}`}
@@ -2116,6 +2119,7 @@ ${motionCss(t)}`}</style>
             padding: "18px 24px 28px", display: "flex", flexDirection: "column", gap: 20,
             position: "relative"
           }}>
+          {tab !== "systems" && <>
           {/* KPI GRID */}
           <CardDeck title="Overview" hint="Tap to see all 8 numbers">
             <KpiCard t={t} icon={Users} label="Total Employees" color="blue" value={fmt(kpis.total)} />
@@ -2145,9 +2149,11 @@ ${motionCss(t)}`}</style>
               ))}
             </div>
           </Panel>
+          </>}
 
           {/* TAB CONTENT */}
           <div key={tab} className="lk-page">
+          {tab === "systems" && <AllSystems t={t} api={api} />}
           {tab === "dept" && (
             <>
               <Panel t={t} title="Department Performance Ranking" style={{ padding: 0 }} action={
