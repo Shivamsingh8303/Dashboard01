@@ -19,9 +19,9 @@ const typesOf = (s) => {
   return hits.length ? hits : ["Other"];
 };
 
-export default function AllSystems({ t, api, onOpen }) {
+export default function AllSystems({ t, api, type, onType, onOpen }) {
   const [list, setList] = useState(null), [error, setError] = useState("");
-  const [type, setType] = useState(""), [q, setQ] = useState("");
+  const [q, setQ] = useState("");
   const load = () => { setError(""); loadSystems(api).then((r) => setList(allSystems(r.groups))).catch((e) => setError(e.message)); };
   useEffect(load, []);
 
@@ -43,7 +43,7 @@ export default function AllSystems({ t, api, onOpen }) {
     <div key={type} className="lk-panel" style={{ ...box, padding: 20 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", marginBottom: 18 }}>
         {type && (
-          <button className="lk-hover" onClick={() => { setType(""); setQ(""); }} style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 40, padding: "8px 14px", borderRadius: 22, border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+          <button className="lk-hover" onClick={() => { onType(""); setQ(""); }} style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 40, padding: "8px 14px", borderRadius: 22, border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
             <ArrowLeft size={15} /> All types
           </button>
         )}
@@ -60,7 +60,7 @@ export default function AllSystems({ t, api, onOpen }) {
           {TYPES.map(({ id, icon: Icon, hint }) => {
             const n = list.filter((s) => typesOf(s).includes(id)).length;
             return n > 0 && (
-              <button key={id} className="lk-hover lk-sys-type" onClick={() => setType(id)} style={{ display: "flex", alignItems: "center", gap: 14, padding: 18, borderRadius: 14, border: `1px solid ${t.border}`, background: t.card, color: t.text, cursor: "pointer", textAlign: "left" }}>
+              <button key={id} className="lk-hover lk-sys-type" onClick={() => onType(id)} style={{ display: "flex", alignItems: "center", gap: 14, padding: 18, borderRadius: 14, border: `1px solid ${t.border}`, background: t.card, color: t.text, cursor: "pointer", textAlign: "left" }}>
                 <span style={{ ...badge, width: 50, height: 50 }}><Icon size={25} /></span>
                 <span>
                   <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>{id}</span>
