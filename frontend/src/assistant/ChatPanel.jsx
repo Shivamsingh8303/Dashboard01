@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MessageCircle, X, Send, Square, Copy, Check, RotateCcw, Mic, Volume2, VolumeX, Maximize2, Minimize2, History, SquarePen, SlidersHorizontal, Download } from "lucide-react";
 import ChatChart from "./ChatChart";
 import ReportView, { reportText } from "./ReportView";
-import { Reveal } from "../motion";
+import { Reveal, SPEED } from "../motion";
 import { askAssistant } from "./chatApi";
 import { VOICE_LANGS, canListen, inAppView, listen, createSpeaker, personaOf } from "./voice";
 import { loadChats, saveChat } from "./history";
@@ -72,34 +72,38 @@ const chatCss = (t) => `
   @keyframes lkDot{40%{opacity:1;transform:translateY(-3px)}}
   @keyframes lkHello{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(1.9)}}
   @keyframes lkGrow{from{transform:scaleX(0)}}
-  .lk-fab{position:fixed;right:24px;bottom:24px;z-index:41;width:48px;height:48px;border:none;border-radius:50%;cursor:pointer;background:${t.primary};color:${t.onPrimary};box-shadow:0 6px 20px rgba(26,115,232,.4);display:grid;place-items:center;transition:transform .3s cubic-bezier(.16,1,.3,1),box-shadow .2s ease!important}
+  .lk-fab{position:fixed;right:24px;bottom:24px;z-index:41;width:48px;height:48px;border:none;border-radius:50%;cursor:pointer;background:${t.primary};color:${t.onPrimary};box-shadow:0 6px 20px rgba(26,115,232,.4);display:grid;place-items:center;transition:transform var(--lk-base) var(--lk-ease),box-shadow var(--lk-fast) ease!important}
   .lk-fab.open{z-index:76}
   .lk-fab.raised:not(.open){transform:translateY(-56px)}
   .lk-fab::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:${t.primary};opacity:0;animation:lkHello 1.2s ease-out 1.5s 2}
-  .lk-fab span{grid-area:1/1;display:grid;transition:transform .35s cubic-bezier(.34,1.4,.64,1),opacity .2s ease}
+  .lk-fab span{grid-area:1/1;display:grid;transition:transform var(--lk-slow) var(--lk-spring),opacity var(--lk-fast) ease}
   .lk-fab-x,.lk-fab.open .lk-fab-chat{opacity:0}
   .lk-fab .lk-fab-x{transform:rotate(-135deg) scale(.3)}
   .lk-fab.open .lk-fab-x{opacity:1;transform:none}
   .lk-fab.open .lk-fab-chat{transform:rotate(135deg) scale(.3)}
   .lk-fab:active span{scale:.85}
   @media(hover:hover){.lk-fab:not(.open):hover .lk-fab-chat{transform:rotate(-12deg) scale(1.12)}}
-  .lk-chat{position:fixed;right:24px;bottom:84px;z-index:75;width:390px;height:min(620px,calc(100dvh - 108px));border-radius:16px;box-shadow:0 12px 40px rgba(60,64,67,.3);overflow:hidden;animation:lkChatIn .42s cubic-bezier(.4,0,.2,1) backwards}
+  .lk-chat{position:fixed;right:24px;bottom:84px;z-index:75;width:390px;height:min(620px,calc(100dvh - 108px));border-radius:16px;box-shadow:0 12px 40px rgba(60,64,67,.3);overflow:hidden;animation:lkChatIn var(--lk-slow) var(--lk-move) backwards}
   .lk-chat.wide{width:min(960px,calc(100vw - 48px));height:calc(100dvh - 108px)}
-  .lk-closing>.lk-chat{animation:lkChatOut .26s cubic-bezier(.4,0,1,1) both}
-  .lk-side{position:absolute;inset:0 auto 0 0;z-index:3;width:min(300px,100%);box-sizing:border-box;display:flex;flex-direction:column;box-shadow:8px 0 24px rgba(60,64,67,.25);animation:lkSide .22s cubic-bezier(.16,1,.3,1)}
+  .lk-closing>.lk-chat{animation:lkChatOut var(--lk-base) cubic-bezier(.4,0,1,1) both}
+  .lk-side{position:absolute;inset:0 auto 0 0;z-index:3;width:min(300px,100%);box-sizing:border-box;display:flex;flex-direction:column;box-shadow:8px 0 24px rgba(60,64,67,.25);animation:lkSide var(--lk-base) var(--lk-ease)}
+  .lk-closing>.lk-side{animation:lkSideOut var(--lk-fast) ease-in both}
+  @keyframes lkSideOut{to{transform:translateX(-24px);opacity:0}}
   @media(min-width:641px){.lk-chat.wide .lk-side{position:static;flex:none;width:260px;box-shadow:none}}
   @keyframes lkSide{from{transform:translateX(-24px);opacity:0}}
+  .lk-custom{animation:lkMsg var(--lk-base) var(--lk-ease)}
+  .lk-closing>.lk-custom{animation:lkFadeOut var(--lk-fast) ease-in both}
   .lk-chatrow{display:flex;align-items:center}
   .lk-chatrow:hover,.lk-cmd:hover,.lk-cmd.on{background:${t.hover}}
   .lk-rowbtns{display:flex;flex:none}
   @media(hover:hover){.lk-chatrow:not(:hover):not(:focus-within) .lk-rowbtns{position:absolute;opacity:0;pointer-events:none}}
-  .lk-logo{position:absolute;left:50%;top:50%;width:min(320px,88%);height:auto;transform:translate(-50%,-43%);pointer-events:none;user-select:none;transition:opacity .3s ease}
-  .lk-msg,.lk-msg-me{animation:lkMsg .28s cubic-bezier(.16,1,.3,1) backwards}
+  .lk-logo{position:absolute;left:50%;top:50%;width:min(320px,88%);height:auto;transform:translate(-50%,-43%);pointer-events:none;user-select:none;transition:opacity var(--lk-base) ease}
+  .lk-msg,.lk-msg-me{animation:lkMsg var(--lk-base) var(--lk-ease) backwards}
   .lk-msg{transform-origin:bottom left}.lk-msg-me{transform-origin:bottom right}
   .lk-dots{display:inline-flex;gap:3px;margin-left:5px}
   .lk-dots i{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.35;animation:lkDot 1.1s ease-in-out infinite}
   .lk-dots i:nth-child(2){animation-delay:.15s}.lk-dots i:nth-child(3){animation-delay:.3s}
-  .lk-bar{animation:lkGrow .5s cubic-bezier(.16,1,.3,1) backwards}
+  .lk-bar{animation:lkGrow var(--lk-slow) var(--lk-ease) backwards}
   .lk-chat button:focus-visible,.lk-chat textarea:focus-visible,.lk-chat input:focus-visible,.lk-chat select:focus-visible{outline:2px solid ${t.primary};outline-offset:1px}
   .lk-chat header button:focus-visible,.lk-chat header select:focus-visible{outline:2px solid #FFFFFF;outline-offset:1px}
   .lk-chat header button:not(:disabled):hover{background:rgba(255,255,255,.18)!important}
@@ -268,7 +272,7 @@ export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filte
         <span className="lk-fab-chat"><MessageCircle size={22} /></span>
         <span className="lk-fab-x"><X size={22} /></span>
       </button>
-      <Reveal open={open} ms={260}>
+      <Reveal open={open} ms={SPEED.base}>
     <section className={`lk-chat${wide ? " wide" : ""}`} role="dialog" aria-label="BSM Assistant" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); if (custom) setCustom(null); else if (side) setSide(false); else close(); } }} style={{
       display: "flex", flexDirection: "column", background: t.card, color: t.text, border: `1px solid ${t.border}`,
     }}>
@@ -283,9 +287,9 @@ export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filte
       </header>
 
       <div style={{ flex: 1, minHeight: 0, position: "relative", display: "flex" }}>
-      {side && <HistoryPane t={t} user={user} chats={chats} setChats={setChats} current={chatId} onOpen={openChat} onNew={newChat} onClose={() => setSide(false)} btn={iconBtn(t)} />}
-      {custom && <CustomizePane t={t} apiUrl={apiUrl} tab={custom} setTab={setCustom} prefs={prefs} setPref={setPref} onClose={() => setCustom(null)} btn={iconBtn(t)}
-        lang={lang} setLang={(v) => { setLang(v); save("bsm-voice-lang", v); }} muted={muted} toggleMute={toggleMute} onPreview={preview} speaking={speaking} onStop={() => speaker.current.stop()} />}
+      <Reveal open={side}>{side && <HistoryPane t={t} user={user} chats={chats} setChats={setChats} current={chatId} onOpen={openChat} onNew={newChat} onClose={() => setSide(false)} btn={iconBtn(t)} />}</Reveal>
+      <Reveal open={!!custom}>{custom && <CustomizePane t={t} apiUrl={apiUrl} tab={custom} setTab={setCustom} prefs={prefs} setPref={setPref} onClose={() => setCustom(null)} btn={iconBtn(t)}
+        lang={lang} setLang={(v) => { setLang(v); save("bsm-voice-lang", v); }} muted={muted} toggleMute={toggleMute} onPreview={preview} speaking={speaking} onStop={() => speaker.current.stop()} />}</Reveal>
       <div style={{ flex: 1, minWidth: 0, position: "relative", display: "flex" }}>
       {/* company logo behind the messages: full colour in an empty chat, faint once there is text to read */}
       <img src="/bhas2.png" alt="" aria-hidden="true" className="lk-logo" style={{ opacity: msgs.length ? 0.16 : 1 }} />
