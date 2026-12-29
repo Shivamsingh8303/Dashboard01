@@ -2720,9 +2720,6 @@ ${motionCss(t)}`}</style>
               </Panel>
             </div>
           )}
-          {tab === "emails" && <div style={{ padding: 20, background: "yellow", color: "#000" }}>
-            EMAILS TAB TEST · isAdmin={String(isAdmin)} · employees={allEmployees.length}
-          </div>}
           {tab === "emails" && isAdmin && <EmployeeEmails t={t} employees={allEmployees} api={api} />}
           {tab === "admin" && isAdmin && (
             <>
