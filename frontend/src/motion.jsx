@@ -60,9 +60,33 @@ export function CountUp({ value }) {
   return now.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + (text.endsWith("%") ? "%" : "");
 }
 
+// The mark beside the open menu item. A new one is drawn in the new item, starting from where the old one stood.
+// `place` is a ref that outlives it.
+export function NavMark({ place, color }) {
+  const mark = useRef(null);
+  useLayoutEffect(() => {
+    const top = mark.current.parentElement.offsetTop + mark.current.parentElement.offsetHeight / 2, from = place.current;
+    place.current = top;
+    if (from == null || from === top || calm()) return;
+    mark.current.animate({ transform: [`translateY(calc(-50% + ${from - top}px))`, "translateY(-50%)"] }, { duration: SPEED.slow, easing: EASE.out });
+  }, []);
+  return <span ref={mark} style={{ position: "absolute", left: 0, top: "50%", transform: "translateY(-50%)", width: 3, height: 18, borderRadius: 3, background: color }} />;
+}
+
+// "next" or "back" once a month has been changed, so its days slide in from that side; "" before that.
+// The picker sets its first month while it opens: that is not a change.
+export function useMonthTurn(view) {
+  const [born] = useState(() => performance.now()), at = useRef({ time: view.getTime(), turn: "" });
+  if (view.getTime() !== at.current.time) at.current = { time: view.getTime(), turn: performance.now() - born < SPEED.base ? "" : view.getTime() > at.current.time ? "next" : "back" };
+  return at.current.turn;
+}
+
 const DECK_CLOSE = 480; // the cards fly back within this time
 // Changes only when new data arrives, so a filter or another period is not taken for a changed score.
 export const DataStamp = createContext(null);
+
+// About as wide as the final number, so its box keeps still while it counts. A minus and a dot are half a digit wide.
+const widthOf = (text) => `${text.length - text.replace(/\d/g, "").length / 2}ch`;
 
 // A score that flashes green when new data raised it and red when it dropped. `count` also counts it up.
 // Give it a key when its row can start showing somebody else.
@@ -77,7 +101,7 @@ export function Score({ value, count = false }) {
   }, [value, stamp]);
   if (value == null) return "—";
   return (
-    <span className="lk-score" style={count ? { minWidth: `${String(value).length}ch` } : undefined}>
+    <span className="lk-score" style={count ? { minWidth: widthOf(String(value)) } : undefined}>
       {flash && <i key={flash.n} className={flash.up ? "lk-flash up" : "lk-flash"} aria-hidden="true" onAnimationEnd={() => setFlash(null)} />}
       {count ? <CountUp value={value} /> : value}
     </span>
@@ -220,7 +244,8 @@ export const motionCss = (t) => `
   @keyframes lkPage{from{opacity:0;transform:translateY(14px)}}
   @keyframes lkTurnIn{from{opacity:0;transform:rotate(-90deg) scale(.4)}}
   @keyframes lkRing{20%{transform:rotate(14deg)}40%{transform:rotate(-11deg)}60%{transform:rotate(7deg)}80%{transform:rotate(-4deg)}}
-  @keyframes lkBar{from{transform:translateY(-50%) scaleY(0)}}
+  @keyframes lkNext{from{opacity:0;transform:translateX(16px)}}
+  @keyframes lkBack{from{opacity:0;transform:translateX(-16px)}}
   @keyframes lkSlideIn{from{opacity:0;transform:translateX(-14px)}}
   .lk-spinner{width:34px;height:34px;flex:none;border:3px solid ${t.border};border-top-color:${t.primary};border-radius:50%;animation:lkSpin .7s linear infinite}
   .lk-skeleton{position:relative;overflow:hidden;border-radius:16px;background:${t.track}}
@@ -259,7 +284,27 @@ export const motionCss = (t) => `
   .lk-burger.open i:nth-child(3){transform:rotate(-45deg)}
   .lk-drawer-close{display:none}
 
-  .lk-page{display:flex;flex-direction:column;gap:20px;min-width:0;animation:lkPage var(--lk-slow) var(--lk-ease) backwards}
+  .lk-page{display:flex;flex-direction:column;gap:20px;min-width:0}
+  /* cards come in one after another: once when the dashboard opens, and on every change of tab */
+  .lk-main>.lk-deck,.lk-main>.lk-panel,.lk-page .lk-panel{animation:lkPage var(--lk-slow) var(--lk-ease) backwards}
+  .lk-main>.lk-deck~.lk-deck,.lk-page .lk-panel:nth-child(2){animation-delay:60ms}
+  .lk-main>.lk-panel,.lk-page>.lk-panel~.lk-chart-grid .lk-panel{animation-delay:120ms}
+  .lk-page>.lk-panel~.lk-chart-grid .lk-panel:nth-child(2){animation-delay:180ms}
+
+  /* small things that turn up beside others, and the days of another month */
+  .lk-appear{animation:lkPopScale var(--lk-base) var(--lk-ease) backwards}
+  .lk-days.next{animation:lkNext var(--lk-base) var(--lk-ease)}
+  .lk-days.back{animation:lkBack var(--lk-base) var(--lk-ease)}
+
+  /* hover, only where there is a real pointer */
+  .lk-kpi-card{box-shadow:0 1px 2px rgba(60,64,67,.06),0 2px 8px rgba(60,64,67,.04);transition:transform var(--lk-base) var(--lk-move),box-shadow var(--lk-base) var(--lk-move)}
+  .lk-hover{transition:background var(--lk-fast) ease,border-color var(--lk-fast) ease,box-shadow var(--lk-fast) ease,transform var(--lk-fast) ease}
+  @media(hover:hover){
+    .lk-hover:hover:enabled{border-color:${t.primary}80!important;box-shadow:0 2px 10px rgba(60,64,67,.16)}
+    .lk-kpi-card:hover{box-shadow:0 12px 28px rgba(60,64,67,.14),0 2px 8px rgba(60,64,67,.06)}
+    .lk-nav-item:hover{padding-left:18px!important}
+    .lk-nav-item.lk-nav-sub:hover{padding-left:46px!important}
+  }
 
   /* summary cards */
   @keyframes lkDeal{0%{opacity:0;transform:perspective(900px) translate(var(--dx,0),var(--dy,0)) scale(.08) rotateZ(-40deg) rotateY(180deg)}25%{opacity:1}70%{transform:perspective(900px) translate(0,0) scale(1.05) rotateZ(2deg) rotateY(-12deg)}100%{transform:perspective(900px) translate(0,0) scale(1) rotateZ(0) rotateY(0)}}
@@ -304,11 +349,12 @@ export const motionCss = (t) => `
   .lk-deck .lk-kpi-card{position:relative;overflow:hidden;animation:lkDeal .5s cubic-bezier(.22,1,.36,1) calc(var(--i,0)*40ms) backwards!important}
   .lk-deck.closing .lk-kpi-card{animation:lkGather .3s cubic-bezier(.5,0,.75,0) calc(var(--back,0)*20ms) both!important}
   .lk-deck .lk-kpi-card::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 35%,${t.primary}38 50%,transparent 65%);transform:translateX(-130%) skewX(-18deg);animation:lkCardShine var(--lk-slow) ease-out calc(var(--i,0)*40ms + .4s) backwards}
+  .lk-kpi-val .lk-score{min-width:0!important}
   .lk-kpi-val{white-space:nowrap;font-variant-numeric:tabular-nums}
   .lk-kpi-icon,.lk-nav-item svg,.lk-spin-hover svg{transition:transform var(--lk-base) var(--lk-ease)}
-  .lk-nav-mark{animation:lkBar var(--lk-base) var(--lk-ease) backwards}
   .lk-theme-icon{display:grid;animation:lkTurnIn var(--lk-slow) var(--lk-ease) backwards}
-  @media(hover:hover){
+  @media(hover:hover) and (prefers-reduced-motion:no-preference){
+    .lk-kpi-card:hover{transform:translateY(-4px)}
     .lk-deck.closed .lk-deck-bar:hover .lk-deck-icon{transform:scale(1.1) rotate(-8deg)}
     .lk-kpi-card:hover .lk-kpi-icon{transform:scale(1.12) rotate(-6deg)}
     .lk-nav-item:hover svg{transform:scale(1.15)}
