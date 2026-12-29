@@ -1,5 +1,5 @@
 import { DoerName } from "./doerLinks";
-import { Bones, SlideRows, Spin } from "./motion";
+import { Bones, Expand, SlideRows, Spin } from "./motion";
 import React, { useState, useEffect, useMemo } from "react";
 import { Search, Mail, Check, Save, RefreshCw } from "lucide-react";
 
@@ -139,13 +139,13 @@ export default function EmployeeEmails({ t, employees, api }) {
         </button>
       </div>
 
-      {msg && (
+      <Expand open={!!msg}>{msg && (
         <div style={{
           margin: "0 20px 12px", padding: "9px 14px", borderRadius: 8, fontSize: 12.5,
           background: msg.type === "ok" ? `${t.success}1F` : `${t.danger}14`,
           color: msg.type === "ok" ? t.success : t.danger,
         }}>{msg.text}</div>
-      )}
+      )}</Expand>
 
       {/* table */}
       <div className="lk-scroll" style={{ overflowX: "auto" }}>
