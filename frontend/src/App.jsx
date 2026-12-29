@@ -5,7 +5,7 @@ import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
-import { Reveal, MenuIcon, CardDeck, CountUp, LoadingPage, switchTheme, motionCss, calmCss, chartMotion } from "./motion";
+import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, LoadingPage, switchTheme, motionCss, calmCss, chartMotion } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
@@ -177,7 +177,7 @@ function KpiCard({ t, icon: Icon, label, value, valueColor, ragLabel }) {
         </div>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 9px" }}>
-        <div className="lk-kpi-val" style={{ fontSize: "clamp(20px, 5vw, 28px)", fontWeight: 700, color: valueColor || t.text, letterSpacing: "-.8px", lineHeight: 1.05, minWidth: 0 }}><CountUp value={value} /></div>
+        <div className="lk-kpi-val" style={{ fontSize: "clamp(20px, 5vw, 28px)", fontWeight: 700, color: valueColor || t.text, letterSpacing: "-.8px", lineHeight: 1.05, minWidth: 0 }}>{ragLabel ? <Score count value={value} /> : <CountUp value={value} />}</div>
         {ragLabel && (
           <span style={{
             padding: "2px 9px", borderRadius: 20, fontSize: 10.5, fontWeight: 700,
@@ -1484,7 +1484,7 @@ export default function App() {
               <td style={{
                 padding: "11px 12px", textAlign: "right", fontWeight: 600,
                 background: scoreBg(r.score), color: scoreColor(r.score)
-              }}>{r.score}</td>
+              }}><Score value={r.score} /></td>
               <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(r.planned)}</td>
               <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(r.actual)}</td>
               <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(r.onTime)}</td>
@@ -1522,6 +1522,7 @@ export default function App() {
   );
 
   return (
+    <DataStamp.Provider value={rows}>
     <div style={{
       minHeight: "100vh", width: "100%", maxWidth: "100vw", overflowX: "hidden",
       background: dark
@@ -2210,7 +2211,7 @@ ${motionCss(t)}`}</style>
                           <td style={{
                             padding: "11px 12px", textAlign: "right", fontWeight: 600,
                             background: scoreBg(d.avg), color: scoreColor(d.avg)
-                          }}>{d.avg}</td>
+                          }}><Score count value={d.avg} /></td>
                           <td style={{
                             padding: "11px 12px", textAlign: "right",
                             background: pendingBg(d.pending, Math.max(...deptAgg.map(x => x.pending), 1))
@@ -2291,7 +2292,7 @@ ${motionCss(t)}`}</style>
                           <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}.</td>
                           <td style={{ padding: "11px 12px", fontWeight: 600, whiteSpace: "nowrap" }}><DoerName name={r.name} link={r.link} /></td>
                           <td className="name-cell" title={r.dept} style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
-                          <td style={{ ...td, fontWeight: 700, background: scoreBg(r.score), color: scoreColor(r.score) }}>{r.score}</td>
+                          <td style={{ ...td, fontWeight: 700, background: scoreBg(r.score), color: scoreColor(r.score) }}><Score key={r.name} count value={r.score} /></td>
                           <td style={td}>{fmt(r.planned)}</td>
                           <td style={td}>{fmt(r.actual)}</td>
                           <td style={{ ...td, color: t.success }}>{fmt(r.onTime)}</td>
@@ -2337,7 +2338,7 @@ ${motionCss(t)}`}</style>
                         <td style={{
                           padding: "10px 12px", textAlign: "right", fontWeight: 600,
                           background: scoreBg(r.score), color: scoreColor(r.score)
-                        }}>{r.score}</td>
+                        }}><Score value={r.score} /></td>
                         <td style={{ padding: "10px 12px", textAlign: "right" }}>{fmt(r.planned)}</td>
                         <td style={{ padding: "10px 12px", textAlign: "right" }}>{fmt(r.actual)}</td>
                         <td style={{ padding: "10px 12px", textAlign: "right" }}>{fmt(r.onTime)}</td>
@@ -2403,7 +2404,7 @@ ${motionCss(t)}`}</style>
                         <tr><td colSpan={7} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for this view.</td></tr>
                       )}
                       {scoringData.map((g, i) => (
-                        <tr key={`${g.label}-${i}`} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
+                        <tr key={g.label} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
                           onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                           onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                           <td className="rank-cell">{i + 1}</td>
@@ -2411,7 +2412,7 @@ ${motionCss(t)}`}</style>
                           <td style={{
                             padding: "11px 12px", textAlign: "right", fontWeight: 600,
                             background: scoreBg(g.score), color: scoreColor(g.score)
-                          }}>{g.score}</td>
+                          }}><Score value={g.score} /></td>
                           <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(g.planned)}</td>
                           <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(g.actual)}</td>
                           <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(g.pending)}</td>
@@ -2446,7 +2447,7 @@ ${motionCss(t)}`}</style>
                             <td style={{
                               padding: "11px 12px", textAlign: "right", fontWeight: 600,
                               background: scoreBg(m.score), color: scoreColor(m.score)
-                            }}>{m.score}</td>
+                            }}><Score value={m.score} /></td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(m.activities)}</td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>{m.completion}%</td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>
@@ -2502,7 +2503,7 @@ ${motionCss(t)}`}</style>
                             <td style={{
                               padding: "11px 12px", textAlign: "right", fontWeight: 600,
                               background: scoreBg(y.score), color: scoreColor(y.score)
-                            }}>{y.score}</td>
+                            }}><Score value={y.score} /></td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>{y.productivity}%</td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(y.activities)}</td>
                             <td style={{ padding: "11px 12px", textAlign: "right" }}>
@@ -2619,7 +2620,7 @@ ${motionCss(t)}`}</style>
                       <tr><td colSpan={6} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data.</td></tr>
                     )}
                     {scoreSummarySorted.map((r, i) => (
-                      <tr key={`${r.name}-${i}`} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
+                      <tr key={r.name} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
                         onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                         onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                         <td className="rank-cell">{i + 1}</td>
@@ -2629,17 +2630,17 @@ ${motionCss(t)}`}</style>
                           padding: "11px 12px", textAlign: "right", fontWeight: 600,
                           background: r.weekly != null ? scoreBg(r.weekly) : "transparent",
                           color: r.weekly != null ? scoreColor(r.weekly) : t.sub
-                        }}>{r.weekly ?? "—"}</td>
+                        }}><Score value={r.weekly} /></td>
                         <td style={{
                           padding: "11px 12px", textAlign: "right", fontWeight: 600,
                           background: r.monthly != null ? scoreBg(r.monthly) : "transparent",
                           color: r.monthly != null ? scoreColor(r.monthly) : t.sub
-                        }}>{r.monthly ?? "—"}</td>
+                        }}><Score value={r.monthly} /></td>
                         <td style={{
                           padding: "11px 12px", textAlign: "right", fontWeight: 600,
                           background: r.yearly != null ? scoreBg(r.yearly) : "transparent",
                           color: r.yearly != null ? scoreColor(r.yearly) : t.sub
-                        }}>{r.yearly ?? "—"}</td>
+                        }}><Score value={r.yearly} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -2671,7 +2672,7 @@ ${motionCss(t)}`}</style>
                     <span style={{
                       padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
                       background: scoreBg(r.score), color: scoreColor(r.score)
-                    }}>{r.score}</span>
+                    }}><Score count value={r.score} /></span>
                   </div>
                 ))}
               </Panel>
@@ -2692,7 +2693,7 @@ ${motionCss(t)}`}</style>
                     <span style={{
                       padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
                       background: scoreBg(r.score), color: scoreColor(r.score)
-                    }}>{r.score}</span>
+                    }}><Score count value={r.score} /></span>
                   </div>
                 ))}
               </Panel>
@@ -2903,5 +2904,6 @@ ${motionCss(t)}`}</style>
         </main>
       </div>
     </div>
+    </DataStamp.Provider>
   );
 }

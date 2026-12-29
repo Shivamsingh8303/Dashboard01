@@ -1,5 +1,5 @@
 // Shared motion for the dashboard. Everything here is visual only.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 export const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -61,6 +61,29 @@ export function CountUp({ value }) {
 }
 
 const DECK_CLOSE = 480; // the cards fly back within this time
+// Changes only when new data arrives, so a filter or another period is not taken for a changed score.
+export const DataStamp = createContext(null);
+
+// A score that flashes green when new data raised it and red when it dropped. `count` also counts it up.
+// Give it a key when its row can start showing somebody else.
+export function Score({ value, count = false }) {
+  const stamp = useContext(DataStamp), last = useRef({ value, stamp });
+  const [flash, setFlash] = useState(null); // { up, n }
+  useEffect(() => {
+    const was = last.current;
+    last.current = { value, stamp };
+    if (calm() || was.stamp === stamp || was.value == null || value == null || Number(was.value) === Number(value)) return;
+    setFlash((f) => ({ up: Number(value) > Number(was.value), n: (f?.n || 0) + 1 }));
+  }, [value, stamp]);
+  if (value == null) return "—";
+  return (
+    <span className="lk-score" style={count ? { minWidth: `${String(value).length}ch` } : undefined}>
+      {flash && <i key={flash.n} className={flash.up ? "lk-flash up" : "lk-flash"} aria-hidden="true" onAnimationEnd={() => setFlash(null)} />}
+      {count ? <CountUp value={value} /> : value}
+    </span>
+  );
+}
+
 const SPARKS = Array.from({ length: 14 }, (_, i) => i);
 
 // A bar with an icon. The cards stay hidden until it is pressed, fly out of the icon, and fly back into it.
@@ -156,6 +179,12 @@ export const motionCss = (t) => `
   .lk-spinner{width:34px;height:34px;flex:none;border:3px solid ${t.border};border-top-color:${t.primary};border-radius:50%;animation:lkSpin .7s linear infinite}
   .lk-skeleton{position:relative;overflow:hidden;border-radius:16px;background:${t.track}}
   .lk-skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,${t.card}99,transparent);animation:lkShine 1.4s ease-in-out infinite}
+
+  /* a score that has just changed */
+  @keyframes lkFlash{0%{opacity:0}20%{opacity:.5}to{opacity:0}}
+  .lk-score{position:relative;isolation:isolate;display:inline-block;text-align:right;font-variant-numeric:tabular-nums}
+  .lk-flash{position:absolute;z-index:-1;inset:-3px -8px;border-radius:12px;background:${t.danger};opacity:0;pointer-events:none;animation:lkFlash ${SPEED.count}ms ease-out}
+  .lk-flash.up{background:${t.success}}
 
   /* popups: open from their button, and close instead of vanishing */
   .lk-reveal{display:contents}
