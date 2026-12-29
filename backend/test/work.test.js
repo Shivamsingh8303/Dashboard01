@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import { createWork } from "../work/service.js";
-import { findLayout } from "../work/layout.js";
+import { findLayout, mainColumns } from "../work/layout.js";
 import registerWorkRoutes from "../work/route.js";
 import { nowSerial } from "../correction/util.js";
 
@@ -63,7 +63,7 @@ const says = (re, more = {}) => (e) => { assert.match(e.message, re); for (const
 
 test("only tabs where work is done are shown; password tabs are never read", async () => {
   const { book, w } = setup(), tabs = await w.openSystem(me, ID);
-  assert.deepEqual(tabs.map((t) => [t.title, t.kind, t.hasNames]), [["Master", "checklist", true]]);
+  assert.deepEqual(tabs.map((t) => [t.title, t.kind, t.main.group]), [["Master", "checklist", 0]]);
   assert.ok(!book.asked.includes("password") && !book.asked.includes("Hidden"));
   await assert.rejects(w.listRows(me, ID, "password"), says(/not found/));
   await assert.rejects(w.openSystem(me, "z".repeat(44)), says(/not in the System Details/));
@@ -76,6 +76,16 @@ test("lists what is due, open or everything, by person and by text", async () =>
   assert.deepEqual(await ids({ view: "all", name: "Asha" }), ["3", "1", "4"]); assert.deepEqual(await ids({ view: "all", q: "backup" }), ["2"]);
   const r = await w.listRows(me, ID, "Master", { view: "due" });
   assert.deepEqual(r.counts, { due: 3, open: 4, all: 5 }); assert.deepEqual(r.names, ["Asha", "Ravi"]); assert.deepEqual(r.rows[2].late, [0]); assert.deepEqual(r.rows[1].late, []);
+});
+
+test("the short list: main columns, totals and days", async () => {
+  const { w } = setup(), [tab] = await w.openSystem(me, ID), r = await w.listRows(me, ID, "Master", { view: "all", step: 0 });
+  assert.deepEqual(tab.main, { group: 0, qty: -1, item: 5, under: 2, date: -1, id: 3, more: [4] });
+  assert.deepEqual(r.stats, { total: 5, done: 1, late: 1, qty: 0 }); assert.deepEqual(r.stepDue, { 0: 3 }); assert.deepEqual(r.rows[0].days[0], ["2027-01-02", null]);
+  const gp = mainColumns(["Timestamp", "GP No.", "Item Name", "Machine", "Qty", "Vendor", "Delivery Days", "Vendor Phone"], 8);
+  assert.deepEqual(gp, { group: 5, qty: 4, item: 2, under: 3, date: 0, id: 1, more: [6] });
+  const f2 = setup({ Work: fms() }).w, step2 = await f2.listRows(me, ID, "Work", { view: "all", step: 1 });
+  assert.equal(step2.total, 0); // no order has reached this step
 });
 
 test("Done in a checklist writes the status and stamps Actual; clearing it takes both away", async () => {

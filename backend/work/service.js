@@ -58,6 +58,7 @@ export function createWork({ getApi, getSystems, log, account = "", now = Date.n
     return remember(`${id}|list ${range}`, async () => [...new Set(((await ask((s) => s.values.get({ spreadsheetId: id, range }))).values || []).flat().map(clean).filter(Boolean))].slice(0, 500));
   }
 
+  const isoDay = (v) => (typeof v === "number" && v > 30000 && v < 73051 ? new Date((Math.floor(v) - 25569) * 86400000).toISOString().slice(0, 10) : null);
   const isDate = (cell, label) => (cell?.effectiveValue?.numberValue != null ? /DATE/.test(cell.effectiveFormat?.numberFormat?.type || "") : /\bdate\b|^plan(ned)?$/i.test(label) && !cell?.effectiveValue?.stringValue);
   const shown = (cell) => clean(cell?.formattedValue);
   // Says which person, task or order the row is about. If this differs when saving, the row has moved.
@@ -76,10 +77,11 @@ export function createWork({ getApi, getSystems, log, account = "", now = Date.n
       const x = cells[c] || {}, options = await choices(id, x.dataValidation, tab.title), step = tab.steps.find((s) => c >= s.start && c <= s.end);
       const fixed = !!x.userEnteredValue?.formulaValue || c === step?.actual || !tab.labels[c] || AUTOMATIC.test(tab.labels[c]);
       const type = options ? "list" : isDate(x, tab.labels[c]) ? "date" : "text", n = x.effectiveValue?.numberValue;
-      out.push({ v: shown(x), ...(fixed ? {} : { edit: type }), ...(!fixed && options && { options }), ...(!fixed && type === "date" && n > 30000 && { day: new Date(Math.round((Math.floor(n) - 25569) * 86400000)).toISOString().slice(0, 10) }), ...(/^https?:/i.test(x.hyperlink || "") && { link: x.hyperlink }) });
+      out.push({ v: shown(x), ...(fixed ? {} : { edit: type }), ...(!fixed && options && { options }), ...(!fixed && type === "date" && isoDay(n) && { day: isoDay(n) }), ...(/^https?:/i.test(x.hyperlink || "") && { link: x.hyperlink }) });
     }
     const plain = cells.map((x) => x?.effectiveValue?.numberValue ?? x?.formattedValue ?? "");
-    return { row, key: keyOf(tab, cells), cells: out, open: tab.steps.filter((s) => isOpen(plain, s)).map((s) => s.n), late: tab.steps.filter((s) => isOpen(plain, s) && plain[s.planned] < Math.floor(nowSerial(now()))).map((s) => s.n) };
+    return { row, key: keyOf(tab, cells), cells: out, open: tab.steps.filter((s) => isOpen(plain, s)).map((s) => s.n), late: tab.steps.filter((s) => isOpen(plain, s) && plain[s.planned] < Math.floor(nowSerial(now()))).map((s) => s.n),
+      days: Object.fromEntries(tab.steps.map((s) => [s.n, [isoDay(plain[s.planned]), isoDay(plain[s.actual])]])) }; // planned and actual day of each step
   }
 
   function valueFor(input, cell, label, options, strict) { // what the sheet should hold
@@ -104,29 +106,37 @@ export function createWork({ getApi, getSystems, log, account = "", now = Date.n
     async openSystem(user, id) {
       const tabs = await book(id);
       if (!tabs.length) throw new UserError("No tab with Planned, Actual and Status was found in this system, so it can only be used in Google Sheets.", { noWork: true });
-      return tabs.map((x) => ({ title: x.title, kind: x.kind, labels: x.labels, base: x.base, hasNames: x.name >= 0, steps: x.steps.map((s) => ({ n: s.n, start: s.start, end: s.end, planned: s.planned, actual: s.actual, status: s.status, what: s.what, how: s.how, who: s.who?.text ?? null, when: s.when?.text ?? null })) }));
+      return tabs.map((x) => ({ title: x.title, kind: x.kind, labels: x.labels, base: x.base, main: x.main, steps: x.steps.map((s) => ({ n: s.n, start: s.start, end: s.end, planned: s.planned, actual: s.actual, status: s.status, what: s.what, how: s.how, who: s.who?.text ?? null, when: s.when?.text ?? null })) }));
     },
 
-    // filter: { view: "due" | "open" | "all", step, name, q, from }
+    // filter: { view: "due" | "open" | "all", step, name (a value of the group column: doer, vendor, department), q, from }
     async listRows(user, id, title, filter = {}) {
       const tab = await tabOf(id, title), first = tab.headRow + 1, f = filter || {};
       const all = await remember(`${id}|rows ${title}`, async () => (await ask((s) => s.values.get({ spreadsheetId: id, range: `${quote(title)}!A${first}:${letter(tab.labels.length - 1)}`, valueRenderOption: "UNFORMATTED_VALUE" }))).values || []);
-      const tomorrow = Math.floor(nowSerial(now())) + 1, q = clean(f.q).toLowerCase(), name = clean(f.name), steps = tab.steps.filter((s) => f.step == null || s.n === f.step), names = new Set(), hits = [];
-      const counts = { due: 0, open: 0, all: 0 };
+      const tomorrow = Math.floor(nowSerial(now())) + 1, q = clean(f.q).toLowerCase(), name = clean(f.name), steps = tab.steps.filter((s) => f.step == null || s.n === f.step), group = tab.main.group, names = new Set(), hits = [];
+      const counts = { due: 0, open: 0, all: 0 }, stats = { total: 0, done: 0, late: 0, qty: 0 }, stepDue = {}, today = tomorrow - 1, isDay = (v) => typeof v === "number" && v > 30000;
       all.forEach((r, i) => {
         if (!r.slice(0, tab.base).some((v) => clean(v))) return;
-        if (tab.name >= 0 && clean(r[tab.name])) names.add(clean(r[tab.name]));
-        if (name && clean(r[tab.name]) !== name) return;
+        if (group >= 0 && clean(r[group])) names.add(clean(r[group]));
+        if (name && clean(r[group]) !== name) return;
         if (q && !r.some((v) => (typeof v === "number" && v > 30000 && v < 73051 ? dayText(v) : String(v ?? "")).toLowerCase().includes(q))) return;
         const open = steps.filter((s) => isOpen(r, s)), due = open.filter((s) => r[s.planned] < tomorrow);
-        counts.all++; if (open.length) counts.open++; if (due.length) counts.due++;
-        const use = f.view === "all" ? steps : f.view === "open" ? open : due;
+        for (const s of tab.steps) if (isOpen(r, s) && r[s.planned] < tomorrow) stepDue[s.n] = (stepDue[s.n] || 0) + 1;
+        const planned = f.step == null ? steps : steps.filter((s) => isDay(r[s.planned]));
+        for (const s of steps) if (isDay(r[s.planned])) {
+          const actual = r[s.actual] ?? "";
+          stats.total++; if (actual !== "") stats.done++;
+          if (actual === "" ? r[s.planned] < today : isDay(actual) && Math.floor(actual) > Math.floor(r[s.planned])) stats.late++;
+        }
+        if (planned.length && typeof r[tab.main.qty] === "number") stats.qty += r[tab.main.qty];
+        if (planned.length) counts.all++; if (open.length) counts.open++; if (due.length) counts.due++;
+        const use = f.view === "all" ? planned : f.view === "open" ? open : due;
         if (use.length) hits.push({ n: first + i, at: Math.max(...use.map((s) => (typeof r[s.planned] === "number" ? r[s.planned] : 0))) });
       });
       hits.sort((a, b) => b.at - a.at || b.n - a.n); // newest plan date first
       const from = Math.max(0, Math.floor(Number(f.from)) || 0), rows = [];
       for (const r of await readRows(id, tab, hits.slice(from, from + PAGE).map((h) => h.n))) rows.push(await present(id, tab, r));
-      return { rows, total: hits.length, from, counts, names: [...names].sort((a, b) => a.localeCompare(b)) };
+      return { rows, total: hits.length, from, counts, stats, stepDue, names: [...names].sort((a, b) => a.localeCompare(b)) };
     },
 
     // changes: { "<column number>": { was: "text shown before", to: "new value" } }
