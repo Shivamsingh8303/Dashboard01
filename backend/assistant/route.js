@@ -1,6 +1,8 @@
 // POST /assistant/chat -> one JSON object per line, sent as soon as it is ready:
 //   {t:"status"} {t:"asked",v,label} {t:"text",v} {t:"reset"} {t:"done",kind,sources,asOf,table,chart,report,suggestions} {t:"error",code,message}
 import { config } from "./config.js";
+import { fmsAnswer } from "../fms/ask.js";
+import { today as fmsToday } from "../fms/stats.js";
 import { cleanFilters, createFunctions, describeFilters, describePeriod, todayIST } from "./functions.js";
 import { parseQuick, quickAnswer } from "./quick.js";
 import { aboutCompany, createScript, holdsScores } from "./script.js";
@@ -69,7 +71,7 @@ export function splitAsked(onAsked, onText) {
 const CONNECTORS = { scoring: "Scoring data", systems: "System Details (FMS)", ai: "Gemini AI" };
 const isOff = (id) => new AiError("connector_off", `The ${CONNECTORS[id]} connector is off. Turn it on in Customize > Connectors.`);
 
-export default function registerAssistantRoutes(app, store, { ai, getSystems = createSystemsStore(), getMis = createMisStore() } = {}) {
+export default function registerAssistantRoutes(app, store, { ai, getSystems = createSystemsStore(), getMis = createMisStore(), getFms = null } = {}) {
   const visitorOk = createLimiter(config.perVisitorPerMinute), ipOk = createLimiter(config.perIpPerMinute);
   const filterOk = createLimiter(config.reportsPerMinute);
   const script = createScript(store);
@@ -164,6 +166,15 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
             send(mis.type ? { t: "done", kind: "data", sources: [misMeta(mis)], asOf: mis.readAt, report: mis } : { t: "done", kind: "clarify", sources: [], asOf: data.asOf, suggestions: mis.suggestions });
             return true;
           }
+        }
+
+        // 0c. Late work in the FMS sheets themselves, job by job.
+        const fms = getFms && !off.has("systems") && /\b(late|overdue|stuck|atk\w+|ruk[ae]|[pf]h?asa|due|aaj)\b/i.test(question) ? fmsAnswer(question, await getFms().catch(() => []), fmsToday(), isHinglish(question)) : null;
+        if (fms) {
+          Object.assign(log, { model: "fms", functions: ["lateWork"] });
+          showAsked(question); onText(fms.text);
+          send({ t: "done", kind: fms.meta ? "data" : "script", sources: fms.meta ? [fms.meta] : [], asOf: fms.meta?.readAt || data.asOf, table: fms.table });
+          return true;
         }
 
         // 0b. Systems (FMS, checklists) and how things work. These never depend on the screen filters.
