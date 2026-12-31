@@ -136,7 +136,7 @@ function Result({ t, m }) {
   );
 }
 
-export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filters, raised }) {
+export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filters, raised, question }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState([]); // { id, role, text, state: "wait"|"stream"|"done"|"stopped"|"error", ... }
   const [input, setInput] = useState("");
@@ -231,6 +231,7 @@ export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filte
       if (ctrl.current === c) ctrl.current = null;
     }
   };
+  useEffect(() => { if (question) { setOpen(true); ask(question.text, latest.current.msgs); } }, [question]); // asked on another page of the dashboard
   const stop = () => { ctrl.current?.abort(); speaker.current.stop(); };
   const tapMic = () => {
     if (mic.current) { mic.current.stop(); return; } // second tap: send what was heard

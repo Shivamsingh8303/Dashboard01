@@ -1,13 +1,14 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import EmployeeEmails from "./EmployeeEmails";
 import { DoerName, setDoerLinks } from "./doerLinks";
-import { Fragment } from "react";
+import { Fragment, Suspense, lazy } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import DoerReport from "./DoerReport";
 import Notices from "./Notices";
 import { buildNotices } from "./noticeRules.js";
 import AllSystems from "./AllSystems";
 import WorkPage from "./WorkPage";
+import { PAGES as FMS_PAGES } from "./fms/numbers";
 import { usePlace } from "./places";
 import { readSaved, save } from "./savedData";
 import ChatPanel from "./assistant/ChatPanel";
@@ -28,7 +29,7 @@ import {
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Phone, AtSign, Check,
   Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers, Wrench,
-  Gauge,
+  Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck,
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
@@ -41,6 +42,7 @@ import {
    api("getData")  ->  POST {API_URL}/getData
    api("loginUser", {...})  ->  POST {API_URL}/loginUser
 ----------------------------------------------------------------- */
+const FmsPages = lazy(() => import("./fms/Fms")); // loaded when an FMS page is opened for the first time
 const API_URL = (
   import.meta.env.VITE_API_URL ||
   "http://localhost:3000"
@@ -166,6 +168,8 @@ function pendingBg(p, max) {
   if (ratio > 0.33) return "rgba(234,67,53,.15)";
   return "rgba(52,168,83,.15)";
 }
+
+const FMS_ICONS = [LayoutDashboard, Layers, ListTree, UserSearch, Gauge, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck];
 
 /* ----------------------------------------------------------------
    SMALL UI PRIMITIVES
@@ -1015,7 +1019,8 @@ export default function App() {
   const [fDept, setFDept] = useState([]);
   const [openDept, setOpenDept] = useState(null); // Department Score: row showing its rolled-out systems
   const [openDoer, setOpenDoer] = useState(null); // Employee Performance: row showing the work sheet by sheet
-  const [scoreOpen, setScoreOpen] = useState(true); // side menu: the pages under "Score"
+  const [groupsOpen, setGroupsOpen] = useState({ score: true, fms: false }); // side menu: the pages under "Score" and "FMS"
+  const [fmsQuestion, setFmsQuestion] = useState(null); // asked on the Ask FMS page, answered in the chat
   const [filtersOpen, setFiltersOpen] = useState(false); // phones only: the filters wait behind one button
   const [allSystemsOpen, setAllSystemsOpen] = useState(false); // Department Score: every department's systems together
   const [fStatus, setFStatus] = useState([]);
@@ -1310,8 +1315,10 @@ export default function App() {
     }
   };
 
+  const isFms = tab.startsWith("fms-"), fmsExport = useRef(() => ({ title: "FMS Report", cols: ["FMS"], rows: [] }));
   // Build export columns + rows based on the CURRENT page (tab).
   const exportData = () => {
+    if (isFms) return fmsExport.current();
     switch (tab) {
       case "dept":
         return {
@@ -1378,16 +1385,17 @@ export default function App() {
   };
   const stamp = new Date().toISOString().slice(0, 10);
   const fileBase = () => (tab || "report");
+  const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;"); // names come from the sheets
 
   const exportCSV = () => {
     const { cols, rows } = exportData();
-    const csv = [cols.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csv = [cols.join(","), ...rows.map((r) => r.map((x) => (/[",\n]/.test(x) ? `"${String(x).replace(/"/g, '""')}"` : x)).join(","))].join("\n");
     dl(csv, `${fileBase()}_${stamp}.csv`, "text/csv;charset=utf-8");
   };
   const exportExcel = () => {
     const { cols, rows } = exportData();
-    const head = `<tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr>`;
-    const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("");
+    const head = `<tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`;
+    const body = rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
     const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">${head}${body}</table></body></html>`;
     dl(html, `${fileBase()}_${stamp}.xls`, "application/vnd.ms-excel");
   };
@@ -1398,8 +1406,8 @@ export default function App() {
   };
   const exportPDF = () => {
     const { title, cols, rows } = exportData();
-    const head = `<tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr>`;
-    const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("");
+    const head = `<tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`;
+    const body = rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
     const doc = `<html><head><title>${title} — ${stamp}</title>
       <style>body{font-family:Arial,sans-serif;padding:30px;color:#202124}
       h1{font-size:20px;color:#1A73E8}p{color:#5F6368;font-size:12px}
@@ -1451,6 +1459,7 @@ export default function App() {
     { id: "yearly", label: "Yearly Analytics", icon: CalendarRange, group: "score" },
     { id: "scores", label: "Score Summary", icon: Award, group: "score" },
     { id: "board", label: "Leaderboard", icon: Trophy, group: "score" },
+    ...FMS_PAGES.map(([id, label], i) => ({ id, label, icon: FMS_ICONS[i], group: "fms" })),
     { id: "systems", label: "All Systems", icon: Layers },
     { id: "form", label: "Employee Form", icon: FileText, href: "https://script.google.com/a/macros/bhaskarsilkmills.in/s/AKfycbxnMo8AIgEizuCRtoH4bQdza-nFcepsfgn7ayu-u7tdC1ozbwyr6O7oZW9iNz5ZQBxk/exec" },
     { id: "survey", label: "Customer Survey", icon: FileSpreadsheet },
@@ -1819,21 +1828,27 @@ ${motionCss(t)}`}</style>
               </button>
             );
           };
-          const inScore = NAV.some((n) => n.id === tab && n.group), marked = inScore && !scoreOpen; // folded: the group shows where you are
+          const group = (id, label, Icon) => {
+            const open = groupsOpen[id], inside = NAV.some((n) => n.id === tab && n.group === id), marked = inside && !open; // folded: the group shows where you are
+            return <Fragment key={id}>
+              <button className="lk-nav-item" onClick={() => setGroupsOpen({ ...groupsOpen, [id]: !open })} aria-expanded={open} style={{
+                display: "flex", alignItems: "center", gap: 12, padding: "11px 14px", border: "none", borderRadius: 10, cursor: "pointer",
+                fontSize: 13.5, fontWeight: inside ? 600 : 500, textAlign: "left",
+                background: marked ? `${t.primary}14` : "transparent", color: marked ? t.primary : t.text
+              }}
+                onMouseEnter={(e) => { if (!marked) e.currentTarget.style.background = t.hover; }}
+                onMouseLeave={(e) => { if (!marked) e.currentTarget.style.background = "transparent"; }}>
+                <Icon size={18} /> {label}
+                <ChevronDown size={16} style={{ marginLeft: "auto", transform: open ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
+              </button>
+              <Expand open={open}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{NAV.map((n, i) => n.group === id && item(n, i))}</div>
+              </Expand>
+            </Fragment>;
+          };
           return <>
-            <button className="lk-nav-item" onClick={() => setScoreOpen(!scoreOpen)} aria-expanded={scoreOpen} style={{
-              display: "flex", alignItems: "center", gap: 12, padding: "11px 14px", border: "none", borderRadius: 10, cursor: "pointer",
-              fontSize: 13.5, fontWeight: inScore ? 600 : 500, textAlign: "left",
-              background: marked ? `${t.primary}14` : "transparent", color: marked ? t.primary : t.text
-            }}
-              onMouseEnter={(e) => { if (!marked) e.currentTarget.style.background = t.hover; }}
-              onMouseLeave={(e) => { if (!marked) e.currentTarget.style.background = "transparent"; }}>
-              <Gauge size={18} /> Score
-              <ChevronDown size={16} style={{ marginLeft: "auto", transform: scoreOpen ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
-            </button>
-            <Expand open={scoreOpen}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{NAV.map((n, i) => n.group && item(n, i))}</div>
-            </Expand>
+            {group("score", "Score", Gauge)}
+            {group("fms", "FMS", Workflow)}
             {NAV.map((n, i) => !n.group && item(n, i))}
           </>;
         })()}
@@ -2055,15 +2070,15 @@ ${motionCss(t)}`}</style>
             }}><ChevronLeft size={17} /> Back</button>}
             <div style={{ minWidth: 0 }}>
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.6px", color: t.text }}>
-              {(NAV.find((n) => n.id === tab) || {}).label}
+              {isFms && "FMS · "}{(NAV.find((n) => n.id === tab) || {}).label}
             </h1>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: t.sub }}>
-              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {kpis.records ? fmt(kpis.records) : 0} records in view · work up to today
+              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {isFms ? "every number comes from the FMS sheets, 0 is the best score" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
             </p>
             </div>
           </div>
           {/* the filters and the score cards say nothing about the systems */}
-          {tab !== "systems" && <div className={`lk-filters${filtersOpen ? " open" : ""}`} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          {tab !== "systems" && !isFms && <div className={`lk-filters${filtersOpen ? " open" : ""}`} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
             <button className="lk-filter-toggle" tabIndex={window.matchMedia("(max-width:640px),(max-width:950px) and (max-height:500px)").matches ? 0 : -1} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: t.sub, fontWeight: 500, fontFamily: "inherit" }}>
               <Filter size={15} /> Filters
               {(() => {
@@ -2130,7 +2145,7 @@ ${motionCss(t)}`}</style>
             padding: "18px 24px 28px", display: "flex", flexDirection: "column", gap: 20,
             position: "relative"
           }}>
-          {tab !== "systems" && <>
+          {tab !== "systems" && !isFms && <>
           {/* KPI GRID */}
           <CardDeck title="Overview" hint="Tap to see all 8 numbers">
             <KpiCard t={t} icon={Users} label="Total Employees" color="blue" value={fmt(kpis.total)} />
@@ -2167,6 +2182,10 @@ ${motionCss(t)}`}</style>
           {tab === "systems" && (work && user.token
             ? <WorkPage t={t} api={api} system={work} onBack={place.back} onExpired={() => setUser(null)} />
             : <AllSystems t={t} api={api} loggedIn={!!user.token} onLogin={() => setUser(null)} type={place.type} onType={(type) => (type ? place.go({ tab, type }) : place.back())} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); if (!user.token) setUser(null); }} />)}
+          {isFms && <Suspense fallback={<Bones label="Opening the FMS page…" />}>
+            <FmsPages tab={tab} t={t} api={api} isAdmin={isAdmin} exportRef={fmsExport} onLogin={() => setUser(null)} go={(id) => place.go({ tab: id })} onAsk={(text) => setFmsQuestion({ text })}
+              ui={{ Panel, KpiCard, tone: { Good: RAG.green, Watch: RAG.amber, Poor: RAG.red } }} />
+          </Suspense>}
           {tab === "dept" && (
             <>
               <Panel t={t} title="Department Performance Ranking" style={{ padding: 0 }} action={
@@ -2864,7 +2883,7 @@ ${motionCss(t)}`}</style>
           </Page>
           {user.token && <CorrectionPage key={user.token} t={t} apiUrl={API_URL} token={user.token} open={correction} onClose={() => setCorrection(false)} onExpired={() => setUser(null)} />}
           {/* AI assistant: sits above the back-to-top button */}
-          <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.guest ? "" : user.fullName} user={user.username} raised={showTop}
+          <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.guest ? "" : user.fullName} user={user.username} raised={showTop} question={fmsQuestion}
             filters={{
               dept: fDept, status: fStatus, score: fScore, scoreMin, scoreMax, search,
               start: dateRange.start ? fmtDate(dateRange.start) : "", end: dateRange.end ? fmtDate(dateRange.end) : ""

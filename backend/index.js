@@ -6,7 +6,8 @@ import compression from "compression";
 import { registerAssessmentRoutes } from "./assessments.js";
 import registerEmployeeEmailRoutes from "./employeeEmails.js";
 import { syncSheetToMongo, googleAccount } from "./sheetSync.js";
-import registerDepartmentSystemRoutes, { systemSheets } from "./departmentSystems.js";
+import registerDepartmentSystemRoutes, { systemSheets, rolledOut } from "./departmentSystems.js";
+import registerFmsRoutes from "./fms/route.js";
 import { createStore } from "./assistant/data.js";
 import registerAssistantRoutes from "./assistant/route.js";
 import registerCorrectionRoutes from "./correction/route.js";
@@ -75,7 +76,7 @@ let db;
 registerEmployeeEmailRoutes(app, () => db);
 registerAssessmentRoutes(app, client, DB_NAME, SCORES_COL); // employee form -> MongoDB "assessments"
 const dataStore = createStore(() => db, SCORES_COL);
-registerAssistantRoutes(app, dataStore); // AI chat (read-only)
+registerAssistantRoutes(app, dataStore, { getFms: () => fmsStore.list() }); // AI chat (read-only)
 const correctionStore = createCorrectionStore(() => db, USERS_COL, () => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, ""));
 registerCorrectionRoutes(app, correctionStore); // Correction page: reads and changes the task sheet, login needed
 registerUserRoutes(app, () => db.collection(USERS_COL), correctionStore); // user management, Admin login needed
@@ -84,6 +85,7 @@ registerDoerReportRoutes(app, { // Employee Performance -> one doer's work, shee
   isDoer: (name) => !!dataStore.get()?.rows.some((r) => r.name === name),
   findLink: async (name) => (await db.collection(SCORES_COL).findOne({ "Person Name": { $in: [name, new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`)] }, Link: /^https?:/ }, { projection: { Link: 1 } }))?.Link,
 });
+const fmsStore = registerFmsRoutes(app, { user: (token) => correctionStore.user(token), getSystems: rolledOut, collection: () => db.collection("fmsData") }); // FMS pages: every system's jobs, read from its own sheet
 registerDepartmentSystemRoutes(app); // Department Score -> rolled-out systems (System Details sheet, read-only)
 
 /* ----------------------------------------------------------------

@@ -114,6 +114,12 @@ export async function systemSheets() {
   return Object.values(groups).flat().map((s) => ({ name: s.name, id: /\/spreadsheets\/d\/([\w-]{20,})/.exec(s.fileUrl)?.[1] })).filter((s) => s.id);
 }
 
+// Every rolled-out system once, for the FMS pages.
+export async function rolledOut() {
+  const { groups } = await current().catch((e) => { if (cache) return cache; throw e; });
+  return [...new Set(Object.values(groups).flat())].map((s) => ({ ...s, id: /\/spreadsheets\/d\/([\w-]{20,})/.exec(s.fileUrl)?.[1] || null }));
+}
+
 export default function registerDepartmentSystemRoutes(app) {
   app.post("/getDepartmentSystems", async (req, res) => {
     try {
