@@ -85,7 +85,7 @@ registerDoerReportRoutes(app, { // Employee Performance -> one doer's work, shee
   isDoer: (name) => !!dataStore.get()?.rows.some((r) => r.name === name),
   findLink: async (name) => (await db.collection(SCORES_COL).findOne({ "Person Name": { $in: [name, new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`)] }, Link: /^https?:/ }, { projection: { Link: 1 } }))?.Link,
 });
-const fmsStore = registerFmsRoutes(app, { user: (token) => correctionStore.user(token), getSystems: rolledOut, collection: () => db.collection("fmsData") }); // FMS pages: every system's jobs, read from its own sheet
+const fmsStore = registerFmsRoutes(app, { user: (token) => correctionStore.user(token), getSystems: rolledOut, getEmployees: () => dataStore.get()?.rows || [], collection: () => db.collection("fmsData") }); // FMS pages: every system's jobs, read from its own sheet
 registerDepartmentSystemRoutes(app); // Department Score -> rolled-out systems (System Details sheet, read-only)
 
 /* ----------------------------------------------------------------

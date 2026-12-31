@@ -67,7 +67,7 @@ export function createFmsStore({ getSystems, getSheets, collection, now = Date.n
       return (await getSystems()).map((s, i) => {
         const twice = s.id && seen.has(s.id); // the same sheet under two names must not count double
         seen.add(s.id);
-        return { jobs: new Int32Array(0), work: new Int32Array(0), stages: [], doers: [], own: null, problem: "", error: "", readAt: 0, ...(s.id && kept.get(s.id)), id: s.id || `no-sheet:${s.name}`, sheet: !!s.id, name: s.name, dept: s.department || "No department", format: s.format, pc: s.pc, hod: s.hod, owner: s.owner, url: s.fileUrl, ranking: s.ranking, ...(twice && { id: `twice:${i}`, jobs: new Int32Array(0), work: new Int32Array(0), problem: "This sheet is in the list twice. It is counted once." }) };
+        return { jobs: new Int32Array(0), work: new Int32Array(0), stages: [], doers: [], own: null, problem: "", error: "", readAt: 0, ...(s.id && kept.get(s.id)), id: s.id || `no-sheet:${s.name}`, sheet: !!s.id, name: s.name, depts: s.depts || [s.department || "No department"], dept: (s.depts || [s.department || "No department"]).join(" + "), format: s.format, pc: s.pc, hod: s.hod, owner: s.owner, url: s.fileUrl, ranking: s.ranking, ...(twice && { id: `twice:${i}`, jobs: new Int32Array(0), work: new Int32Array(0), problem: "This sheet is in the list twice. It is counted once." }) };
       });
     },
   };

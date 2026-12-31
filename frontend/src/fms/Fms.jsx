@@ -4,7 +4,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { AlarmClock, CalendarCheck, CheckCircle2, Clock, Gauge, Hourglass, ListChecks, LogIn, MessageCircle, Search, Send } from "lucide-react";
 import { CountUp, Score, chartMotion } from "../motion";
 import { ExtLink } from "../DepartmentSystems";
-import { MIN_JOBS, NO_NAME, datesOf, day, fill, keyOf, level, lowest, monday, ownScore, plural, rowsOf, score, shift, todayIst, total, two, waLink, weekRows } from "./numbers";
+import { MIN_JOBS, NO_NAME, datesOf, day, fill, inDept, keyOf, level, lowest, monday, ownScore, plural, rowsOf, score, shift, todayIst, total, two, waLink, weekRows } from "./numbers";
 import { Badge, Bar, Failed, Fms, Jobs, Note, Num, Row, RowLink, Table, Wait, button, field, fmsCss, fmsExport, toneOf, useCall, useNumbers, worstCol } from "./parts";
 
 const start = () => { const [a, b] = datesOf("month", todayIst()); return { kind: "month", start: a, end: b, dept: "" }; };
@@ -30,7 +30,7 @@ export default function FmsPages({ tab, t, ui, api, isAdmin, onLogin, onAsk, go,
 /* ---- shared by the pages ---- */
 const usePeriod = () => { const { view } = useContext(Fms), ok = goodDates(view), last = useLast(ok ? [view.start, view.end] : null); return useCall("period", last || [view.start, view.end], !!last); };
 const useLast = (v) => { const [kept] = useState({ v: null }); if (v) kept.v = v; return kept.v; };
-const deptsOf = (data) => [...new Set((data?.info || []).map((s) => s.dept))].sort((a, b) => a.localeCompare(b));
+const deptsOf = (data) => data?.depts || [];
 const nameCol = (label) => ({ key: "name", label });
 const badgeCol = { key: "level", label: "Result", value: (r) => level(r.score), show: (r) => <Badge value={r.score} /> };
 const textCol = (key, label, get, max = 240) => ({ key, label, value: get, show: (r) => <div style={{ whiteSpace: "normal", minWidth: String(get(r) || "").length > 24 ? 150 : 0, maxWidth: max }}>{get(r) || "–"}</div> });
@@ -58,20 +58,20 @@ const Meaning = () => {
 };
 
 // Below a system: its doers and its stages.
-function SystemDetail({ data, id }) {
+function SystemDetail({ data, id, dept }) {
   const [by, setBy] = useState("doer"), info = data.info.find((s) => s.id === id), whole = data.systems.find((s) => s.id === id).line[0];
-  const rows = useMemo(() => rowsOf(data, by, { system: id }).filter((r) => r.line[0] || r.line[4]).sort(lowest), [data, by, id]);
-  const numbers = useNumbers((r) => (by === "doer" ? { system: id, doer: r.doer } : { system: id, stage: r.stage })), sum = rows.reduce((n, r) => n + r.line[0], 0);
+  const rows = useMemo(() => rowsOf(data, by, { system: id, dept }).filter((r) => r.line[0] || r.line[4]).sort(lowest), [data, by, id, dept]);
+  const numbers = useNumbers((r) => ({ system: id, dept, ...(by === "doer" ? { doer: r.doer } : { stage: r.stage }) })), sum = rows.reduce((n, r) => n + r.line[0], 0);
   return <>
     <Row><Pick label="Show by" value={by} onPick={setBy} options={[["doer", "Doers"], ["stage", "Stages"]]} /><OpenSheet url={info.url} /></Row>
     <Table inner key={by} label={`${info.name}: ${by}s`} cols={[nameCol(by === "doer" ? "Doer" : "Stage"), ...numbers, worstCol]} rows={rows} empty="The work tabs of this sheet give no single jobs, so only the total of the system is known." />
-    {rows.length > 0 && sum !== whole && <Note>These rows add up to {sum.toLocaleString("en-IN")} planned jobs; the system's own total is {whole.toLocaleString("en-IN")}. The sheet's Data Feeder and its work tabs do not hold exactly the same jobs.</Note>}
+    {rows.length > 0 && sum !== whole && !data.people[dept] && <Note>These rows add up to {sum.toLocaleString("en-IN")} planned jobs; the system's own total is {whole.toLocaleString("en-IN")}. The sheet's Data Feeder and its work tabs do not hold exactly the same jobs.</Note>}
   </>;
 }
 const OpenSheet = ({ url }) => { const { t } = useContext(Fms); return url ? <span style={{ fontSize: 13 }}><ExtLink t={t} href={url}>Open the sheet</ExtLink></span> : null; };
 function DeptDetail({ data, dept }) {
-  const rows = useMemo(() => rowsOf(data, "system", { dept }).sort(lowest), [data, dept]), numbers = useNumbers((r) => ({ system: r.system }));
-  return <Table inner label={`${dept}: systems`} cols={[nameCol("System"), ...numbers, worstCol]} rows={rows} detail={(r) => <SystemDetail data={data} id={r.system} />} empty="No system of this department gives numbers." />;
+  const rows = useMemo(() => rowsOf(data, "system", { dept }).sort(lowest), [data, dept]), numbers = useNumbers((r) => ({ system: r.system, dept })), mine = data.people[dept];
+  return <>{mine && <Note>{dept} has no system of its own in System Details. This is the work of its people in the systems of other departments{mine.length ? `: ${rowsOf(data, "doer", { dept }).map((r) => r.name).join(", ") || "no work in this period"}` : ". Their names, as written in the employee list, are in no FMS sheet"}.</Note>}<Table inner label={`${dept}: systems`} cols={[nameCol("System"), ...numbers, worstCol]} rows={rows} detail={(r) => <SystemDetail data={data} id={r.system} dept={dept} />} empty={mine ? "No FMS work." : "No system of this department gives numbers."} /></>;
 }
 
 /* ---- Dashboard ---- */
@@ -82,7 +82,7 @@ function Dashboard() {
     <Wait call={call}>{(data) => <>
       <Tiles data={data} />
       <Panel t={t} title="Departments"><Departments data={data} /></Panel>
-      <div className="lk-fms-two"><Trend info={data.info} /><Now data={data} /></div>
+      <div className="lk-fms-two"><Trend data={data} /><Now data={data} /></div>
       <div className="lk-fms-two">
         <Stuck data={data} by="stage" title="Stages with the most late work now" />
         <Stuck data={data} by="doer" title="Doers with the most late work now" />
@@ -112,21 +112,21 @@ function Tiles({ data }) {
   );
 }
 function Departments({ data }) {
-  const { view } = useContext(Fms), rows = useMemo(() => rowsOf(data, "dept", { dept: view.dept }).filter((r) => data.info.some((s) => s.dept === r.dept && s.has)).sort(lowest), [data, view.dept]);
-  const numbers = useNumbers((r) => ({ dept: r.dept })), all = total(rows), silent = [...new Set(data.info.map((s) => s.dept))].filter((d) => (!view.dept || d === view.dept) && !rows.some((r) => r.dept === d));
+  const { view } = useContext(Fms), rows = useMemo(() => rowsOf(data, "dept", { dept: view.dept }).sort(lowest), [data, view.dept]);
+  const numbers = useNumbers((r) => ({ dept: r.dept })), all = total(rowsOf(data, "system", { dept: view.dept }));
   return <>
     <Note style={{ marginBottom: 12 }}>Lowest score first. Press a department to open its systems, and a system to open its doers and stages. Together: {two(all.score)} from {plural(all.line[0], "planned job")}.</Note>
     <Table main label="Departments" cols={[nameCol("Department"), numbers[0], badgeCol, numbers[1], { key: "systems", label: "Systems", num: true, value: (r) => r.systems.size, show: (r) => r.systems.size }, ...numbers.slice(2), worstCol]} rows={rows} detail={(r) => <DeptDetail data={data} dept={r.dept} />} empty="No numbers yet. The sheets are read after the first visit; this takes a few minutes." />
-    {silent.length > 0 && <Note style={{ marginTop: 10 }}>No numbers from: {silent.join(", ")}. The Systems page tells why.</Note>}
+    {rows.some((r) => r.byPeople) && <Note style={{ marginTop: 10 }}>Departments without a system of their own ({rows.filter((r) => r.byPeople).map((r) => r.name).join(", ")}) show the work of their people in other departments' systems. That work is counted once in the total.</Note>}
   </>;
 }
-function Trend({ info }) {
+function Trend({ data }) {
   const { t, ui: { Panel }, view } = useContext(Fms), call = useCall("weeks", [8]);
   const points = useMemo(() => {
     if (!call.data) return [];
-    const rows = weekRows(call.data, info, "dept", view.dept);
+    const rows = weekRows(call.data, data, "system", view.dept);
     return call.data.weeks.map((w, i) => { const l = rows.reduce((a, r) => a.map((v, c) => v + r.lines[i][c]), [0, 0, 0, 0]), s = score(l); return { week: day(w.start).slice(0, 5), score: s == null ? null : Math.round(s * 100) / 100, planned: l[0] }; });
-  }, [call.data, info, view.dept]);
+  }, [call.data, data, view.dept]);
   return (
     <Panel t={t} title={`Score week by week${view.dept ? `: ${view.dept}` : ""}`}>
       {call.error ? <Failed call={call} /> : <ResponsiveContainer width="100%" height={250}>
@@ -171,18 +171,18 @@ function Now({ data }) {
 const systemCol = { key: "system", label: "System", value: (r) => listed(r.systems), show: (r) => <div style={{ maxWidth: 200, whiteSpace: "normal" }}>{r.systems.size > 2 ? `${r.systems.size} systems` : listed(r.systems)}</div> };
 function Stuck({ data, by, title }) {
   const { t, ui: { Panel }, view } = useContext(Fms), rows = useMemo(() => rowsOf(data, by, { dept: view.dept }).filter((r) => r.line[4] && (by !== "doer" || r.doer)).sort((a, b) => b.line[4] - a.line[4]), [data, by, view.dept]);
-  const numbers = useNumbers((r) => (by === "doer" ? { dept: view.dept, doer: r.doer } : { system: r.system, stage: r.stage }));
+  const numbers = useNumbers((r) => (by === "doer" ? { dept: view.dept, doer: r.doer } : { system: r.system, stage: r.stage, dept: view.dept }));
   return <Panel t={t} title={title}><Table inner limit={8} label={title} cols={[nameCol(by === "doer" ? "Doer" : "Stage"), numbers.at(-1), systemCol, { ...worstCol, label: "Longest wait", show: (r) => (r.worst ? <RowLink w={r.worst} /> : "–") }]} rows={rows} empty="Nothing is late." /></Panel>;
 }
 function Rank({ data, by, best, title }) {
   const { t, ui: { Panel }, view } = useContext(Fms);
   const rows = useMemo(() => rowsOf(data, by, { dept: view.dept }).filter((r) => r.line[0] >= MIN_JOBS && (by !== "doer" || r.doer)).sort((a, b) => (best ? b.score - a.score || b.line[0] - a.line[0] : lowest(a, b))), [data, by, best, view.dept]);
-  const numbers = useNumbers((r) => (by === "doer" ? { dept: view.dept, doer: r.doer } : { system: r.system }));
+  const numbers = useNumbers((r) => (by === "doer" ? { dept: view.dept, doer: r.doer } : { system: r.system, dept: view.dept }));
   return <Panel t={t} title={title}><Table inner limit={8} label={title} cols={[nameCol(by === "doer" ? "Doer" : "System"), numbers[0], numbers[2], numbers[5], numbers[7]]} rows={rows} empty={`Nobody had ${MIN_JOBS} or more jobs in this period.`} /><Note style={{ marginTop: 10 }}>Only with {MIN_JOBS} or more planned jobs in the period.</Note></Panel>;
 }
 const stateOf = (s) => (!s.sheet ? "No Google Sheet" : s.error ? "Can't be read" : !s.readAt ? "Not read yet" : s.problem && !s.has ? "No numbers" : "Read");
 function Health({ data }) {
-  const { t, ui: { Panel }, view, go } = useContext(Fms), list = data.info.filter((s) => !view.dept || s.dept === view.dept), count = (f) => list.filter(f).length;
+  const { t, ui: { Panel }, view, go } = useContext(Fms), list = data.info.filter((s) => inDept(data, s, view.dept)), count = (f) => list.filter(f).length;
   const idle = data.systems.filter((s, i) => list.includes(data.info[i]) && data.info[i].has && (!s.lastDone || s.lastDone < shift(data.today, -7)));
   const lines = [["Rolled-out systems", list.length], ["Sheet is read", count((s) => stateOf(s) === "Read")], ["Can't be read", count((s) => stateOf(s) === "Can't be read"), 1], ["No Google Sheet, only a link", count((s) => !s.sheet)], ["No doer names in the sheet", count((s) => s.has && s.doers.length > 0 && s.doers.every((d) => !d)), 1], ["Nothing marked done for 7 days", idle.length, 1]];
   return (
@@ -214,7 +214,7 @@ function Systems() {
       <Find q={q} setQ={setQ} what="system, PC or HOD" />
     </Bar>
     <Wait call={call}>{(data) => {
-      const list = data.info.filter((s) => !view.dept || s.dept === view.dept), rows = list.filter((s) => (!state || stateOf(s) === state) && has(q, s.name, s.pc, s.hod, s.owner)).map((s) => ({ ...s, key: s.id })).sort((a, b) => a.dept.localeCompare(b.dept) || a.name.localeCompare(b.name));
+      const list = data.info.filter((s) => inDept(data, s, view.dept)), rows = list.filter((s) => (!state || stateOf(s) === state) && has(q, s.name, s.pc, s.hod, s.owner)).map((s) => ({ ...s, key: s.id })).sort((a, b) => a.dept.localeCompare(b.dept) || a.name.localeCompare(b.name));
       return <Panel t={t} title={`Systems · ${rows.length}`}>
         <Note style={{ marginBottom: 12 }}>{list.filter((s) => stateOf(s) === "Read").length} of {list.length} sheets are read. Press a system to see its stages: what, who, how and when, as written in the sheet.</Note>
         <Table main label="Systems" limit={100} rows={rows} empty="No systems match this filter." detail={(s) => <Stages s={s} />} cols={[
@@ -242,15 +242,15 @@ function Stages({ s }) {
 
 /* ---- System-wise and Doer-wise ---- */
 function BySystem() {
-  const { t, ui: { Panel }, view } = useContext(Fms), call = usePeriod(), [q, setQ] = useState(""), numbers = useNumbers((r) => ({ system: r.system }));
+  const { t, ui: { Panel }, view } = useContext(Fms), call = usePeriod(), [q, setQ] = useState(""), numbers = useNumbers((r) => ({ system: r.system, dept: view.dept }));
   return <>
     <Bar depts={deptsOf(call.data)}><Find q={q} setQ={setQ} what="system" /></Bar>
     <Wait call={call}>{(data) => {
-      const rows = rowsOf(data, "system", { dept: view.dept }).filter((r) => has(q, r.name)).sort(lowest), sum = total(rows), silent = data.info.filter((s) => !s.has && (!view.dept || s.dept === view.dept) && has(q, s.name));
+      const rows = rowsOf(data, "system", { dept: view.dept }).filter((r) => has(q, r.name)).sort(lowest), sum = total(rows), silent = data.info.filter((s) => !s.has && inDept(data, s, view.dept) && has(q, s.name));
       return <>
         <Panel t={t} title={`System-wise · ${rows.length}`}>
           <Note style={{ marginBottom: 12 }}>Lowest score first. Press a system to open its doers and stages. Together: {two(sum.score)} from {plural(sum.line[0], "planned job")}.</Note>
-          <Table main limit={100} label="System-wise" rows={rows} empty="No system matches." detail={(r) => <SystemDetail data={data} id={r.system} />} cols={[nameCol("System"), numbers[0], badgeCol, numbers[1], { key: "dept", label: "Department" }, ...numbers.slice(2), worstCol]} />
+          <Table main limit={100} label="System-wise" rows={rows} empty="No system matches." detail={(r) => <SystemDetail data={data} id={r.system} dept={view.dept} />} cols={[nameCol("System"), numbers[0], badgeCol, numbers[1], { key: "dept", label: "Department" }, ...numbers.slice(2), worstCol]} />
           {silent.length > 0 && <Note style={{ marginTop: 10 }}>No numbers from: {silent.map((s) => s.name).join(", ")}. The Systems page tells why.</Note>}
         </Panel><Meaning />
       </>;
@@ -277,7 +277,7 @@ function DoerTable({ data, rows, main, empty }) {
 }
 function DoerDetail({ data, doer }) {
   const { view } = useContext(Fms), [by, setBy] = useState("system");
-  const rows = rowsOf(data, by, { dept: view.dept, doer }).filter((r) => r.line[0] || r.line[4]).sort(lowest), numbers = useNumbers((r) => ({ system: r.system, doer, ...(by === "stage" && { stage: r.stage }) }));
+  const rows = rowsOf(data, by, { dept: view.dept, doer }).filter((r) => r.line[0] || r.line[4]).sort(lowest), numbers = useNumbers((r) => ({ system: r.system, dept: view.dept, doer, ...(by === "stage" && { stage: r.stage }) }));
   return <><Row><Pick label="Show by" value={by} onPick={setBy} options={[["system", "Systems"], ["stage", "Stages"]]} /></Row><Table inner key={by} label={`${doer || NO_NAME}: ${by}s`} rows={rows} cols={[nameCol(by === "system" ? "System" : "Stage"), ...numbers, ...(by === "stage" ? [systemCol] : []), worstCol]} /></>;
 }
 
@@ -291,7 +291,7 @@ function Scores() {
       <Find q={q} setQ={setQ} what="name" />
     </Bar>
     <Wait call={info.data ? call : info}>{() => {
-      const data = call.data, rows = weekRows(data, info.data.info, by, view.dept).filter((r) => has(q, r.name)).map((r) => ({ ...r, score: r.all, line: [r.lines.reduce((a, l) => a + l[0], 0)] })).sort(lowest);
+      const data = call.data, rows = weekRows(data, info.data, by, view.dept).filter((r) => has(q, r.name)).map((r) => ({ ...r, score: r.all, line: [r.lines.reduce((a, l) => a + l[0], 0)] })).sort(lowest);
       const cellOf = (get) => ({ show: (r) => <Score value={get(r) == null ? null : two(get(r))} />, value: get, style: (r) => ({ ...toneOf(ui, get(r)), fontWeight: 600 }), num: true });
       return <ui.Panel t={t} title="Score week by week">
         <Note style={{ marginBottom: 12 }}>0 is the best. Work done by the end of each week, Monday to Sunday; the last week is not finished yet. "All weeks" counts all jobs together, it is not an average of the scores.</Note>
@@ -305,17 +305,17 @@ function Scores() {
 
 /* ---- Weak spots ---- */
 function Weak() {
-  const { t, ui: { Panel }, view } = useContext(Fms), call = usePeriod(), sys = useNumbers((r) => ({ system: r.system })), stage = useNumbers((r) => ({ system: r.system, stage: r.stage })), doer = useNumbers((r) => ({ system: r.system, doer: r.doer }));
+  const { t, ui: { Panel }, view } = useContext(Fms), call = usePeriod(), sys = useNumbers((r) => ({ system: r.system, dept: view.dept })), stage = useNumbers((r) => ({ system: r.system, dept: view.dept, stage: r.stage })), doer = useNumbers((r) => ({ system: r.system, doer: r.doer }));
   return <>
     <Bar depts={deptsOf(call.data)} />
     <Wait call={call}>{(data) => {
       const pick = (by) => rowsOf(data, by, { dept: view.dept }).filter((r) => r.line[0] >= MIN_JOBS && r.score < 0).sort(lowest), stages = pick("stage"), worst = new Map();
-      for (const s of pick("system")) for (const r of rowsOf(data, "stageDoer", { system: s.system })) { const k = `${s.system}|${r.doer.toLowerCase()}`; if (!r.doer) continue; if (!worst.has(k)) worst.set(k, []); worst.get(k).push(r); }
+      for (const s of pick("system")) for (const r of rowsOf(data, "stageDoer", { system: s.system, dept: view.dept })) { const k = `${s.system}|${r.doer.toLowerCase()}`; if (!r.doer) continue; if (!worst.has(k)) worst.set(k, []); worst.get(k).push(r); }
       const doers = [...worst].map(([key, list]) => { const sum = total(list), low = [...list].filter((r) => r.line[0]).sort(lowest)[0]; return { ...list[0], ...sum, key, name: list[0].name, weakest: low?.stageName || "" }; }).filter((r) => r.line[0] >= MIN_JOBS && r.score < 0).sort(lowest);
       const inSystem = { key: "system", label: "System", value: (r) => r.info.name, show: (r) => <div style={{ maxWidth: 200, whiteSpace: "normal" }}>{r.info.name}</div> };
       return <>
         <Note>Where FMS work falls behind: lowest score first, every job of the period counted together. Only with {MIN_JOBS} or more planned jobs.</Note>
-        <Panel t={t} title="Weakest systems"><Table main limit={10} label="Weakest systems" rows={pick("system")} empty="No weak system in this period." detail={(r) => <SystemDetail data={data} id={r.system} />} cols={[nameCol("System"), sys[0], badgeCol, { key: "dept", label: "Department" }, ...sys.slice(1)]} /></Panel>
+        <Panel t={t} title="Weakest systems"><Table main limit={10} label="Weakest systems" rows={pick("system")} empty="No weak system in this period." detail={(r) => <SystemDetail data={data} id={r.system} dept={view.dept} />} cols={[nameCol("System"), sys[0], badgeCol, { key: "dept", label: "Department" }, ...sys.slice(1)]} /></Panel>
         <Panel t={t} title="Weakest stages"><Table limit={10} label="Weakest stages" rows={stages} empty="No weak stage in this period." cols={[nameCol("Stage"), stage[0], badgeCol, inSystem, textCol("who", "Who", (r) => r.info.stages[r.stage].who, 170), ...stage.slice(1)]} /></Panel>
         <Panel t={t} title="Weakest doers in each system"><Table limit={15} label="Weakest doers in each system" rows={doers} empty="No weak doer in this period." cols={[nameCol("Doer"), doer[0], badgeCol, inSystem, textCol("weakest", "Weakest stage", (r) => r.weakest), ...doer.slice(2)]} /></Panel>
         <Meaning />
@@ -327,12 +327,12 @@ function Weak() {
 /* ---- Weekly report ---- */
 function Weekly() {
   const { t, ui, ui: { Panel }, view } = useContext(Fms), first = monday(todayIst()), [week, setWeek] = useState(shift(first, -7)), end = shift(week, 6), call = useCall("period", [week, end]);
-  const over = { start: week, end }, dept = useNumbers((r) => ({ ...over, dept: r.dept })), sys = useNumbers((r) => ({ ...over, system: r.system })), who = useNumbers((r) => ({ ...over, dept: view.dept, doer: r.doer }));
+  const over = { start: week, end }, dept = useNumbers((r) => ({ ...over, dept: r.dept })), sys = useNumbers((r) => ({ ...over, dept: view.dept, system: r.system })), who = useNumbers((r) => ({ ...over, dept: view.dept, doer: r.doer }));
   const before = { key: "before", label: "Week before", num: true, value: (r) => score(r.prev), show: (r) => two(score(r.prev)), style: (r) => toneOf(ui, score(r.prev)) }, cols = (n) => [n[0], badgeCol, before, n[1], ...n.slice(2, 6)];
   return <>
     <Bar period={false} depts={deptsOf(call.data)}><select className="lk-hover" aria-label="Week" value={week} onChange={(e) => setWeek(e.target.value)} style={field(t)}>{Array.from({ length: 12 }, (_, i) => shift(first, -7 * (i + 1))).map((w) => <option key={w} value={w}>{day(w)} to {day(shift(w, 6))}</option>)}</select></Bar>
     <Wait call={call}>{(data) => {
-      const rows = (by) => rowsOf(data, by, { dept: view.dept }).filter((r) => r.line[0]).sort(lowest), depts = rows("dept"), all = total(depts), l = all.line, doers = rows("doer").filter((r) => r.doer && r.line[0] >= MIN_JOBS);
+      const rows = (by) => rowsOf(data, by, { dept: view.dept }).filter((r) => r.line[0]).sort(lowest), depts = rows("dept"), all = total(rows("system")), l = all.line, doers = rows("doer").filter((r) => r.doer && r.line[0] >= MIN_JOBS);
       return <>
         <Panel t={t} title={`Week ${day(data.start)} to ${day(data.end)}${view.dept ? ` · ${view.dept}` : ""}`}>
           {l[0] ? <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7 }}>Score <b style={{ color: ui.tone[level(all.score)].fg }}>{two(all.score)}</b>{all.change != null && <> ({all.change >= 0 ? "+" : ""}{all.change.toFixed(2)} against the week before)</>}. Of {plural(l[0], "planned job")}, {l[1].toLocaleString("en-IN")} were done on time, {l[2].toLocaleString("en-IN")} late, and {l[3].toLocaleString("en-IN")} were not done by the end of the week.</p> : <p style={{ margin: 0 }}>No FMS jobs were planned in this week.</p>}
@@ -361,7 +361,7 @@ function Reminders() {
   const card = (key, title, count, text, note, who = key) => <Reminder key={key} id={key} {...{ title, count, text, note, sent }} person={people.data.people[keyOf(who)]} mark={opened[keyOf(key)] || people.data.opened[keyOf(key)]} today={people.data.today} />;
   const line = (j) => `• ${j.system}: ${j.stage} (Plan ${day(j.planned)}, ${plural(j.days, "day")} late)`;
   return <>
-    <Bar period={false} depts={[...new Set((late.data?.doers || []).flatMap((d) => d.depts))].sort()}>
+    <Bar period={false} depts={late.data?.depts || []}>
       <label style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, color: t.sub }}>Tell the HOD after<select value={days} onChange={(e) => setDays(Number(e.target.value))} style={field(t)}>{[1, 2, 3, 5, 7, 15, 30].map((n) => <option key={n} value={n}>{plural(n, "day")}</option>)}</select></label>
       <Find q={q} setQ={setQ} what="name" />
       <button className="lk-hover" onClick={() => { setSaid(""); setWords(words ? null : { ...people.data?.wording }); }} disabled={!people.data} aria-expanded={!!words} style={button(t, !!words)}>Message wording</button>
@@ -372,7 +372,7 @@ function Reminders() {
       <label key={k} style={{ display: "block", marginBottom: 14, fontSize: 13, fontWeight: 600 }}>{label} <span style={{ fontWeight: 400, color: t.sub }}>These words are filled in: {hint}</span><textarea rows={5} value={words[k]} onChange={(e) => setWords({ ...words, [k]: e.target.value })} style={{ ...field(t), display: "block", width: "100%", marginTop: 6, borderRadius: 12, lineHeight: 1.5, resize: "vertical" }} /></label>
     ))}<button className="lk-hover" onClick={save} style={{ ...button(t), background: t.primary, color: t.onPrimary, borderColor: t.primary }}>Save wording</button></Panel>}
     <Wait call={late.data ? (people.data ? late : people) : late} label="Finding the late work…">{() => {
-      const doers = late.data.doers.filter((d) => (!view.dept || d.depts.includes(view.dept)) && has(q, d.name)), heads = late.data.heads.filter((h) => (!view.dept || h.dept === view.dept) && has(q, h.dept, h.name)), w = people.data.wording;
+      const doers = late.data.doers.filter((d) => (!view.dept || d.depts.includes(view.dept)) && has(q, d.name)), heads = late.data.heads.filter((h) => (!view.dept || h.depts.includes(view.dept)) && has(q, h.dept, h.name)), w = people.data.wording;
       return <>
         <Panel t={t} title={`To the HOD · ${heads.length}`}>{heads.length ? <Cards>{heads.map((h) => card(`${HOD(h.name || "none")}|${h.dept}`, `${h.name || "HOD not in the list"} · ${h.dept}`, h.count, fill(w.head, { name: h.name, dept: h.dept, count: h.count, days, jobs: [...h.who.slice(0, 8).map((x) => `• ${x.name}: ${plural(x.count, "job")}, oldest ${plural(x.oldest, "day")} (${x.system})`), ...(h.who.length > 8 ? [`… and ${h.who.length - 8} more`] : [])].join("\n") }), `${plural(h.count, "job")} late by ${plural(days, "day")} or more in their systems`, HOD(h.name)))}</Cards> : <Note>No job is that late.</Note>}</Panel>
         <Panel t={t} title={`To the doers · ${doers.length}`}>{doers.length ? <Cards>{doers.map((d) => card(d.name, d.name, d.count, fill(w.doer, { doer: d.name, count: d.count, jobs: [...d.jobs.map(line), ...(d.count > d.jobs.length ? [`… and ${d.count - d.jobs.length} more`] : [])].join("\n") }), `${plural(d.count, "late job")} · ${d.depts.join(", ")}`))}</Cards> : <Note>No jobs are late. There is nobody to remind today.</Note>}</Panel>
@@ -406,7 +406,7 @@ function Doers() {
     {!isAdmin ? <AdminOnly what="Names come from the FMS sheets. Employee IDs and WhatsApp numbers can be seen and added by the Admin." /> : people.error && <Failed call={people} />}
     <Wait call={call}>{(data) => {
       const keep = (r) => has(q, r.name) && (!missing || !personOf(r.id).phone), doers = rowsOf(data, "doer", { dept: view.dept }).filter((r) => r.doer).map((r) => ({ ...r, id: r.name })).filter(keep).sort((a, b) => a.name.localeCompare(b.name));
-      const m = new Map(); for (const s of data.info) if (s.hod && (!view.dept || s.dept === view.dept)) { const k = keyOf(s.hod), r = m.get(k) || m.set(k, { key: k, id: HOD(s.hod), name: s.hod, depts: new Set(), systems: new Set() }).get(k); r.depts.add(s.dept); r.systems.add(s.name); }
+      const m = new Map(); for (const s of data.info) if (s.hod && inDept(data, s, view.dept)) { const k = keyOf(s.hod), r = m.get(k) || m.set(k, { key: k, id: HOD(s.hod), name: s.hod, depts: new Set(), systems: new Set() }).get(k); r.depts.add(s.dept); r.systems.add(s.name); }
       const heads = [...m.values()].filter(keep).sort((a, b) => a.name.localeCompare(b.name)), dept = { key: "dept", label: "Department", value: (r) => listed(r.depts), show: (r) => <div style={{ maxWidth: 220, whiteSpace: "normal" }}>{listed(r.depts)}</div> }, systems = { key: "systems", label: "Systems they work in", value: (r) => listed(r.systems), show: (r) => <div style={{ minWidth: 160, maxWidth: 320, whiteSpace: "normal" }}>{listed(r.systems)}</div> };
       return <>
         <Panel t={t} title={`HOD · ${heads.length}`}><Table limit={20} label="HOD" rows={heads} empty="Nobody matches." cols={[nameCol("HOD"), ...extra, dept, { ...systems, label: "Systems" }]} /></Panel>
@@ -434,7 +434,7 @@ function Ask() {
   const { t, ui: { Panel }, onAsk } = useContext(Fms), call = usePeriod(), [q, setQ] = useState("");
   const examples = useMemo(() => {
     if (!call.data) return [];
-    const sys = rowsOf(call.data, "system").sort((a, b) => b.line[4] - a.line[4])[0], doer = rowsOf(call.data, "doer").filter((r) => r.doer).sort((a, b) => b.line[4] - a.line[4])[0], dept = rowsOf(call.data, "dept").sort(lowest).find((r) => r.score != null);
+    const sys = rowsOf(call.data, "system").sort((a, b) => b.line[4] - a.line[4])[0], doer = rowsOf(call.data, "doer").filter((r) => r.doer).sort((a, b) => b.line[4] - a.line[4])[0], dept = rowsOf(call.data, "dept").sort(lowest).find((r) => r.score != null && !r.byPeople);
     return ["Which FMS has the most late work?", "Which doers have the most late FMS work?", "Where is FMS work stuck?", sys && `Late work in ${sys.name}`, doer && `FMS late work of ${doer.name}`, dept && `FMS score of ${dept.name} department`, "Which FMS has the lowest score?", "FMS work due today", sys && `How many stages are in ${sys.name}?`].filter(Boolean);
   }, [call.data]);
   const ask = (text) => { if (text.trim()) { onAsk(text.trim()); setQ(""); } };
@@ -458,7 +458,7 @@ function Check() {
   return <>
     <Bar period={false} depts={deptsOf(call.data)}><Pick label="Result" value={only} onPick={setOnly} options={[["", "All"], ["Same", "Same"], ["Differs", "Differs"], ["No own score", "No own score"]]} /></Bar>
     <Wait call={call}>{(data) => {
-      const list = data.info.filter((s) => s.has && (!view.dept || s.dept === view.dept)).map((s) => ({ ...s, key: s.id })), count = (r) => list.filter((s) => result(s) === r).length, rows = list.filter((s) => !only || result(s) === only).sort((a, b) => "DNS".indexOf(result(a)[0]) - "DNS".indexOf(result(b)[0]) || a.name.localeCompare(b.name));
+      const list = data.info.filter((s) => s.has && inDept(data, s, view.dept)).map((s) => ({ ...s, key: s.id })), count = (r) => list.filter((s) => result(s) === r).length, rows = list.filter((s) => !only || result(s) === only).sort((a, b) => "DNS".indexOf(result(a)[0]) - "DNS".indexOf(result(b)[0]) || a.name.localeCompare(b.name));
       const pair = (k, label) => ({ key: k, label, num: true, value: (s) => (s.check ? s.check.own[k] : null), show: (s) => { const a = s.check?.own[k], b = s.check?.mine[k]; return !s.check ? "–" : a === b ? a.toLocaleString("en-IN") : <span style={{ color: tone.Poor.fg, fontWeight: 600 }}>{a.toLocaleString("en-IN")} / {b.toLocaleString("en-IN")}</span>; } });
       return <Panel t={t} title="Do the sheets' own scores say the same?">
         <Note style={{ marginBottom: 12 }}>The score tab in the sheet itself against the count of this dashboard, for the same days. <b>{count("Same")} the same, {count("Differs")} differ, {count("No own score")} without an own score.</b> Where two numbers stand together, the first is the sheet's and the second is ours. Nothing is changed in the sheet.</Note>
