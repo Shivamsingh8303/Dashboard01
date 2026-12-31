@@ -101,7 +101,7 @@ test("a sheet that cannot be read keeps its last good numbers and says why", asy
   db.docs.set("sheetA", { _id: "sheetA", jobs: Buffer.from(Int32Array.from([1, 2]).buffer), work: Buffer.alloc(0), stages: [], doers: [], own: null, readAt: 5, triedAt: 5 });
   const refuse = async () => { throw Object.assign(new Error("no"), { code: 403 }); };
   const store = createFmsStore({ getSystems: async () => [{ id: "sheetA", name: "A", department: "QC" }, { id: "sheetA", name: "A again", department: "MIS" }, { id: null, name: "Link only" }], getSheets: () => ({ spreadsheets: { get: refuse, values: { get: refuse, batchGet: refuse } } }), collection: () => db, gap: 0, log: quiet });
-  assert.equal(store.wake(), true);
+  assert.equal(store.wake(), true); assert.ok(store.status().reading);
   await store.refresh();
   const [a, twice, link] = await store.list();
   assert.deepEqual([[...a.jobs], a.readAt], [[1, 2], 5]);

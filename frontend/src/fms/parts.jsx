@@ -72,7 +72,7 @@ function Reading() {
   return (
     <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
       <button className="lk-hover" onClick={read} disabled={!!s?.reading} style={{ ...button(t), cursor: s?.reading ? "wait" : "pointer" }}><Spin busy={!!s?.reading}><RefreshCw size={15} /></Spin> {s?.reading ? "Reading sheets…" : "Read sheets now"}</button>
-      <span role="status" style={{ fontSize: 12.5, color: t.sub }}>{s?.reading ? `${s.reading.done} of ${s.reading.total}` : pressed || (s?.readAt ? `Sheets read ${ago(s.readAt)}` : "")}</span>
+      <span role="status" style={{ fontSize: 12.5, color: t.sub }}>{s?.reading ? (s.reading.total ? `${s.reading.done} of ${s.reading.total}` : "Starting…") : pressed || (s?.readAt ? `Sheets read ${ago(s.readAt)}` : "")}</span>
     </span>
   );
 }

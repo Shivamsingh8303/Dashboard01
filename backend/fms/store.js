@@ -57,7 +57,7 @@ export function createFmsStore({ getSystems, getSheets, collection, now = Date.n
 
   return {
     refresh, load,
-    status: () => ({ reading: progress && { ...progress }, readAt: finished ? new Date(finished).toISOString() : null }),
+    status: () => ({ reading: running && { done: 0, total: 0, ...progress }, readAt: finished ? new Date(finished).toISOString() : null }),
     // Starts reading in the background when the numbers are old. `press`: somebody pressed the button.
     wake(press) { const t = now(); if (!running && t - finished > (press ? AGAIN : FRESH) && t - asked > 60_000) { asked = t; refresh(); return true; } return !!running; },
     // Every rolled-out system with its data; the ones that give no numbers too.
