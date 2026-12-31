@@ -182,12 +182,9 @@ export function createFunctions(store, screenFilters, now = todayIST()) {
     if (a.status) f.status = [pick(a.status, STATUSES)];
     const period = a.period || (a.from ? "custom" : "");
     if (period) [f.start, f.end] = periodRange(pick(period, PERIODS), a.from, a.to, now);
-    let rows = filterRows(all, f);
+    let rows = filterRows(all, { ...f, today: now });
     if (f.employee) rows = rows.filter((r) => r.name === f.employee);
     const meta = { source: sourcePage, period: describePeriod(f.start, f.end), filters: describeFilters(f) };
-    let maxDate = null;
-    for (const r of rows) if (!isNaN(r.date) && r.date.getFullYear() <= now.getFullYear() + 10 && (!maxDate || r.date > maxDate)) maxDate = r.date; // skips mistyped years
-    if (maxDate && maxDate > now) meta.note = `Includes work scheduled after today, up to ${fmtDate(maxDate)}`;
     return { rows, f, meta };
   }
 
@@ -230,7 +227,7 @@ export function createFunctions(store, screenFilters, now = todayIST()) {
       const base = { department: a.department, employee: a.employee, status: a.status };
       const A = select({ ...base, period: a.periodA, from: a.fromA, to: a.toA }, "Employee Performance");
       const B = select({ ...base, period: a.periodB, from: a.fromB, to: a.toB }, "Employee Performance");
-      const meta = { source: "Dashboard scores", period: `${A.meta.period} vs ${B.meta.period}`, filters: B.meta.filters, ...(A.meta.note || B.meta.note ? { note: B.meta.note || A.meta.note } : {}) };
+      const meta = { source: "Dashboard scores", period: `${A.meta.period} vs ${B.meta.period}`, filters: B.meta.filters };
       if (!A.rows.length || !B.rows.length) return { noData: true, missing: [!A.rows.length && A.meta.period, !B.rows.length && B.meta.period].filter(Boolean), meta };
       const x = totals(A.rows), y = totals(B.rows);
       const change = {};
@@ -269,13 +266,11 @@ export function createFunctions(store, screenFilters, now = todayIST()) {
           .filter((m) => m.activities || m.score) // a month with no planned work has no score
           .map((m) => ({ period: m.month, score: m.score, completed: nf(m.activities), completionRate: pct(m.completion) }))
         : yearlyFrom(sel.rows).filter((y) => dated || Number(y.year) <= now.getFullYear()).filter((y) => y.activities || y.score).map((y) => ({ period: y.year, score: y.score, completed: nf(y.activities), completionRate: pct(y.productivity) }));
-      if (!dated && sel.meta.note) sel.meta.note = `The current ${by} includes work planned until the ${by} ends`; // later periods were left out above
       return done(sel, { scoreMeaning: WEIGHTED, by, rows: list.slice(-config.maxRows) });
     },
     searchRecords(a) {
       const sel = select(a, "Daily records");
-      let rows = sel.rows.filter((r) => !isNaN(r.date) && r.date.getFullYear() <= now.getFullYear() + 10 && (a.period || a.from || sel.f.end || r.date <= now));
-      if (!a.period && !a.from && !sel.f.end) delete sel.meta.note; // later days were left out above
+      let rows = sel.rows.filter((r) => !isNaN(r.date) && r.date.getFullYear() > 2000);
       if (a.onlyPending) rows = rows.filter((r) => r.pending > 0);
       const list = [...rows].sort((x, y) => y.date - x.date).slice(0, limitOf(a.limit, 10));
       return done({ ...sel, rows: list }, {

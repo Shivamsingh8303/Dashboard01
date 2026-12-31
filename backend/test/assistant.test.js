@@ -39,7 +39,7 @@ test("functions calculate and use the screen filter", () => {
   assert.equal(run()("getEmployeeScore", { employee: "Amit Patel", period: "today" }).score, -70);
   const r = run({ start: "26/12/2026", end: "26/12/2026" })("getKpiSummary", {});
   assert.equal(r.planned, "20"); assert.equal(r.meta.period, "26/12/2026");
-  assert.match(run()("getKpiSummary", {}).meta.note, /05\/01\/2027/);
+  assert.equal(run()("getKpiSummary", {}).planned, "30"); // not the 5 planned for 05/01/2027
   assert.equal(run()("comparePeriods", { periodA: "last_month", periodB: "today", department: "MIS" }).changeFromAToB.score.points, -20);
 });
 test("ranking, no data, bad input", () => {
@@ -50,9 +50,9 @@ test("ranking, no data, bad input", () => {
   assert.ok(run()("getEmployeeScore", { employee: "Zzzzzz" }).notFound);
   assert.ok(run()("constructor", {}).error);
 });
-test("a mistyped date never reaches the note", () => {
+test("a mistyped date is not counted", () => {
   const bad = { ...store, rows: [...rows, normalizeRow({ ...rows[0], date: "45747" })] };
-  assert.match(createFunctions(bad, cleanFilters({}), now)("getKpiSummary", {}).meta.note, /05\/01\/2027$/);
+  assert.equal(createFunctions(bad, cleanFilters({}), now)("getKpiSummary", {}).planned, "30");
 });
 test("quick questions are strict", () => {
   assert.equal(parseQuick("Today's summary").args.period, "today");
@@ -61,7 +61,7 @@ test("quick questions are strict", () => {
   assert.equal(parseQuick("આજે કેટલા કામ બાકી છે?").fn, "getPendingItems");
   assert.equal(parseQuick("आज कितना काम बाकी है?").fn, "getPendingItems");
   for (const q of ["pending of MIS", "why is pending high", "best fabric dye", "pending last month"]) assert.equal(parseQuick(q), null, q);
-  assert.match(quickAnswer("Total pending", run()).text, /13/);
+  assert.match(quickAnswer("Total pending", run()).text, /: 8\./);
 });
 test("model choice and limiter", () => {
   assert.equal(pickModel("QC ka score kyun kam hai"), config.models.deep);

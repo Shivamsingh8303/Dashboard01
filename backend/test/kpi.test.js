@@ -25,3 +25,10 @@ test("filters and totals", () => {
   assert.equal(aggregateEmployees(rows)[0].score, -37.5);
   assert.deepEqual([kpiTotals(rows).planned, kpiTotals(rows).avg], [6, "-10.00"]);
 });
+test("work of a coming date is not pending and not in the score", () => {
+  const rows = [["30/12/2026", 4, 4], ["31/12/2026", 2, 1], ["01/01/2027", 9, 0], ["", 1, 1]].map(([date, planned, onTime]) => normalizeRow({ date, name: "A", dept: "MDO", planned, actual: onTime, onTime, late: 0, pending: planned - onTime, active: "Active" }));
+  const at = (d, o) => { const k = kpiTotals(filterRows(rows, { today: d, ...o })); return [k.planned, k.pending]; };
+  assert.deepEqual(at(new Date(2026, 11, 31, 9)), [7, 1]); // today counts
+  assert.deepEqual(at(new Date(2026, 11, 31, 9), { end: new Date(2027, 0, 31) }), [6, 1]); // also when the chosen dates go beyond today
+  assert.deepEqual(at(new Date(2027, 0, 1)), [16, 10]);
+});

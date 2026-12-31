@@ -1128,9 +1128,10 @@ export default function App() {
     else { setAdminMsg(r.error || "Delete failed"); setAdminBusy(false); }
   };
 
+  const dayKey = new Date(nowTick).toDateString(); // counted again when a new day starts
   const filtered = useMemo(
     () => filterRows(rows, { dept: fDept, status: fStatus, score: fScore, scoreMin, scoreMax, start: dateRange.start, end: dateRange.end, search }),
-    [rows, fDept, fStatus, fScore, scoreMin, scoreMax, dateRange, search]
+    [rows, fDept, fStatus, fScore, scoreMin, scoreMax, dateRange, search, dayKey]
   );
 
   // Per-person aggregation (rows are daily records) for table + leaderboard
@@ -1143,13 +1144,13 @@ export default function App() {
   // The dates of the opened doer's rows: the report then covers exactly the days of the table.
   const doerDates = useMemo(() => {
     if (!openDoer) return {};
+    const day = (d) => (d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : undefined);
     let a = null, b = null;
     for (const r of filtered) if (r.name === openDoer) {
-      if (!(r.date instanceof Date) || isNaN(r.date)) return {}; // some rows have no date in the sheet: then all days
+      if (!(r.date instanceof Date) || isNaN(r.date)) return { to: day(new Date()) }; // some rows have no date in the sheet: then all days up to today
       if (!a || r.date < a) a = r.date;
       if (!b || r.date > b) b = r.date;
     }
-    const day = (d) => (d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : undefined);
     return { from: day(a), to: day(b) };
   }, [filtered, openDoer]);
 
@@ -2063,7 +2064,7 @@ ${motionCss(t)}`}</style>
               {(NAV.find((n) => n.id === tab) || {}).label}
             </h1>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: t.sub }}>
-              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {kpis.records ? fmt(kpis.records) : 0} records in view
+              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {kpis.records ? fmt(kpis.records) : 0} records in view · work up to today
             </p>
             </div>
           </div>
