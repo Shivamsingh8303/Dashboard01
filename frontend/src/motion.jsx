@@ -533,11 +533,44 @@ export const motionCss = (t) => `
     .lk-sidebar.open .lk-nav-item{animation:lkSlideIn var(--lk-slow) var(--lk-ease) calc(60ms + var(--i,0)*25ms) backwards}
     .lk-drawer-close{display:grid;place-items:center;position:absolute;top:6px;right:6px;width:38px;height:38px;border:none;border-radius:10px;background:${t.hover};color:${t.text};cursor:pointer;z-index:1}
   }
-  @media(max-width:640px){
+  .lk-filter-toggle{border:none;background:none;padding:0;cursor:default}
+  .lk-filter-arrow,.lk-dept-sub{display:none}
+  /* phones, upright or on their side */
+  @media(max-width:640px),(max-width:950px) and (max-height:500px){
     .lk-page{gap:14px}
-    /* filters and cards sit two in a row, so the page starts higher up */
-    .lk-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-    .lk-filters>span{grid-column:1/-1}
+    /* the page itself comes first: filters wait behind one button, the request card and the AI notes follow the table */
+    .lk-filters{display:grid!important;width:100%;gap:8px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    .lk-filters:not(.open)>*:not(.lk-filter-toggle):not(.lk-clear){display:none!important}
+    .lk-filters>.lk-filter-toggle{grid-column:1/-1;justify-content:center;min-height:44px;border:1px solid ${t.border};border-radius:22px;background:${t.card};color:${t.text}!important;cursor:pointer}
+    .lk-filters>.lk-clear{grid-column:1/-1}
+    .lk-filter-arrow{display:block;transition:transform var(--lk-base) var(--lk-move)}
+    .lk-filters.open .lk-filter-arrow{transform:rotate(180deg)}
+    .lk-main>.lk-deck~.lk-deck,.lk-main>.lk-panel{order:1}
+    .lk-deck-bar{padding:8px 12px}
+    .lk-deck-icon{width:40px;height:40px;border-radius:12px}
+    /* tables: edge to edge, the name stays in view while the numbers slide, the department sits under the name */
+    .lk-page .lk-scroll{padding:0!important}
+    .lk-page .lk-panel-body>.lk-scroll{max-width:none}
+    .lk-long{display:none}
+    .lk-named>tbody>tr>td:nth-child(2){position:sticky;left:0;z-index:1;background:${t.card}}
+    .lk-named>thead>tr>th:nth-child(2){left:0;z-index:21!important}
+    .lk-persons>*>tr>:nth-child(3){display:none}
+    .lk-dept-sub{display:block;margin-top:1px;font-size:11.5px;font-weight:400;color:${t.sub}}
+    /* finger-sized */
+    .lk-doer{display:inline-block;padding:11px 0;margin:-11px 0;min-width:44px}
+    .lk-main button,.lk-main select,.lk-main input:not([type=checkbox]):not([type=radio]),.lk-notification-pop button,.lk-chat button{min-height:40px}
+    .lk-main select,.lk-main input,.lk-main textarea,.lk-filters select,.lk-filters input{font-size:16px!important}
+    .lk-chat header button{min-width:40px!important}
+    .lk-header-actions>button,.lk-header-actions>div>button,.lk-mobtog{min-width:40px!important;min-height:40px!important;justify-content:center;place-items:center}
+    .lk-bell{display:grid}
+    /* dates: the box stays inside the screen (a blur on the title bar would hold it lower) */
+    .lk-titlebar{backdrop-filter:none!important}
+    .lk-titlebar:has(.lk-daterange-pop){z-index:51!important} /* above the top bar and the chat button */
+    .lk-date-button,.lk-multiselect>button{min-height:44px}
+    .lk-daterange-pop>div{flex-shrink:0}
+    .lk-daterange-pop button{min-height:36px;font-size:13px!important}
+    .lk-calendar button[aria-label]{min-width:40px}
+    .lk-date-actions button{min-height:44px}
     .lk-filters>select{min-height:44px}
     .lk-date-button{overflow:hidden}
     .lk-multiselect+.lk-multiselect .lk-multiselect-menu{left:auto!important;right:0!important}
