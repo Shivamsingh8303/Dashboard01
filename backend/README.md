@@ -87,3 +87,9 @@ For production, hash them with bcrypt.
 - Only spreadsheets of the "System Details" list, and only tabs with Planned, Actual and Status. The owner must share the sheet as Editor with the Google account of the sheet sync.
 - Cells with a formula, Actual, Task ID, Timestamp and Time Delay cannot be changed. In a checklist, setting Status fills Actual with the current time. A row that changed meanwhile is refused.
 - Every change is saved in the `workLog` collection: who, when, which cell, old and new value.
+
+## Sheet sync every 30 minutes
+
+- The Windows task "Dashboard sheet sync (30 min)" on the office PC runs `node sync.cjs`. The output of the last run is in `backend/sync-last.log`; every run that finished is in `sync_logs`.
+- When the sheet has not changed, nothing is written (`unchanged: true`). `changedAt` is the time of the last real change.
+- The server also has `SYNC_INTERVAL_HOURS` (default 3), but a server that sleeps or restarts does not reach it.

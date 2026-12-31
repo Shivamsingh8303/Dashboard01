@@ -5,6 +5,7 @@
 //   1. env GOOGLE_CREDENTIALS_JSON  (the whole service-account JSON as text)
 //   2. /etc/secrets/credentials.json (Render "Secret File")
 //   3. backend/credentials.json      (local PC)
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -58,11 +59,11 @@ async function loadDoerLinks(sheets) {
 /**
  * Read the sheet and replace autoscore.scoring.
  * @param {import("mongodb").MongoClient} client  connected client
- * @param {{dryRun?: boolean, log?: (msg: string) => void}} opts
+ * Nothing is written when the sheet has not changed since the last sync.
+ * @param {{dryRun?: boolean, log?: (msg: string) => void, sheets?: object}} opts
  */
-export async function syncSheetToMongo(client, { dryRun = false, log = console.log } = {}) {
+export async function syncSheetToMongo(client, { dryRun = false, log = console.log, sheets = google.sheets({ version: "v4", auth: googleAuth() }) } = {}) {
   const t0 = Date.now();
-  const sheets = google.sheets({ version: "v4", auth: googleAuth() });
 
   const res = await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: RANGE });
   const rows = res.data.values || [];
@@ -99,20 +100,38 @@ export async function syncSheetToMongo(client, { dryRun = false, log = console.l
   if (!docs.length) throw new Error("0 rows to sync - aborting so the existing data is not wiped.");
   if (dryRun) return { ...stats, dryRun: true, ms: Date.now() - t0 };
 
-  // Load into a temp collection, then swap it in, so the dashboard never sees half the data.
-  const db = client.db(DB_NAME);
-  const tmp = db.collection(`${COL}_tmp`);
-  await tmp.drop().catch(() => {});
-  const BATCH = 1000;
-  for (let i = 0; i < docs.length; i += BATCH) {
-    await tmp.insertMany(docs.slice(i, i + BATCH), { ordered: false });
-    if ((i / BATCH) % 10 === 0) log(`Inserted ${Math.min(i + BATCH, docs.length)} / ${docs.length}`);
+  const db = client.db(DB_NAME), logs = db.collection("sync_logs"), source = "sheet->scoring";
+  const sum = crypto.createHash("sha256");
+  for (const d of docs) sum.update(JSON.stringify(d));
+  const hash = sum.digest("hex");
+  const [prev, stored] = await Promise.all([logs.find({ source }).sort({ finishedAt: -1 }).limit(1).next(), db.collection(COL).countDocuments()]);
+  const finish = async (more) => {
+    const finishedAt = new Date().toISOString(), out = { ...stats, ms: Date.now() - t0, finishedAt, changedAt: finishedAt, hash, ...more };
+    await logs.insertOne({ ...out, source }).catch(() => {});
+    log(`Done in ${Math.round(out.ms / 1000)}s`);
+    return out;
+  };
+  if (prev?.hash === hash && stored === docs.length) {
+    log("The sheet has not changed since the last sync. Nothing to write.");
+    return finish({ unchanged: true, changedAt: prev.changedAt });
   }
-  await tmp.createIndex({ "ACTIVE / NOT ACTIVE": 1 });
-  await tmp.rename(COL, { dropTarget: true });
 
-  const out = { ...stats, ms: Date.now() - t0, finishedAt: new Date().toISOString() };
-  await db.collection("sync_logs").insertOne({ ...out, source: "sheet->scoring" }).catch(() => {});
-  log(`Done in ${Math.round(out.ms / 1000)}s`);
-  return out;
+  // Load into a temp collection, then swap it in, so the dashboard never sees half the data.
+  // Every run has its own one: the server and the office PC may sync at the same time.
+  const old = (await db.listCollections({ name: /^scoring_tmp/ }, { nameOnly: true }).toArray()).map((c) => c.name).filter((n) => !(Number(n.split("_")[2]) > t0 - 3600_000));
+  for (const n of old) await db.collection(n).drop().catch(() => {}); // left by a run that was stopped
+  const tmp = db.collection(`${COL}_tmp_${t0}_${crypto.randomBytes(3).toString("hex")}`);
+  const BATCH = 1000;
+  try {
+    for (let i = 0; i < docs.length; i += BATCH) {
+      await tmp.insertMany(docs.slice(i, i + BATCH), { ordered: false });
+      if ((i / BATCH) % 10 === 0) log(`Inserted ${Math.min(i + BATCH, docs.length)} / ${docs.length}`);
+    }
+    await tmp.createIndex({ "ACTIVE / NOT ACTIVE": 1 });
+    await tmp.rename(COL, { dropTarget: true });
+  } catch (e) {
+    await tmp.drop().catch(() => {});
+    throw e;
+  }
+  return finish();
 }

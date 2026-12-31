@@ -49,13 +49,13 @@ export function createStore(getDb, collectionName, readRows = readScoreRows) {
       db.collection(collectionName).estimatedDocumentCount(),
       db.collection("sync_logs").find({ source: "sheet->scoring" }).sort({ finishedAt: -1 }).limit(1).next(),
     ]);
-    return { version: `${info?.info?.uuid ?? ""}-${count}-${sync?.finishedAt ?? ""}`, syncedAt: sync?.finishedAt };
+    return { version: `${info?.info?.uuid ?? ""}-${count}-${sync?.changedAt ?? sync?.finishedAt ?? ""}`, syncedAt: sync?.finishedAt };
   }
 
   async function load() {
     const t0 = performance.now();
     const { version, syncedAt } = await readVersion(); // read first: a sync finishing mid-load is picked up next time
-    if (state?.version.startsWith(`${version}@`) && Date.now() - state.loadedAt < config.maxAgeMs) return;
+    if (state?.version.startsWith(`${version}@`) && Date.now() - state.loadedAt < config.maxAgeMs) { state.asOf = syncedAt || state.asOf; return; } // checked again, nothing new
     const loadedAt = Date.now(), fullVersion = `${version}@${loadedAt}`;
     const packers = [packer(zlib.createBrotliCompress({ params: { [BROTLI_PARAM_QUALITY]: 5 } })), packer(zlib.createGzip())];
     const rows = [], compact = compactor();
