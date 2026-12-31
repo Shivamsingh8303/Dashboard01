@@ -2329,14 +2329,18 @@ ${motionCss(t)}`}</style>
                     )}
                     {visibleRows.map((r, i) => (
                       <Fragment key={r.id}>
-                      <tr className="lk-row" style={{ borderTop: `1px solid ${t.border}`, cursor: "pointer" }}
-                        tabIndex={0} aria-expanded={openDoer === r.name} title="Show the work sheet by sheet"
-                        onClick={() => setOpenDoer(openDoer === r.name ? null : r.name)}
-                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenDoer(openDoer === r.name ? null : r.name); } }}
+                      <tr className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
                         onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                         onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                        <td style={{ padding: "10px 12px", color: t.sub, fontWeight: 600 }}>{r.score == null ? "–" : i + 1}</td>
-                        <td style={{ padding: "10px 12px", fontWeight: 600 }}><span aria-hidden="true" style={{ display: "inline-block", marginRight: 6, color: t.sub, fontSize: 11, transition: "transform var(--lk-base) var(--lk-move)", transform: openDoer === r.name ? "rotate(90deg)" : "none" }}>▶</span>{r.name}</td>
+                        {/* rank: the report on this page; name: the doer's own Google Sheet */}
+                        <td style={{ padding: 0 }}>
+                          <button className="lk-hover" onClick={() => setOpenDoer(openDoer === r.name ? null : r.name)} aria-expanded={openDoer === r.name}
+                            aria-label={`Rank ${r.score == null ? "none" : i + 1}: show the work of ${r.name}`} title="Show the work sheet by sheet"
+                            style={{ width: "100%", minHeight: 40, padding: "10px 12px", border: "none", background: "transparent", color: t.primary, font: "inherit", fontWeight: 600, textAlign: "left", whiteSpace: "nowrap", cursor: "pointer" }}>
+                            <span aria-hidden="true" style={{ display: "inline-block", marginRight: 6, color: t.sub, fontSize: 11, transition: "transform var(--lk-base) var(--lk-move)", transform: openDoer === r.name ? "rotate(90deg)" : "none" }}>▶</span>{r.score == null ? "–" : i + 1}
+                          </button>
+                        </td>
+                        <td style={{ padding: "10px 12px", fontWeight: 600 }}><DoerName name={r.name} link={r.link} /></td>
                         <td style={{ padding: "10px 12px", color: t.sub }}>{r.dept}</td>
                         <td style={{
                           padding: "10px 12px", textAlign: "right", fontWeight: 600,
