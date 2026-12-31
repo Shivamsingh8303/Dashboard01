@@ -148,7 +148,7 @@ export function Score({ value, count = false }) {
     if (calm() || was.stamp === stamp || was.value == null || value == null || Number(was.value) === Number(value)) return;
     setFlash((f) => ({ up: Number(value) > Number(was.value), n: (f?.n || 0) + 1 }));
   }, [value, stamp]);
-  if (value == null) return "—";
+  if (value == null) return <span title="No planned work, so no score">–</span>;
   return (
     <span className="lk-score" style={count ? { minWidth: widthOf(String(value)) } : undefined}>
       {flash && <i key={flash.n} className={flash.up ? "lk-flash up" : "lk-flash"} aria-hidden="true" onAnimationEnd={() => setFlash(null)} />}
