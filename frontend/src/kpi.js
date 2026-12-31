@@ -166,13 +166,15 @@ const normalizeRow = (x, i) => {
 
 
 // Rows left after the dashboard filters (department, status, dates, search, score band).
-function filterRows(rows, { dept = [], status = [], score = "", scoreMin = "", scoreMax = "", start = null, end = null, search = "" } = {}) {
+function filterRows(rows, { dept = [], status = [], score = "", scoreMin = "", scoreMax = "", start = null, end = null, search = "", today = new Date() } = {}) {
   const s = start ? new Date(start.getFullYear(), start.getMonth(), start.getDate()) : null;
   const e = end ? new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59) : null;
+  // Work planned for a coming date is not due yet: it is neither pending nor part of the score.
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   const deptSet = new Set(dept.map((d) => d.toUpperCase()));
   const base = rows.filter((r) => {
     const validDate = r.date instanceof Date && !isNaN(r.date);
-    return (!dept.length || deptSet.has(String(r.dept).toUpperCase())) &&
+    return !(validDate && r.date >= tomorrow) && (!dept.length || deptSet.has(String(r.dept).toUpperCase())) &&
       (!status.length || status.includes(r.active)) &&
       (!s || (validDate && r.date >= s)) && (!e || (validDate && r.date <= e)) &&
       (!search || r.name.toLowerCase().includes(search.toLowerCase()) ||

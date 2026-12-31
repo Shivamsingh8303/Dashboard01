@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import bsm from "../bsm-assistant/src/index.js";
 import { fmtDate } from "../kpi.js";
 import { todayIST } from "./functions.js";
+import { filterRows } from "../kpi.js";
 import { isWhy } from "./gemini.js";
 
 // Answers that hold no scores: company facts, greetings, help. They still work with the Scoring data connector off.
@@ -25,7 +26,8 @@ export function createScript(store) {
   let builtFor = "";
   const bot = bsm.createAssistant({
     // Same rows the dashboard shows. Inactive people are already left out there, so all of these count.
-    getScoringRows: () => store.get().rows.map((r) => ({
+    // Dates that have not come yet are left out, like on the dashboard.
+    getScoringRows: () => filterRows(store.get().rows, { today: todayIST() }).map((r) => ({
       name: r.name, dept: r.dept, date: isNaN(r.date) ? "" : fmtDate(r.date),
       planned: r.planned, done: r.actual, late: r.late, ontime: r.onTime, active: true,
     })),

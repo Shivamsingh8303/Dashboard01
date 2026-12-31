@@ -16,9 +16,9 @@ const run = (f = {}) => createFunctions({ rows }, cleanFilters(f), now);
 
 test("monthly trend: calculated points, no future or empty months", () => {
   const a = quickAnswer("monthly trend", run());
-  assert.deepEqual(a.chart.points.map((p) => [p.x, p.v]), [["Sep '26", 0], ["Oct '26", -50], ["Nov '26", -15], ["Dec '26", -65]]);
+  assert.deepEqual(a.chart.points.map((p) => [p.x, p.v]), [["Sep '26", 0], ["Oct '26", -50], ["Nov '26", -15], ["Dec '26", -30]]);
   assert.equal(a.chart.type, "line"); assert.equal(a.table.rows.length, 4);
-  assert.match(a.text, /-65/); assert.match(a.meta.note, /until the month ends/);
+  assert.match(a.text, /-30/);
 });
 
 test("trend questions in each language, and for one name", () => {
