@@ -205,8 +205,7 @@ export function createFunctions(store, screenFilters, now = todayIST()) {
       const k = kpiTotals(sel.rows);
       return done(sel, {
         totalEmployees: nf(k.total), activeEmployees: nf(k.active), planned: nf(k.planned), completed: nf(k.actual), pending: nf(k.pending),
-        completionRate: pct(k.completion), averageScore: +k.avg, averageScoreMeaning: "Average Score card: simple average of all row scores",
-        weightedScore: totals(sel.rows).score, weightedScoreMeaning: WEIGHTED,
+        completionRate: pct(k.completion), averageScore: +k.avg, averageScoreMeaning: `Average Score card: ${WEIGHTED}`,
       });
     },
     getDepartmentScore(a) {

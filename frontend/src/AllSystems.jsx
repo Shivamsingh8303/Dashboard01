@@ -63,7 +63,7 @@ export default function AllSystems({ t, api, loggedIn, onLogin, type, onType, on
           {TYPES.map(({ id, icon: Icon, hint }) => {
             const n = list.filter((s) => typesOf(s).includes(id)).length;
             return n > 0 && (
-              <button key={id} className="lk-hover lk-sys-type" onClick={() => onType(id)} style={{ display: "flex", alignItems: "center", gap: 14, padding: 18, borderRadius: 14, border: `1px solid ${t.border}`, background: t.card, color: t.text, cursor: "pointer", textAlign: "left" }}>
+              <button key={id} className="lk-hover lk-sys-type lk-tile" onClick={() => onType(id)} style={{ display: "flex", alignItems: "center", gap: 14, padding: 18, borderRadius: 14, border: `1px solid ${t.border}`, background: t.card, color: t.text, cursor: "pointer", textAlign: "left" }}>
                 <span style={{ ...badge, width: 50, height: 50 }}><Icon size={25} /></span>
                 <span>
                   <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>{id}</span>
@@ -82,7 +82,7 @@ export default function AllSystems({ t, api, loggedIn, onLogin, type, onType, on
                 {systems.map((s, i) => {
                   const Icon = TYPES.find((x) => x.id === (type || typesOf(s)[0])).icon, link = s.fileUrl, inside = /\/spreadsheets\/d\//.test(link || "");
                   return (
-                    <div key={`${s.name}-${i}`} style={{ display: "flex", border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
+                    <div key={`${s.name}-${i}`} className="lk-tile" style={{ display: "flex", border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
                       <a className="lk-sys" href={link || undefined} target="_blank" rel="noopener noreferrer" onClick={(e) => { if (inside) { e.preventDefault(); onOpen(s); } }} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: "11px 13px", color: t.text, textDecoration: "none" }}>
                         <span style={badge}><Icon size={19} /></span>
                         <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, overflowWrap: "anywhere" }}>

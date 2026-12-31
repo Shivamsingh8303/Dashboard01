@@ -36,15 +36,18 @@ export function Reveal({ open, ms = SPEED.fast, children }) {
 // Three bars that turn into a cross.
 export const MenuIcon = ({ open }) => <span className={open ? "lk-burger open" : "lk-burger"} aria-hidden="true"><i /><i /><i /></span>;
 
+const onScreen = (el) => { const r = el?.getBoundingClientRect(); return !!r && r.bottom > 0 && r.top < window.innerHeight; };
+
 // Counts up to a value such as "26,321", "-15.76" or "90.7%", and always ends on exactly that text.
+// Only numbers that can be seen are counted, so a long table stays smooth on a phone.
 export function CountUp({ value }) {
   const text = String(value), target = Number(text.replace(/[,%]/g, ""));
   const decimals = (text.split(".")[1] || "").replace(/\D/g, "").length;
   const [now, setNow] = useState(null); // null = show the real text
-  const from = useRef(0);
+  const from = useRef(0), box = useRef(null);
   useEffect(() => {
     const start = from.current;
-    if (!Number.isFinite(target) || calm() || start === target || document.hidden) { from.current = target || 0; setNow(null); return; }
+    if (!Number.isFinite(target) || calm() || start === target || document.hidden || !onScreen(box.current)) { from.current = target || 0; setNow(null); return; }
     let id, t0, drawn = 0;
     const step = (ts) => {
       t0 ??= ts;
@@ -57,8 +60,7 @@ export function CountUp({ value }) {
     const settle = setTimeout(() => { cancelAnimationFrame(id); from.current = target; setNow(null); }, SPEED.count + 500); // a paused tab never keeps a half-way number
     return () => { cancelAnimationFrame(id); clearTimeout(settle); };
   }, [target]);
-  if (now === null) return text;
-  return now.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + (text.endsWith("%") ? "%" : "");
+  return <span ref={box}>{now === null ? text : now.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + (text.endsWith("%") ? "%" : "")}</span>;
 }
 
 // The mark beside the open menu item. A new one is drawn in the new item, starting from where the old one stood.
@@ -137,9 +139,9 @@ export const DataStamp = createContext(null);
 // About as wide as the final number, so its box keeps still while it counts. A minus and a dot are half a digit wide.
 const widthOf = (text) => `${text.length - text.replace(/\d/g, "").length / 2}ch`;
 
-// A score that flashes green when new data raised it and red when it dropped. `count` also counts it up.
+// A score that counts up, and flashes green when new data raised it and red when it dropped.
 // Give it a key when its row can start showing somebody else.
-export function Score({ value, count = false }) {
+export function Score({ value }) {
   const stamp = useContext(DataStamp), last = useRef({ value, stamp });
   const [flash, setFlash] = useState(null); // { up, n }
   useEffect(() => {
@@ -150,11 +152,24 @@ export function Score({ value, count = false }) {
   }, [value, stamp]);
   if (value == null) return <span title="No planned work, so no score">–</span>;
   return (
-    <span className="lk-score" style={count ? { minWidth: widthOf(String(value)) } : undefined}>
+    <span className="lk-score" style={{ minWidth: widthOf(String(value)) }}>
       {flash && <i key={flash.n} className={flash.up ? "lk-flash up" : "lk-flash"} aria-hidden="true" onAnimationEnd={() => setFlash(null)} />}
-      {count ? <CountUp value={value} /> : value}
+      <CountUp value={value} />
     </span>
   );
+}
+
+// One page of the dashboard. While it is "fresh" its first rows come in one after another (.lk-fresh in motionCss):
+// from the moment it opens until what it loads is there. After that, sorting and filtering only slide the rows.
+export function Page({ children }) {
+  const box = useRef(null), [fresh, setFresh] = useState(true);
+  useEffect(() => {
+    if (!fresh) return;
+    let quiet = 0;
+    const id = setInterval(() => { quiet = box.current?.querySelector(".lk-bones") ? 0 : quiet + 1; if (quiet > 1) setFresh(false); }, 700);
+    return () => clearInterval(id);
+  }, [fresh]);
+  return <div ref={box} className={fresh ? "lk-page lk-fresh" : "lk-page"}>{children}</div>;
 }
 
 // Rows that slide to their new place when `order` changes (a new ranking, a sort, a filter); rows that are new fade in.
@@ -185,7 +200,7 @@ export class SlideRows extends Component {
   }
   render() {
     const { as: Tag = "tbody", children } = this.props;
-    return <Tag ref={this.box}>{children}</Tag>;
+    return <Tag ref={this.box} className={Tag === "div" ? "lk-ranks" : undefined}>{children}</Tag>;
   }
 }
 
@@ -284,7 +299,7 @@ export function Frame({ src, title, t }) {
     return () => clearTimeout(id);
   }, []);
   return (
-    <div style={{ position: "relative", width: "100%", height: "calc(100vh - 120px)", overflow: "hidden", borderRadius: 12, background: ready ? "#fff" : t.card, border: `1px solid ${t.border}` }}>
+    <div className="lk-enter" style={{ position: "relative", width: "100%", height: "calc(100vh - 120px)", overflow: "hidden", borderRadius: 12, background: ready ? "#fff" : t.card, border: `1px solid ${t.border}` }}>
       {!ready && (
         <div role="status" className="lk-frame-wait"><span className="lk-spinner" /> Opening {title}…</div>
       )}
@@ -399,10 +414,15 @@ export const motionCss = (t) => `
 
   .lk-page{display:flex;flex-direction:column;gap:20px;min-width:0}
   /* cards come in one after another: once when the dashboard opens, and on every change of tab */
-  .lk-main>.lk-deck,.lk-main>.lk-panel,.lk-page .lk-panel{animation:lkPage var(--lk-slow) var(--lk-ease) backwards}
+  .lk-main>.lk-deck,.lk-main>.lk-panel,.lk-page .lk-panel,.lk-page .lk-enter{animation:lkPage var(--lk-slow) var(--lk-ease) backwards}
   .lk-main>.lk-deck~.lk-deck,.lk-page .lk-panel:nth-child(2){animation-delay:60ms}
   .lk-main>.lk-panel,.lk-page>.lk-panel~.lk-chart-grid .lk-panel{animation-delay:120ms}
   .lk-page>.lk-panel~.lk-chart-grid .lk-panel:nth-child(2){animation-delay:180ms}
+
+  /* the same on every page: the first rows and tiles come in one after another (later ones are below the screen) */
+  .lk-fresh tbody>tr:nth-child(-n+14),.lk-fresh .lk-ranks>div,.lk-fresh .lk-tile{animation:lkRow var(--lk-slow) var(--lk-ease) calc(80ms + var(--n,0)*28ms) backwards}
+  @keyframes lkRow{from{opacity:0;transform:translateY(10px)}}
+  ${Array.from({ length: 13 }, (_, i) => `.lk-fresh tbody>tr:nth-child(${i + 2}),.lk-fresh .lk-ranks>div:nth-child(${i + 2}),.lk-fresh .lk-tile:nth-child(${i + 2}){--n:${i + 1}}`).join("")}
 
   /* small things that turn up beside others, and the days of another month */
   .lk-appear{animation:lkPopScale var(--lk-base) var(--lk-ease) backwards}

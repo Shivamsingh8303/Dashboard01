@@ -79,7 +79,7 @@ export function parseQuick(question) {
 const L = {
   en: {
     noData: (p) => `There is no data for ${p}.`,
-    summary: (r) => `${r.completed} of ${r.planned} planned activities are completed (${r.completionRate}), and ${r.pending} are pending.\n- Average Score (card): ${r.averageScore}\n- Weighted score: ${r.weightedScore}\n- Employees: ${r.totalEmployees}`,
+    summary: (r) => `${r.completed} of ${r.planned} planned activities are completed (${r.completionRate}), and ${r.pending} are pending.\n- Average Score (card): ${r.averageScore}\n- Employees: ${r.totalEmployees}`,
     pending: (r) => `Total pending activities: ${r.totalPending}.`, most: "Most pending:",
     rank: (r) => `${r.rows[0].name} has the ${r.order} score: ${r.rows[0].score}.`, none: "Nobody with planned work was found.",
     trend: (r) => `Weighted score for ${r.period}: ${r.score}.`, before: (r) => `For ${r.period} it was ${r.score}.`, best: "Best", worst: "Lowest",
@@ -87,7 +87,7 @@ const L = {
   },
   hi: {
     noData: (p) => `${p} के लिए कोई डेटा नहीं है।`,
-    summary: (r) => `${r.planned} में से ${r.completed} काम पूरे हुए (${r.completionRate}) और ${r.pending} बाकी हैं।\n- औसत स्कोर (कार्ड): ${r.averageScore}\n- वेटेड स्कोर: ${r.weightedScore}\n- कर्मचारी: ${r.totalEmployees}`,
+    summary: (r) => `${r.planned} में से ${r.completed} काम पूरे हुए (${r.completionRate}) और ${r.pending} बाकी हैं।\n- औसत स्कोर (कार्ड): ${r.averageScore}\n- कर्मचारी: ${r.totalEmployees}`,
     pending: (r) => `कुल ${r.totalPending} काम बाकी हैं।`, most: "सबसे ज्यादा बाकी:",
     rank: (r) => `${r.rows[0].name} का स्कोर सबसे ${r.order === "lowest" ? "कम" : "ज्यादा"} है: ${r.rows[0].score}।`, none: "प्लान किए गए काम वाला कोई रिकॉर्ड नहीं मिला।",
     trend: (r) => `${r.period} का वेटेड स्कोर ${r.score} है।`, before: (r) => `${r.period} में ${r.score} था।`, best: "सबसे अच्छा", worst: "सबसे कम",
@@ -95,7 +95,7 @@ const L = {
   },
   hing: {
     noData: (p) => `${p} ke liye koi data nahi hai.`,
-    summary: (r) => `${r.planned} me se ${r.completed} kaam pure hue (${r.completionRate}) aur ${r.pending} pending hain.\n- Average Score (card): ${r.averageScore}\n- Weighted score: ${r.weightedScore}\n- Employees: ${r.totalEmployees}`,
+    summary: (r) => `${r.planned} me se ${r.completed} kaam pure hue (${r.completionRate}) aur ${r.pending} pending hain.\n- Average Score (card): ${r.averageScore}\n- Employees: ${r.totalEmployees}`,
     pending: (r) => `Total ${r.totalPending} activities pending hain.`, most: "Sabse zyada pending:",
     rank: (r) => `${r.rows[0].name} ka score sabse ${r.order === "lowest" ? "kam" : "zyada"} hai: ${r.rows[0].score}.`, none: "Planned kaam wala koi record nahi mila.",
     trend: (r) => `${r.period} ka weighted score ${r.score} hai.`, before: (r) => `${r.period} me ${r.score} tha.`, best: "Sabse accha", worst: "Sabse kam",
@@ -103,7 +103,7 @@ const L = {
   },
   gu: {
     noData: (p) => `${p} માટે કોઈ ડેટા નથી.`,
-    summary: (r) => `${r.planned} માંથી ${r.completed} કામ પૂરાં થયાં (${r.completionRate}) અને ${r.pending} બાકી છે.\n- સરેરાશ સ્કોર (કાર્ડ): ${r.averageScore}\n- વેઇટેડ સ્કોર: ${r.weightedScore}\n- કર્મચારીઓ: ${r.totalEmployees}`,
+    summary: (r) => `${r.planned} માંથી ${r.completed} કામ પૂરાં થયાં (${r.completionRate}) અને ${r.pending} બાકી છે.\n- સરેરાશ સ્કોર (કાર્ડ): ${r.averageScore}\n- કર્મચારીઓ: ${r.totalEmployees}`,
     pending: (r) => `કુલ ${r.totalPending} કામ બાકી છે.`, most: "સૌથી વધુ બાકી:",
     rank: (r) => `${r.rows[0].name} નો સ્કોર સૌથી ${r.order === "lowest" ? "ઓછો" : "વધુ"} છે: ${r.rows[0].score}.`, none: "આયોજિત કામવાળો કોઈ રેકોર્ડ મળ્યો નથી.",
     trend: (r) => `${r.period} નો વેઇટેડ સ્કોર ${r.score} છે.`, before: (r) => `${r.period} માં ${r.score} હતો.`, best: "સૌથી સારો", worst: "સૌથી ઓછો",

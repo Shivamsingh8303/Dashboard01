@@ -25,7 +25,8 @@ FMS scores take a separate path: each FMS's "Data Feeder" tab -> IMPORTRANGE -> 
 
 - On time: Actual date <= Planned date. Late: Actual date after it. Pending: no Actual.
 - For a period or department, add up the activities first, then apply the formula once. Never average the scores.
-- Exception: the "Average Score" card is the simple average of row scores. Always say which one is meant.
+- The "Average Score" card uses this formula too. A simple average of the daily scores is wrong: every day without work would count as 0, the best score.
+- Work dated after today is not counted (`filterRows` in `kpi.js`): it is not due yet.
 - Nothing planned = no score, not 0.
 
 ## Sheets

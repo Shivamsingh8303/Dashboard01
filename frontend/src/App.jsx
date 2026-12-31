@@ -12,11 +12,10 @@ import { usePlace } from "./places";
 import { readSaved, save } from "./savedData";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
-import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, SmoothHeight, ButtonSpin, Confetti, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
+import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Page, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, SmoothHeight, ButtonSpin, Confetti, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, scoreOf, byScore, pad, fmtDate,
-  normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
-} from "./kpi";
+  normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals, latestScores, periodLabel } from "./kpi";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer, Cell
@@ -201,7 +200,7 @@ function KpiCard({ t, icon: Icon, label, value, valueColor, ragLabel, color }) {
         </div>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 9px" }}>
-        <div className="lk-kpi-val" style={{ fontSize: "clamp(20px, 5vw, 28px)", fontWeight: 700, color: valueColor || t.text, letterSpacing: "-.8px", lineHeight: 1.05, minWidth: 0 }}>{ragLabel ? <Score count value={value} /> : <CountUp value={value} />}</div>
+        <div className="lk-kpi-val" style={{ fontSize: "clamp(20px, 5vw, 28px)", fontWeight: 700, color: valueColor || t.text, letterSpacing: "-.8px", lineHeight: 1.05, minWidth: 0 }}>{ragLabel ? <Score value={value} /> : <CountUp value={value} />}</div>
         {ragLabel && (
           <span style={{
             padding: "2px 9px", borderRadius: 20, fontSize: 10.5, fontWeight: 700,
@@ -1205,9 +1204,9 @@ export default function App() {
     const keyFns = {
       doer: (r) => r.name,
       dept: (r) => r.dept,
-      week: (r) => `Week ${r.week || "?"}`,
-      month: (r) => r.monthYear || `${r.date.getFullYear()}-${pad(r.date.getMonth() + 1)}`,
-      year: (r) => r.year || String(r.date.getFullYear()),
+      week: (r) => periodLabel(r, "week"),
+      month: (r) => periodLabel(r, "month"),
+      year: (r) => periodLabel(r, "year"),
     };
     const keyFn = keyFns[scoringView] || keyFns.doer;
     const map = {};
@@ -1234,34 +1233,7 @@ export default function App() {
       p.rows.push(r);
       p.dept = r.dept;
     });
-    // Score for a set of rows using the Looker formula on their summed totals.
-    const periodScore = (rs) => {
-      if (!rs.length) return null;
-      let planned = 0, onTime = 0, late = 0;
-      rs.forEach((r) => { planned += r.planned; onTime += r.onTime; late += r.late; });
-      return scoreOf({ planned, onTime, late });
-    };
-    // Turn "MM/YYYY" into a sortable number YYYYMM (e.g. 09/2027 -> 202709).
-    const monthRank = (my) => {
-      const m = String(my).match(/^(\d{1,2})\/(\d{4})$/);
-      return m ? Number(m[2]) * 100 + Number(m[1]) : -1;
-    };
-    const isValidYear = (y) => /^\d{4}$/.test(String(y).trim());
-    const result = Object.values(byPerson).map((p) => {
-      // latest week (numeric)
-      const weeks = [...new Set(p.rows.map((r) => r.week).filter(Boolean))];
-      const latestWeek = weeks.sort((a, b) => Number(b) - Number(a))[0];
-      const weekly = latestWeek != null ? periodScore(p.rows.filter((r) => r.week === latestWeek)) : periodScore(p.rows);
-      // latest month — sort by YYYYMM, ignore malformed values
-      const months = [...new Set(p.rows.map((r) => r.monthYear).filter((m) => monthRank(m) > 0))];
-      const latestMonth = months.sort((a, b) => monthRank(b) - monthRank(a))[0];
-      const monthly = latestMonth ? periodScore(p.rows.filter((r) => r.monthYear === latestMonth)) : null;
-      // latest year — only real 4-digit years, fall back to the date's year
-      const years = [...new Set(p.rows.map((r) => isValidYear(r.year) ? r.year : String(r.date.getFullYear())).filter(isValidYear))];
-      const latestYear = years.sort((a, b) => Number(b) - Number(a))[0];
-      const yearly = latestYear ? periodScore(p.rows.filter((r) => (isValidYear(r.year) ? r.year : String(r.date.getFullYear())) === latestYear)) : null;
-      return { name: p.name, dept: p.dept, weekly, monthly, yearly };
-    });
+    const result = Object.values(byPerson).map((p) => ({ name: p.name, dept: p.dept, ...latestScores(p.rows) }));
     return result.sort((a, b) => byScore(a.yearly, b.yearly));
   }, [filtered]);
 
@@ -1308,7 +1280,7 @@ export default function App() {
     }
     if (top10[0]) out.push({ type: "good", text: `Best performer is ${top10[0].name} (${top10[0].dept}) with the highest score (${top10[0].score}).` });
     out.push({ type: kpis.completion >= 65 ? "good" : "warn", text: `Overall completion rate is ${kpis.completion}% across ${fmt(kpis.records)} activity records.` });
-    if (kpis.inactive) out.push({ type: "warn", text: `${kpis.inactive} employees are currently inactive — review recommended.` });
+    if (kpis.inactive) out.push({ type: "warn", text: `${kpis.inactive} employees are not marked Active in the sheet. Review recommended.` });
     return out;
   }, [deptAgg, top10, kpis]);
 
@@ -2168,7 +2140,7 @@ ${motionCss(t)}`}</style>
           </>}
 
           {/* TAB CONTENT */}
-          <div key={tab} className="lk-page">
+          <Page key={tab}>
           {tab === "systems" && (work && user.token
             ? <WorkPage t={t} api={api} system={work} onBack={place.back} onExpired={() => setUser(null)} />
             : <AllSystems t={t} api={api} loggedIn={!!user.token} onLogin={() => setUser(null)} type={place.type} onType={(type) => (type ? place.go({ tab, type }) : place.back())} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); if (!user.token) setUser(null); }} />)}
@@ -2211,7 +2183,7 @@ ${motionCss(t)}`}</style>
                           <td style={{
                             padding: "11px 12px", textAlign: "right", fontWeight: 600,
                             background: scoreBg(d.avg), color: scoreColor(d.avg)
-                          }}><Score count value={d.avg} /></td>
+                          }}><Score value={d.avg} /></td>
                           <td style={{
                             padding: "11px 12px", textAlign: "right",
                             background: pendingBg(d.pending, Math.max(...deptAgg.map(x => x.pending), 1))
@@ -2447,7 +2419,7 @@ ${motionCss(t)}`}</style>
                       <Th align="right">Activities Done</Th><Th align="right">Completion %</Th>
                       <Th align="right">Trend</Th>
                     </tr></thead>
-                    <tbody>
+                    <SlideRows order={MONTHLY.map((m) => m.key).join("|")}>
                       {MONTHLY.map((m, i) => {
                         const prev = i > 0 ? MONTHLY[i - 1].score : m.score;
                         const up = m.score >= prev, known = m.score != null && prev != null;
@@ -2474,7 +2446,7 @@ ${motionCss(t)}`}</style>
                           </tr>
                         );
                       })}
-                    </tbody>
+                    </SlideRows>
                   </table>
                 </div>
                 <div style={{
@@ -2498,7 +2470,7 @@ ${motionCss(t)}`}</style>
                       <Th align="right">Productivity %</Th><Th align="right">Activities Done</Th>
                       <Th align="right">YoY Growth</Th>
                     </tr></thead>
-                    <tbody>
+                    <SlideRows order={YEARLY.map((y) => y.year).join("|")}>
                       {YEARLY.map((y, i) => {
                         const prev = i > 0 ? YEARLY[i - 1].activities : y.activities;
                         const growth = prev ? +(((y.activities - prev) / prev) * 100).toFixed(1) : 0;
@@ -2529,7 +2501,7 @@ ${motionCss(t)}`}</style>
                           </tr>
                         );
                       })}
-                    </tbody>
+                    </SlideRows>
                   </table>
                 </div>
                 <div style={{
@@ -2647,7 +2619,7 @@ ${motionCss(t)}`}</style>
                     <span style={{
                       padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
                       background: scoreBg(r.score), color: scoreColor(r.score)
-                    }}><Score count value={r.score} /></span>
+                    }}><Score value={r.score} /></span>
                   </div>
                 ))}
                 </SlideRows>
@@ -2670,7 +2642,7 @@ ${motionCss(t)}`}</style>
                     <span style={{
                       padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
                       background: scoreBg(r.score), color: scoreColor(r.score)
-                    }}><Score count value={r.score} /></span>
+                    }}><Score value={r.score} /></span>
                   </div>
                 ))}
                 </SlideRows>
@@ -2866,7 +2838,7 @@ ${motionCss(t)}`}</style>
               )}</Reveal>
             </>
           )}
-          </div>
+          </Page>
           {user.token && <CorrectionPage key={user.token} t={t} apiUrl={API_URL} token={user.token} open={correction} onClose={() => setCorrection(false)} onExpired={() => setUser(null)} />}
           {/* AI assistant: sits above the back-to-top button */}
           <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.guest ? "" : user.fullName} user={user.username} raised={showTop}

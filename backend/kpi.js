@@ -227,14 +227,40 @@ function kpiTotals(rows) {
   const planned = rows.reduce((s, r) => s + r.planned, 0);
   const actual = rows.reduce((s, r) => s + r.actual, 0);
   const pending = rows.reduce((s, r) => s + r.pending, 0);
-  const avg = records ? rows.reduce((s, r) => s + r.score, 0) / records : 0;
+  // Work first, formula once: a simple average of the daily scores would count every day without work as a perfect 0.
+  const avg = calcScore(planned, rows.reduce((s, r) => s + r.onTime, 0), rows.reduce((s, r) => s + r.late, 0));
   return {
     total, active, inactive: total - active, records, planned, actual, pending,
     avg: avg.toFixed(2),
     completion: planned ? ((actual / planned) * 100).toFixed(1) : "0",
-    productivity: (50 + avg).toFixed(1),
-    efficiency: planned ? (((actual - pending) / planned) * 100).toFixed(1) : "0",
   };
+}
+
+// One person's score in the latest week, month and year of these rows, by the date of the work.
+// The week number alone is not enough: every year has a week 53.
+function latestScores(rows) {
+  const dated = rows.filter((r) => r.date instanceof Date && !isNaN(r.date));
+  if (!dated.length) return { weekly: null, monthly: null, yearly: null };
+  const last = dated.reduce((a, b) => (b.date > a.date ? b : a)), y = last.date.getFullYear(), m = last.date.getMonth();
+  const from = new Date(y, m, last.date.getDate() - 6);
+  const score = (test) => {
+    const s = { planned: 0, onTime: 0, late: 0 };
+    for (const r of dated) if (test(r)) { s.planned += r.planned; s.onTime += r.onTime; s.late += r.late; }
+    return scoreOf(s);
+  };
+  return {
+    weekly: score((r) => r.date >= from && r.week === last.week),
+    monthly: score((r) => r.date.getFullYear() === y && r.date.getMonth() === m),
+    yearly: score((r) => r.date.getFullYear() === y),
+  };
+}
+
+// The name of the week, month or year a row belongs to, for the "Scoring View" table.
+function periodLabel(r, by) {
+  const ok = r.date instanceof Date && !isNaN(r.date);
+  if (!ok) return "No date in the sheet";
+  const y = r.date.getFullYear(), m = pad(r.date.getMonth() + 1);
+  return by === "week" ? `Week ${r.week || "?"} · ${y}` : by === "month" ? `${m}/${y}` : String(y);
 }
 
 // Per-department totals, with the best and lowest scoring person of each.
@@ -264,5 +290,5 @@ function aggregateDepartments(rows, empAgg = aggregateEmployees(rows)) {
 
 export {
   MONTHS, SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, scoreOf, byScore, parseDate, pad, toKey, fmtDate,
-  normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals,
+  normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals, latestScores, periodLabel,
 };
