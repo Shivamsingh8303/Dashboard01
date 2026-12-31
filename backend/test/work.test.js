@@ -153,6 +153,7 @@ test("the name and the time of a step can be changed", async () => {
 
 test("a sheet that is not shared says whom to share it with", async () => {
   const { book, w } = setup(); book.fail = 403;
+  assert.equal(await w.shareAddress(me), "robot@x.test");
   await assert.rejects(w.openSystem(me, ID), says(/Editor with robot@x\.test/, { notShared: true }));
 });
 

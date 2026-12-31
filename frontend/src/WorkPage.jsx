@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, ExternalLink, Pencil, RefreshCw, Search, X } from "lucide-react";
 import { Bones, ButtonSpin, Reveal, Spin, Toast } from "./motion";
+import ShareAddress from "./ShareAddress";
 
 const VIEWS = [["due", "Due till today"], ["open", "All pending"], ["all", "Everything"]];
 const PAGE = 40, CHIPS = 7;
@@ -218,6 +219,7 @@ export default function WorkPage({ t, api, system, onBack, onExpired }) {
   const shell = (children) => <div className="fu lk-panel" style={{ padding: 0 }}><style>{css}</style>{head}<div className="fu-body">{children}</div><Toast text={note?.text || ""} bad={!!note?.bad} /></div>;
   if (problem) return shell(<>
     <p role="alert" style={{ margin: "0 0 16px", fontSize: 14, lineHeight: 1.6, overflowWrap: "anywhere" }}>{problem.error}</p>
+    {problem.notShared && <ShareAddress t={t} api={api} style={{ marginBottom: 16 }} />}
     <div className="fu-row"><button className="fu-btn" onClick={open}><RefreshCw size={15} /> Try again</button><a className="fu-btn" href={system.fileUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} /> Open in Google Sheets</a></div>
   </>);
   if (!tab || !list) return shell(<Bones label="Opening the system…" />);
