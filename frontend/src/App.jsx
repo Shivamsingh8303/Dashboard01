@@ -2186,7 +2186,7 @@ ${motionCss(t)}`}</style>
           <div key={tab} className="lk-page">
           {tab === "systems" && (work && user.token
             ? <WorkPage t={t} api={api} system={work} onBack={place.back} onExpired={() => setUser(null)} />
-            : <AllSystems t={t} api={api} loggedIn={!!user.token} type={place.type} onType={(type) => (type ? place.go({ tab, type }) : place.back())} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); if (!user.token) setUser(null); }} />)}
+            : <AllSystems t={t} api={api} loggedIn={!!user.token} onLogin={() => setUser(null)} type={place.type} onType={(type) => (type ? place.go({ tab, type }) : place.back())} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); if (!user.token) setUser(null); }} />)}
           {tab === "dept" && (
             <>
               <Panel t={t} title="Department Performance Ranking" style={{ padding: 0 }} action={

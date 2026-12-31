@@ -20,7 +20,7 @@ const typesOf = (s) => {
   return hits.length ? hits : ["Other"];
 };
 
-export default function AllSystems({ t, api, loggedIn, type, onType, onOpen }) {
+export default function AllSystems({ t, api, loggedIn, onLogin, type, onType, onOpen }) {
   const [list, setList] = useState(null), [error, setError] = useState("");
   const [q, setQ] = useState("");
   const load = () => { setError(""); loadSystems(api).then((r) => setList(allSystems(r.groups))).catch((e) => setError(e.message)); };
@@ -56,7 +56,7 @@ export default function AllSystems({ t, api, loggedIn, type, onType, onOpen }) {
         </label>
       </div>
 
-      {loggedIn && <ShareAddress t={t} api={api} style={{ marginBottom: 18 }} />}
+      <ShareAddress t={t} api={api} loggedIn={loggedIn} onLogin={onLogin} style={{ marginBottom: 18 }} />
 
       {!type && !find ? (
         <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))" }}>
