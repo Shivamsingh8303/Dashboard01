@@ -3,6 +3,7 @@ import EmployeeEmails from "./EmployeeEmails";
 import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
+import DoerReport from "./DoerReport";
 import AllSystems from "./AllSystems";
 import WorkPage from "./WorkPage";
 import { usePlace } from "./places";
@@ -1011,6 +1012,7 @@ export default function App() {
   // filters
   const [fDept, setFDept] = useState([]);
   const [openDept, setOpenDept] = useState(null); // Department Score: row showing its rolled-out systems
+  const [openDoer, setOpenDoer] = useState(null); // Employee Performance: row showing the work sheet by sheet
   const [allSystemsOpen, setAllSystemsOpen] = useState(false); // Department Score: every department's systems together
   const [fStatus, setFStatus] = useState([]);
   const [fScore, setFScore] = useState(""); // "" = All Scores, otherwise a SCORE_BANDS id, or "custom"
@@ -1135,6 +1137,19 @@ export default function App() {
     setRagRange(list.map((e) => e.score)); // calibrate RAG colors to actual range
     return list;
   }, [filtered]);
+
+  // The dates of the opened doer's rows: the report then covers exactly the days of the table.
+  const doerDates = useMemo(() => {
+    if (!openDoer) return {};
+    let a = null, b = null;
+    for (const r of filtered) if (r.name === openDoer) {
+      if (!(r.date instanceof Date) || isNaN(r.date)) return {}; // some rows have no date in the sheet: then all days
+      if (!a || r.date < a) a = r.date;
+      if (!b || r.date > b) b = r.date;
+    }
+    const day = (d) => (d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : undefined);
+    return { from: day(a), to: day(b) };
+  }, [filtered, openDoer]);
 
   const sorted = useMemo(() => {
     const arr = [...empAgg].sort((a, b) => {
@@ -2344,11 +2359,15 @@ ${motionCss(t)}`}</style>
                       </td></tr>
                     )}
                     {visibleRows.map((r, i) => (
-                      <tr key={r.id} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
+                      <Fragment key={r.id}>
+                      <tr className="lk-row" style={{ borderTop: `1px solid ${t.border}`, cursor: "pointer" }}
+                        tabIndex={0} aria-expanded={openDoer === r.name} title="Show the work sheet by sheet"
+                        onClick={() => setOpenDoer(openDoer === r.name ? null : r.name)}
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenDoer(openDoer === r.name ? null : r.name); } }}
                         onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                         onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                         <td style={{ padding: "10px 12px", color: t.sub, fontWeight: 600 }}>{r.score == null ? "–" : i + 1}</td>
-                        <td style={{ padding: "10px 12px", fontWeight: 600 }}><DoerName name={r.name} link={r.link} /></td>
+                        <td style={{ padding: "10px 12px", fontWeight: 600 }}><span aria-hidden="true" style={{ display: "inline-block", marginRight: 6, color: t.sub, fontSize: 11, transition: "transform var(--lk-base) var(--lk-move)", transform: openDoer === r.name ? "rotate(90deg)" : "none" }}>▶</span>{r.name}</td>
                         <td style={{ padding: "10px 12px", color: t.sub }}>{r.dept}</td>
                         <td style={{
                           padding: "10px 12px", textAlign: "right", fontWeight: 600,
@@ -2367,6 +2386,10 @@ ${motionCss(t)}`}</style>
                           }}>{r.active}</span>
                         </td>
                       </tr>
+                      <Expand open={openDoer === r.name} wrap={(box) => <tr><td className="lk-unfold-cell" colSpan={10}>{box}</td></tr>}>
+                        <DoerReport row={r} from={doerDates.from} to={doerDates.to} api={api} t={t} scoreCell={(s) => ({ background: scoreBg(s), color: scoreColor(s) })} />
+                      </Expand>
+                      </Fragment>
                     ))}
                   </SlideRows>
                 </table>

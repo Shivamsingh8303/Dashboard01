@@ -11,6 +11,7 @@ import { createStore } from "./assistant/data.js";
 import registerAssistantRoutes from "./assistant/route.js";
 import registerCorrectionRoutes from "./correction/route.js";
 import { createCorrectionStore } from "./correction/store.js";
+import registerDoerReportRoutes from "./doerReport.js";
 import registerWorkRoutes from "./work/route.js";
 import registerUserRoutes, { adminOnly, safeUser } from "./users.js";
 
@@ -79,6 +80,10 @@ const correctionStore = createCorrectionStore(() => db, USERS_COL, () => (proces
 registerCorrectionRoutes(app, correctionStore); // Correction page: reads and changes the task sheet, login needed
 registerUserRoutes(app, () => db.collection(USERS_COL), correctionStore); // user management, Admin login needed
 registerWorkRoutes(app, { store: correctionStore, getSystems: systemSheets, account: await googleAccount(), log: (entry) => db.collection("workLog").insertOne(entry) }); // work in a Checklist or FMS
+registerDoerReportRoutes(app, { // Employee Performance -> one doer's work, sheet by sheet (the doer's own sheet, read-only)
+  isDoer: (name) => !!dataStore.get()?.rows.some((r) => r.name === name),
+  findLink: async (name) => (await db.collection(SCORES_COL).findOne({ "Person Name": { $in: [name, new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`)] }, Link: /^https?:/ }, { projection: { Link: 1 } }))?.Link,
+});
 registerDepartmentSystemRoutes(app); // Department Score -> rolled-out systems (System Details sheet, read-only)
 
 /* ----------------------------------------------------------------
