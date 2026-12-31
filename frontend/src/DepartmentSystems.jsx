@@ -21,13 +21,28 @@ export function loadSystems(api) {
 }
 
 // Same as doerLinks.jsx: new tab, and the click must not toggle the ranking row.
-function ExtLink({ href, children, t, bold }) {
+export function ExtLink({ href, children, t, bold }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
       style={{ color: t.primary, fontWeight: bold ? 600 : 500, textDecoration: "none" }}>
       {children}
     </a>
   );
+}
+
+// Keeps an opened area as wide as the visible table box, so only that area scrolls sideways.
+export function useBoxWidth(boxRef) {
+  const [width, setWidth] = useState(null);
+  useEffect(() => {
+    const scroller = boxRef.current?.closest(".lk-scroll");
+    if (!scroller) return;
+    const update = () => { const s = getComputedStyle(scroller); setWidth(scroller.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)); };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(scroller);
+    return () => ro.disconnect();
+  }, []);
+  return width;
 }
 
 const COLUMNS = [
@@ -54,8 +69,7 @@ export function allSystems(groups) {
 
 export default function DepartmentSystems({ dept, all = false, api, t }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
-  const [width, setWidth] = useState(null);
-  const boxRef = useRef(null);
+  const boxRef = useRef(null), width = useBoxWidth(boxRef);
 
   const load = () => {
     setState({ loading: true, error: "", data: null });
@@ -64,17 +78,6 @@ export default function DepartmentSystems({ dept, all = false, api, t }) {
       .catch((e) => setState({ loading: false, error: e.message, data: null }));
   };
   useEffect(load, []);
-
-  // Keep this area as wide as the visible table box, so only this area scrolls sideways.
-  useEffect(() => {
-    const scroller = boxRef.current?.closest(".lk-scroll");
-    if (!scroller) return;
-    const update = () => setWidth(scroller.clientWidth);
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(scroller);
-    return () => ro.disconnect();
-  }, []);
 
   const systems = useMemo(
     () => (all ? allSystems(state.data?.groups) : state.data?.groups?.[normDept(dept)] || []),

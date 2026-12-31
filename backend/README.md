@@ -39,6 +39,7 @@ Then restart your React dev server.
 
 ## Endpoints (all POST, JSON)
 - /getData        -> { ok, rows: [...] }   (feeds the whole dashboard)
+- /getDoerReport  -> { ok, sheets, total } (one doer's work per sheet: "Performance-Daily" of the doer's own sheet, kept 5 minutes)
 - /loginUser      -> { ok, user, token }
 - /registerUser   -> { ok }
 
