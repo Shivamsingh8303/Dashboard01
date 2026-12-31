@@ -437,7 +437,8 @@ export const motionCss = (t) => `
     .lk-hover:hover:enabled{border-color:${t.primary}80!important;box-shadow:0 2px 10px rgba(60,64,67,.16)}
     .lk-kpi-card:hover{box-shadow:inset 0 2px 0 var(--top),0 7px 0 var(--tone),0 24px 30px -6px var(--glow)}
     .lk-nav-item:hover{padding-left:18px!important}
-    .lk-nav-item.lk-nav-sub:hover{padding-left:46px!important}
+    .lk-nav-item.lk-nav-sub:hover{padding-left:54px!important}
+    .lk-nav-item.lk-nav-in:hover{padding-left:28px!important}
   }
 
   .lk-bones{display:grid;gap:9px;padding:6px 2px}
