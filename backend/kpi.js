@@ -23,6 +23,11 @@ function calcScore(planned, onTime, late) {
   return +(((onTime + late * 0.5) / planned - 1) * 100).toFixed(2);
 }
 
+// No planned work = no score. calcScore gives 0 then, which would be the best score of all.
+const scoreOf = (x) => (x.planned ? calcScore(x.planned, x.onTime, x.late) : null);
+// Highest score first; those without a score always come last, also with dir "asc".
+const byScore = (a, b, dir = "desc") => (a == null || b == null ? (a == null) - (b == null) : dir === "asc" ? a - b : b - a);
+
 // Parse a date that may arrive as a Date, ISO string, YYYY-MM-DD, or DD/MM/YYYY.
 // Rejects plain day-numbers ("1","2","309") and junk so bad years (0001, 100-310) never form.
 function parseDate(v) {
@@ -75,7 +80,7 @@ function monthlyFrom(rows) {
     .map((m) => ({
       key: m.key, y: m.y, mo: m.mo,
       month: `${MONTHS[m.mo]} '${String(m.y).slice(2)}`,
-      score: calcScore(m.planned, m.onTime, m.late),
+      score: scoreOf(m),
       activities: m.actual,
       completion: m.planned ? +((m.actual / m.planned) * 100).toFixed(1) : 0,
     }));
@@ -102,7 +107,7 @@ function yearlyFrom(rows) {
     .sort((a, b) => +a.year - +b.year)
     .map((a) => ({
       year: a.year,
-      score: calcScore(a.planned, a.onTime, a.late),
+      score: scoreOf(a),
       productivity: a.planned ? +((a.actual / a.planned) * 100).toFixed(1) : 0,
       activities: a.actual,
     }));
@@ -121,8 +126,8 @@ function employeesFrom(rows) {
     e.active = r.active;
   });
   return Object.values(map)
-    .map((e) => ({ ...e, score: calcScore(e.planned, e.onTime, e.late) }))
-    .sort((a, b) => b.score - a.score); // high score = best
+    .map((e) => ({ ...e, score: scoreOf(e) }))
+    .sort((a, b) => byScore(a.score, b.score)); // high score = best
 }
 
 // Clean one raw row. Supports compact arrays [date,name,dept,planned,actual,late,onTime,pending,score,week,monthYear,quarter,active,year]
@@ -188,7 +193,7 @@ function filterRows(rows, { dept = [], status = [], score = "", scoreMin = "", s
     const a = (agg[r.name] ||= { planned: 0, onTime: 0, late: 0 });
     a.planned += r.planned; a.onTime += r.onTime; a.late += r.late;
   });
-  const keep = new Set(Object.keys(agg).filter((k) => band.test(calcScore(agg[k].planned, agg[k].onTime, agg[k].late))));
+  const keep = new Set(Object.keys(agg).filter((k) => agg[k].planned && band.test(scoreOf(agg[k]))));
   return base.filter((r) => keep.has(r.name));
 }
 
@@ -205,7 +210,7 @@ function aggregateEmployees(rows) {
     e.late += r.late; e.pending += r.pending; e.scoreSum += r.score; e.n++;
     e.active = r.active;
   });
-  const list = Object.values(map).map((e) => ({ ...e, score: calcScore(e.planned, e.onTime, e.late) }));
+  const list = Object.values(map).map((e) => ({ ...e, score: scoreOf(e) }));
   return list;
 }
 
@@ -246,16 +251,16 @@ function aggregateDepartments(rows, empAgg = aggregateEmployees(rows)) {
     if (!worst[e.dept] || e.score < worst[e.dept].score) worst[e.dept] = e;
   });
   return Object.values(map).map((d) => ({
-    ...d, avg: calcScore(d.planned, d.onTime, d.late),
+    ...d, avg: scoreOf(d),
     top: best[d.dept] || null,
     low: worst[d.dept] || null,
     completion: d.planned ? +((d.actual / d.planned) * 100).toFixed(1) : 0,
     onTimePct: d.actual ? +((d.onTime / d.actual) * 100).toFixed(1) : 0,
     latePct: d.actual ? +((d.late / d.actual) * 100).toFixed(1) : 0,
-  })).sort((a, b) => b.avg - a.avg);
+  })).sort((a, b) => byScore(a.avg, b.avg));
 }
 
 export {
-  MONTHS, SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, parseDate, pad, toKey, fmtDate,
+  MONTHS, SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, scoreOf, byScore, parseDate, pad, toKey, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals,
 };

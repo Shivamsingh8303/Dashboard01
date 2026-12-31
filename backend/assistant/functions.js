@@ -198,7 +198,7 @@ export function createFunctions(store, screenFilters, now = todayIST()) {
   };
   const show = (x) => ({ score: x.score, planned: nf(x.planned), completed: nf(x.actual), onTime: nf(x.onTime), late: nf(x.late), pending: nf(x.pending), completionRate: pct(x.completion) });
   const people = (rows) => aggregateEmployees(rows).map((e) => ({ ...e, completion: e.planned ? +((e.actual / e.planned) * 100).toFixed(1) : 0 }));
-  const depts = (rows) => aggregateDepartments(rows).map((d) => ({ ...d, name: d.dept, score: d.avg }));
+  const depts = (rows) => aggregateDepartments(rows).map((d) => ({ ...d, name: d.dept, score: d.avg ?? 0 }));
   const who = (e) => (e ? { name: e.name, score: e.score } : null);
   const done = (sel, data) => (sel.rows.length ? { ...data, meta: sel.meta } : { noData: true, meta: sel.meta });
 

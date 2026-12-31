@@ -11,7 +11,7 @@ import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
 import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, SmoothHeight, ButtonSpin, Confetti, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
 import {
-  SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, calcScore, pad, fmtDate,
+  SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, scoreOf, byScore, pad, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals
 } from "./kpi";
 import {
@@ -131,7 +131,8 @@ function setRagTheme(dark) { // score text stays readable on dark cards
 }
 // Default thirds for a 0..100 scale; replaced at runtime by setRagRange().
 let RAG_LOW = 33, RAG_HIGH = 66;
-function setRagRange(scores) {
+function setRagRange(all) {
+  const scores = all?.filter((s) => s != null);
   if (!scores || !scores.length) return;
   const min = Math.min(...scores), max = Math.max(...scores);
   const span = max - min || 1;
@@ -139,6 +140,7 @@ function setRagRange(scores) {
   RAG_HIGH = min + (span * 2) / 3; // amber/red boundary
 }
 function ragBand(s) {
+  if (s == null) return { fg: "inherit", bg: "transparent", label: "" }; // no planned work, no score
   if (s >= RAG_HIGH) return RAG.green;  // high score = good
   if (s >= RAG_LOW) return RAG.amber;
   return RAG.red;                        // low / most-negative = bad
@@ -1137,6 +1139,7 @@ export default function App() {
   const sorted = useMemo(() => {
     const arr = [...empAgg].sort((a, b) => {
       const av = a[sort.key], bv = b[sort.key];
+      if (sort.key === "score") return byScore(av, bv, sort.dir) || a.name.localeCompare(b.name);
       if (typeof av === "string") return sort.dir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
       return sort.dir === "asc" ? av - bv : bv - av;
     });
@@ -1199,10 +1202,10 @@ export default function App() {
     });
     return Object.values(map)
       .map((g) => ({
-        ...g, score: calcScore(g.planned, g.onTime, g.late),
+        ...g, score: scoreOf(g),
         completion: g.planned ? +((g.actual / g.planned) * 100).toFixed(1) : 0
       }))
-      .sort((a, b) => b.score - a.score);
+      .sort((a, b) => byScore(a.score, b.score));
   }, [filtered, scoringView]);
 
   // Score Summary page: each employee's avg score for their latest week, month, year.
@@ -1218,7 +1221,7 @@ export default function App() {
       if (!rs.length) return null;
       let planned = 0, onTime = 0, late = 0;
       rs.forEach((r) => { planned += r.planned; onTime += r.onTime; late += r.late; });
-      return calcScore(planned, onTime, late);
+      return scoreOf({ planned, onTime, late });
     };
     // Turn "MM/YYYY" into a sortable number YYYYMM (e.g. 09/2027 -> 202709).
     const monthRank = (my) => {
@@ -1241,7 +1244,7 @@ export default function App() {
       const yearly = latestYear ? periodScore(p.rows.filter((r) => (isValidYear(r.year) ? r.year : String(r.date.getFullYear())) === latestYear)) : null;
       return { name: p.name, dept: p.dept, weekly, monthly, yearly };
     });
-    return result.sort((a, b) => (b.yearly ?? -Infinity) - (a.yearly ?? -Infinity));
+    return result.sort((a, b) => byScore(a.yearly, b.yearly));
   }, [filtered]);
 
 
@@ -1254,8 +1257,7 @@ export default function App() {
       if (key === "name" || key === "dept") {
         return dir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
       }
-      av = av ?? -Infinity; bv = bv ?? -Infinity;
-      return dir === "asc" ? av - bv : bv - av;
+      return byScore(av, bv, dir);
     });
     return arr;
   }, [scoreSummary, scoreSort]);
@@ -1272,10 +1274,10 @@ export default function App() {
   const deptTopList = useMemo(() => scorerRows("top").sort((a, b) => b.score - a.score), [deptAgg]);
   const deptLowList = useMemo(() => scorerRows("low").sort((a, b) => a.score - b.score), [deptAgg]);
 
-  const ranked = useMemo(() => [...empAgg].sort((a, b) => b.score - a.score), [empAgg]);
-  const top10 = ranked.slice(0, 10);
+  const ranked = useMemo(() => [...empAgg].sort((a, b) => byScore(a.score, b.score)), [empAgg]);
+  const scored = ranked.filter((r) => r.score != null), top10 = scored.slice(0, 10); // without planned work nobody is a top or bottom performer
   const [newLeader, leaderSeen] = useNewLeader(ranked, rows, !(fDept.length || fStatus.length || fScore || search || dateRange.start));
-  const bottom10 = ranked.slice(-10).reverse();
+  const bottom10 = scored.slice(-10).reverse();
   const maxPending = Math.max(...empAgg.map((r) => r.pending), 1);
 
   // AI insights
@@ -1284,7 +1286,7 @@ export default function App() {
     if (deptAgg.length) {
       const worstPending = [...deptAgg].sort((a, b) => b.pending - a.pending)[0];
       out.push({ type: "warn", text: `${worstPending.dept} has the highest pending activities (${fmt(worstPending.pending)}).` });
-      out.push({ type: "good", text: `${deptAgg[0].dept} leads with the best (highest) average score of ${deptAgg[0].avg}.` });
+      if (deptAgg[0].avg != null) out.push({ type: "good", text: `${deptAgg[0].dept} leads with the best (highest) average score of ${deptAgg[0].avg}.` });
     }
     if (top10[0]) out.push({ type: "good", text: `Best performer is ${top10[0].name} (${top10[0].dept}) with the highest score (${top10[0].score}).` });
     out.push({ type: kpis.completion >= 65 ? "good" : "warn", text: `Overall completion rate is ${kpis.completion}% across ${fmt(kpis.records)} activity records.` });
@@ -1303,7 +1305,7 @@ export default function App() {
         icon: Clock, color: t.warning,
         text: `${fmt(kpis.pending)} pending activities across ${kpis.total} employees`, time: "live"
       });
-    const lowPerformers = empAgg.filter((e) => e.score < RAG_LOW).length;
+    const lowPerformers = empAgg.filter((e) => e.score != null && e.score < RAG_LOW).length;
     if (lowPerformers > 0)
       list.push({
         icon: TrendingDown, color: t.danger,
@@ -1338,7 +1340,7 @@ export default function App() {
         return {
           title: "Department Performance Report",
           cols: ["Rank", "Department", "Records", "Avg Score", "Pending", "Completion %", "On-Time %", "Late %"],
-          rows: deptAgg.map((d, i) => [i + 1, d.dept, d.count, d.avg, d.pending, d.completion + "%", d.onTimePct + "%", d.latePct + "%"]),
+          rows: deptAgg.map((d, i) => [i + 1, d.dept, d.count, d.avg ?? "–", d.pending, d.completion + "%", d.onTimePct + "%", d.latePct + "%"]),
         };
       case "deptTop":
       case "deptLow": {
@@ -1347,20 +1349,20 @@ export default function App() {
         return {
           title: isTop ? "Highest Scorer per Department" : "Lowest Scorer per Department",
           cols: ["Rank", "Name", "Department", "Score", "Planned", "Actual", "OnTime", "Late", "Pending"],
-          rows: list.map((r, i) => [i + 1, r.name, r.dept, r.score, r.planned, r.actual, r.onTime, r.late, r.pending]),
+          rows: list.map((r, i) => [i + 1, r.name, r.dept, r.score ?? "–", r.planned, r.actual, r.onTime, r.late, r.pending]),
         };
       }
       case "monthly":
         return {
           title: "Monthly Analytics Report",
           cols: ["Month", "Score", "Activities Done", "Completion %"],
-          rows: MONTHLY.map((m) => [m.month, m.score, m.activities, m.completion + "%"]),
+          rows: MONTHLY.map((m) => [m.month, m.score ?? "–", m.activities, m.completion + "%"]),
         };
       case "yearly":
         return {
           title: "Yearly Analytics Report",
           cols: ["Year", "Score", "Productivity %", "Activities Done"],
-          rows: YEARLY.map((y) => [y.year, y.score, y.productivity + "%", y.activities]),
+          rows: YEARLY.map((y) => [y.year, y.score ?? "–", y.productivity + "%", y.activities]),
         };
       case "scores":
         return {
@@ -1372,14 +1374,14 @@ export default function App() {
         return {
           title: "Leaderboard Report",
           cols: ["Rank", "Name", "Department", "Score"],
-          rows: [...ranked].map((r, i) => [i + 1, r.name, r.dept, r.score]),
+          rows: [...ranked].map((r, i) => [i + 1, r.name, r.dept, r.score ?? "–"]),
         };
       case "emp":
       default:
         return {
           title: "Employee Performance Report",
           cols: ["Rank", "Name", "Department", "Score", "Planned", "Actual", "OnTime", "Late", "Pending", "Status"],
-          rows: sorted.map((r, i) => [i + 1, r.name, r.dept, r.score, r.planned, r.actual, r.onTime, r.late, r.pending, r.active]),
+          rows: sorted.map((r, i) => [i + 1, r.name, r.dept, r.score ?? "–", r.planned, r.actual, r.onTime, r.late, r.pending, r.active]),
         };
     }
   };
@@ -1507,7 +1509,7 @@ export default function App() {
             <tr key={r.id} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
               onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
               onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-              <td className="rank-cell">{i + 1}</td>
+              <td className="rank-cell">{r.score == null ? "–" : i + 1}</td>
               <td className="name-cell" title={r.name}><DoerName name={r.name} /></td>
               <td style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
               <td style={{
@@ -2218,7 +2220,7 @@ ${motionCss(t)}`}</style>
                           tabIndex={0} aria-expanded={openDept === d.dept} title="Show rolled-out systems"
                           onClick={() => setOpenDept(openDept === d.dept ? null : d.dept)}
                           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenDept(openDept === d.dept ? null : d.dept); } }}>
-                          <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}</td>
+                          <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{d.avg == null ? "–" : i + 1}</td>
                           <td className="name-cell" title={d.dept}><span aria-hidden="true" style={{ display: "inline-block", marginRight: 6, color: t.sub, fontSize: 11, transition: "transform var(--lk-base) var(--lk-move)", transform: openDept === d.dept ? "rotate(90deg)" : "none" }}>▶</span>{d.dept}</td>
                           <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(d.count)}</td>
                           <td style={{
@@ -2345,7 +2347,7 @@ ${motionCss(t)}`}</style>
                       <tr key={r.id} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
                         onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                         onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                        <td style={{ padding: "10px 12px", color: t.sub, fontWeight: 600 }}>{i + 1}</td>
+                        <td style={{ padding: "10px 12px", color: t.sub, fontWeight: 600 }}>{r.score == null ? "–" : i + 1}</td>
                         <td style={{ padding: "10px 12px", fontWeight: 600 }}><DoerName name={r.name} link={r.link} /></td>
                         <td style={{ padding: "10px 12px", color: t.sub }}>{r.dept}</td>
                         <td style={{
@@ -2420,7 +2422,7 @@ ${motionCss(t)}`}</style>
                         <tr key={g.label} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
                           onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                           onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                          <td className="rank-cell">{i + 1}</td>
+                          <td className="rank-cell">{g.score == null ? "–" : i + 1}</td>
                           <td className="name-cell" title={g.label}>{g.label}</td>
                           <td style={{
                             padding: "11px 12px", textAlign: "right", fontWeight: 600,
@@ -2451,7 +2453,7 @@ ${motionCss(t)}`}</style>
                     <tbody>
                       {MONTHLY.map((m, i) => {
                         const prev = i > 0 ? MONTHLY[i - 1].score : m.score;
-                        const up = m.score >= prev;
+                        const up = m.score >= prev, known = m.score != null && prev != null;
                         return (
                           <tr key={m.month} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
                             onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
@@ -2468,8 +2470,8 @@ ${motionCss(t)}`}</style>
                                 display: "inline-flex", alignItems: "center", gap: 4,
                                 color: up ? t.success : t.danger, fontWeight: 600, fontSize: 12
                               }}>
-                                {up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                                {Math.abs(+(m.score - prev).toFixed(1))}
+                                {!known ? "–" : <>{up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                                {Math.abs(+(m.score - prev).toFixed(1))}</>}
                               </span>
                             </td>
                           </tr>
@@ -2598,7 +2600,7 @@ ${motionCss(t)}`}</style>
                       <tr key={r.name} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
                         onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                         onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                        <td className="rank-cell">{i + 1}</td>
+                        <td className="rank-cell">{r.yearly == null && r.monthly == null && r.weekly == null ? "–" : i + 1}</td>
                         <td className="name-cell" title={r.name}><DoerName name={r.name} /></td>
                         <td style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
                         <td style={{
