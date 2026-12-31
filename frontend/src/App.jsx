@@ -27,7 +27,8 @@ import {
   ChevronUp, ChevronDown, ArrowUpDown, ChevronLeft, ChevronRight,
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Phone, AtSign, Check,
-  Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers, Wrench
+  Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers, Wrench,
+  Gauge,
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
@@ -1014,6 +1015,7 @@ export default function App() {
   const [fDept, setFDept] = useState([]);
   const [openDept, setOpenDept] = useState(null); // Department Score: row showing its rolled-out systems
   const [openDoer, setOpenDoer] = useState(null); // Employee Performance: row showing the work sheet by sheet
+  const [scoreOpen, setScoreOpen] = useState(true); // side menu: the pages under "Score"
   const [filtersOpen, setFiltersOpen] = useState(false); // phones only: the filters wait behind one button
   const [allSystemsOpen, setAllSystemsOpen] = useState(false); // Department Score: every department's systems together
   const [fStatus, setFStatus] = useState([]);
@@ -1441,14 +1443,14 @@ export default function App() {
   );
 
   const NAV = [
-    { id: "emp", label: "Employee Performance", icon: Users },
-    { id: "dept", label: "Department Score", icon: Building2 },
-    { id: "deptTop", label: "Dept Highest Scorer", icon: TrendingUp, sub: true },
-    { id: "deptLow", label: "Dept Lowest Scorer", icon: TrendingDown, sub: true },
-    { id: "monthly", label: "Monthly Analytics", icon: CalendarDays },
-    { id: "yearly", label: "Yearly Analytics", icon: CalendarRange },
-    { id: "scores", label: "Score Summary", icon: Award },
-    { id: "board", label: "Leaderboard", icon: Trophy },
+    { id: "emp", label: "Employee Performance", icon: Users, group: "score" },
+    { id: "dept", label: "Department Score", icon: Building2, group: "score" },
+    { id: "deptTop", label: "Dept Highest Scorer", icon: TrendingUp, group: "score", sub: true },
+    { id: "deptLow", label: "Dept Lowest Scorer", icon: TrendingDown, group: "score", sub: true },
+    { id: "monthly", label: "Monthly Analytics", icon: CalendarDays, group: "score" },
+    { id: "yearly", label: "Yearly Analytics", icon: CalendarRange, group: "score" },
+    { id: "scores", label: "Score Summary", icon: Award, group: "score" },
+    { id: "board", label: "Leaderboard", icon: Trophy, group: "score" },
     { id: "systems", label: "All Systems", icon: Layers },
     { id: "form", label: "Employee Form", icon: FileText, href: "https://script.google.com/a/macros/bhaskarsilkmills.in/s/AKfycbxnMo8AIgEizuCRtoH4bQdza-nFcepsfgn7ayu-u7tdC1ozbwyr6O7oZW9iNz5ZQBxk/exec" },
     { id: "survey", label: "Customer Survey", icon: FileSpreadsheet },
@@ -1765,57 +1767,76 @@ ${motionCss(t)}`}</style>
           fontSize: 10.5, fontWeight: 700, color: t.sub, letterSpacing: ".8px",
           textTransform: "uppercase", padding: "0 12px 6px", marginTop: "-50px"
         }}>Analytics</span>
-        {NAV.map((n, i) => {
-          const on = tab === n.id;
+        {(() => {
+          const item = (n, i) => {
+            const on = tab === n.id;
 
-          return (
-            <button
-              key={n.id}
-              onClick={() => {
-                setSidebar(false);
-                setNotifOpen(false);
-                if (n.id === "correction") { openCorrection(); return; } // opens over the dashboard
-                // Normal dashboard tabs
-                place.go({ tab: n.id });
-              }}
-              className={n.sub ? "lk-nav-item lk-nav-sub" : "lk-nav-item"}
-              style={{
-                "--i": i,
-                position: "relative",
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-                padding: n.sub ? "8px 14px 8px 42px" : "11px 14px",
-                border: "none",
-                borderRadius: 10,
-                cursor: "pointer",
-                fontSize: n.sub ? 12.5 : 13.5,
-                fontWeight: on ? 600 : 500,
-                textAlign: "left",
-                background: on ? `${t.primary}14` : "transparent",
-                color: on ? t.primary : t.text
-              }}
-              onMouseEnter={(e) => {
-                if (!on) e.currentTarget.style.background = t.hover;
-              }}
-              onMouseLeave={(e) => {
-                if (!on) e.currentTarget.style.background = "transparent";
-              }}
-            >
-              {on && <NavMark place={navPlace} color={t.primary} />}
+            return (
+              <button
+                key={n.id}
+                onClick={() => {
+                  setSidebar(false);
+                  setNotifOpen(false);
+                  if (n.id === "correction") { openCorrection(); return; } // opens over the dashboard
+                  // Normal dashboard tabs
+                  place.go({ tab: n.id });
+                }}
+                className={`lk-nav-item${n.sub ? " lk-nav-sub" : n.group ? " lk-nav-in" : ""}`}
+                style={{
+                  "--i": i,
+                  position: "relative",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: n.group ? 10 : 12,
+                  padding: n.sub ? "8px 8px 8px 50px" : n.group ? "9px 8px 9px 24px" : "11px 14px",
+                  border: "none",
+                  borderRadius: 10,
+                  cursor: "pointer",
+                  fontSize: n.sub ? 12.5 : n.group ? 13 : 13.5,
+                  fontWeight: on ? 600 : 500,
+                  textAlign: "left",
+                  background: on ? `${t.primary}14` : "transparent",
+                  color: on ? t.primary : t.text
+                }}
+                onMouseEnter={(e) => {
+                  if (!on) e.currentTarget.style.background = t.hover;
+                }}
+                onMouseLeave={(e) => {
+                  if (!on) e.currentTarget.style.background = "transparent";
+                }}
+              >
+                {on && <NavMark place={navPlace} color={t.primary} />}
 
-              {n.sub && (
-                <span style={{
-                  position: "absolute", left: 22, top: 0, bottom: "50%", width: 12,
-                  borderLeft: `1.5px solid ${t.border}`, borderBottom: `1.5px solid ${t.border}`,
-                  borderBottomLeftRadius: 6
-                }} />
-              )}
-              <n.icon size={n.sub ? 15 : 18} />
-              {n.label}
+                {n.sub && (
+                  <span style={{
+                    position: "absolute", left: 32, top: 0, bottom: "50%", width: 12,
+                    borderLeft: `1.5px solid ${t.border}`, borderBottom: `1.5px solid ${t.border}`,
+                    borderBottomLeftRadius: 6
+                  }} />
+                )}
+                <n.icon size={n.sub ? 15 : n.group ? 17 : 18} />
+                {n.label}
+              </button>
+            );
+          };
+          const inScore = NAV.some((n) => n.id === tab && n.group), marked = inScore && !scoreOpen; // folded: the group shows where you are
+          return <>
+            <button className="lk-nav-item" onClick={() => setScoreOpen(!scoreOpen)} aria-expanded={scoreOpen} style={{
+              display: "flex", alignItems: "center", gap: 12, padding: "11px 14px", border: "none", borderRadius: 10, cursor: "pointer",
+              fontSize: 13.5, fontWeight: inScore ? 600 : 500, textAlign: "left",
+              background: marked ? `${t.primary}14` : "transparent", color: marked ? t.primary : t.text
+            }}
+              onMouseEnter={(e) => { if (!marked) e.currentTarget.style.background = t.hover; }}
+              onMouseLeave={(e) => { if (!marked) e.currentTarget.style.background = "transparent"; }}>
+              <Gauge size={18} /> Score
+              <ChevronDown size={16} style={{ marginLeft: "auto", transform: scoreOpen ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
             </button>
-          );
-        })}
+            <Expand open={scoreOpen}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{NAV.map((n, i) => n.group && item(n, i))}</div>
+            </Expand>
+            {NAV.map((n, i) => !n.group && item(n, i))}
+          </>;
+        })()}
         <div style={{
           marginTop: "auto", padding: 13, borderRadius: 12, background: t.hover,
           fontSize: 11.5, color: t.sub, lineHeight: 1.5
@@ -1828,7 +1849,7 @@ ${motionCss(t)}`}</style>
 
         </div>
         <div style={{
-          marginTop: "auto", padding: 13, borderRadius: 12, background: t.hover,
+          marginTop: 10, padding: 13, borderRadius: 12, background: t.hover,
           fontSize: 11.5, color: t.sub, lineHeight: 1.5
         }}>
           © 2026 Bhaskar Silk Mills Pvt. Ltd. All Rights Reserved.
