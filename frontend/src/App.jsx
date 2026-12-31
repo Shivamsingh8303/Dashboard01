@@ -4,6 +4,8 @@ import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import DoerReport from "./DoerReport";
+import Notices from "./Notices";
+import { buildNotices } from "./noticeRules.js";
 import AllSystems from "./AllSystems";
 import WorkPage from "./WorkPage";
 import { usePlace } from "./places";
@@ -1309,35 +1311,19 @@ export default function App() {
     return out;
   }, [deptAgg, top10, kpis]);
 
-  const notifications = useMemo(() => {
-    const list = [];
-    list.push({
-      icon: Activity, color: t.primary,
-      text: `${fmt(rows.length)} records loaded from MongoDB`, time: "just now"
-    });
-    if (kpis.pending > 0)
-      list.push({
-        icon: Clock, color: t.warning,
-        text: `${fmt(kpis.pending)} pending activities across ${kpis.total} employees`, time: "live"
-      });
-    const lowPerformers = empAgg.filter((e) => e.score != null && e.score < RAG_LOW).length;
-    if (lowPerformers > 0)
-      list.push({
-        icon: TrendingDown, color: t.danger,
-        text: `Low score alert: ${lowPerformers} employees in the red band`, time: "live"
-      });
-    if (kpis.inactive > 0)
-      list.push({
-        icon: UserX, color: t.sub,
-        text: `${fmt(kpis.inactive)} inactive employees detected`, time: "live"
-      });
-    if (top10[0])
-      list.push({
-        icon: Trophy, color: t.success,
-        text: `Top performer: ${top10[0].name} (${top10[0].dept}) · score ${top10[0].score}`, time: "live"
-      });
-    return list;
-  }, [rows.length, kpis, empAgg, top10, t]);
+  // The bell: checked again after every load and once an hour, a moment later so the page shows first.
+  const [notices, setNotices] = useState(null), hour = Math.floor(nowTick / 36e5);
+  useEffect(() => {
+    if (!rows.length) return;
+    let on = true;
+    const id = setTimeout(async () => {
+      const r = await api("syncStatus");
+      if (on) setNotices(buildNotices(rows, { syncedAt: r.ok ? r.status?.last?.finishedAt : undefined }));
+    }, 400);
+    return () => { on = false; clearTimeout(id); };
+  }, [rows, lastUpdated, hour]);
+  const toCheck = (notices || []).filter((x) => x.level === "error" || x.level === "warn").length;
+  const showPerson = (name) => { setNotifOpen(false); setSearch(name); if (tab !== "emp") place.go({ tab: "emp" }); };
 
   const visibleRows = sorted.slice(0, visibleCount);
   useEffect(() => { sortedLenRef.current = sorted.length; }, [sorted.length]);
@@ -1984,42 +1970,25 @@ ${motionCss(t)}`}</style>
               </Reveal>
             </div>
             <div style={{ position: "relative" }}>
-              <button className="lk-bell" onClick={() => setNotifOpen(!notifOpen)} aria-label="Notifications" aria-expanded={notifOpen} style={{
+              <button className="lk-bell" onClick={() => setNotifOpen(!notifOpen)} aria-label={toCheck ? `Notifications: ${toCheck} to check` : "Notifications"} aria-expanded={notifOpen} style={{
                 position: "relative",
                 border: "none", background: "transparent", color: t.text, cursor: "pointer", padding: 4
               }}>
                 <Bell size={20} />
-                <span style={{
-                  position: "absolute", top: 0, right: 0, width: 8, height: 8,
-                  borderRadius: "50%", background: t.danger
-                }} />
+                {toCheck > 0 && <span style={{
+                  position: "absolute", top: -3, right: -5, minWidth: 17, height: 17, padding: "0 4px", boxSizing: "border-box",
+                  borderRadius: 9, background: t.danger, color: "#fff", fontSize: 10.5, fontWeight: 700, lineHeight: "17px", textAlign: "center"
+                }}>{toCheck}</span>}
               </button>
               <Reveal open={notifOpen}>
                 <>
                   <div onClick={() => setNotifOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 59 }} />
                   <div className="lk-pop lk-notification-pop" style={{
-                    position: "absolute", right: 0, top: "calc(100% + 10px)", width: 300,
+                    position: "absolute", right: 0, top: "calc(100% + 10px)", width: 420, maxHeight: "min(640px, calc(100dvh - 90px))", overflowY: "auto", overscrollBehavior: "contain",
                     background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, zIndex: 60,
-                    boxShadow: "0 8px 28px rgba(60,64,67,.22)", overflow: "hidden"
+                    boxShadow: "0 8px 28px rgba(60,64,67,.22)"
                   }}>
-                    <div style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}`, fontWeight: 600, fontSize: 14 }}>Notifications</div>
-                    {notifications.map((n, i) => (
-                      <div key={i} style={{
-                        display: "flex", gap: 11, padding: "12px 16px",
-                        borderBottom: i < notifications.length - 1 ? `1px solid ${t.border}` : "none"
-                      }}>
-                        <div style={{
-                          width: 30, height: 30, borderRadius: 8, flexShrink: 0,
-                          display: "grid", placeItems: "center", background: `${n.color}22`, color: n.color
-                        }}>
-                          <n.icon size={15} />
-                        </div>
-                        <div style={{ fontSize: 12.5 }}>
-                          <div style={{ color: t.text }}>{n.text}</div>
-                          <div style={{ color: t.sub, fontSize: 11, marginTop: 2 }}>{n.time}</div>
-                        </div>
-                      </div>
-                    ))}
+                    <Notices t={t} list={notices} onPick={showPerson} />
                   </div>
                 </>
               </Reveal>
