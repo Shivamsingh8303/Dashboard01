@@ -1040,8 +1040,9 @@ export default function App() {
   // ---- Sheet -> MongoDB sync ("Sync Now", Admin only; runs on the server) ----
   const [sync, setSync] = useState(null);       // server sync status
   const [syncMsg, setSyncMsg] = useState("");   // toast text
-  const syncPoll = useRef(null);
-  const pollSync = () => {
+  const syncPoll = useRef(null), wantSync = useRef(false); // wantSync: pressed before the login
+  const sayAboutSync = (text) => { setSyncMsg(text); setTimeout(() => setSyncMsg((m) => (m === text ? "" : m)), 6000); };
+  const pollSync = (before) => {
     clearInterval(syncPoll.current);
     syncPoll.current = setInterval(async () => {
       const r = await api("syncStatus");
@@ -1049,26 +1050,33 @@ export default function App() {
       setSync(r.status);
       if (!r.status.running) {
         clearInterval(syncPoll.current);
-        if (r.status.lastError) setSyncMsg(`Sync failed: ${r.status.lastError}`);
-        else { setSyncMsg(`Sync complete · ${fmt(r.status.last?.rows || 0)} rows loaded`); refreshData(true); }
-        setTimeout(() => setSyncMsg(""), 6000);
+        const last = r.status.last;
+        if (r.status.lastError) sayAboutSync(`Sync failed: ${r.status.lastError}`);
+        else if (before && last?.finishedAt === before) sayAboutSync("Sync failed: the server stopped before it was finished. The old data is still there.");
+        else { sayAboutSync(last?.unchanged ? "Sheet checked: nothing new, the dashboard is up to date" : `Sync complete · ${fmt(last?.rows || 0)} rows loaded`); refreshData(true); }
       }
     }, 3000);
   };
   const startSync = async () => {
     if (sync?.running) return;
-    if (!window.confirm("Sync now? This reloads all data from the Google Sheet into the dashboard (about 1 minute).")) return;
+    if (!isAdmin) { wantSync.current = true; setUser(null); return; } // Admin login first, then it goes on
+    wantSync.current = false;
+    const now = await api("syncStatus"), before = now.status?.last?.finishedAt;
+    if (!window.confirm(`Sync now? This loads the latest data from the Google Sheet into the dashboard (about 1 minute).${before ? `\n\nLast sync: ${timeAgo(Date.parse(before))}` : ""}`)) return;
     const r = await api("syncSheet");
-    if (!r.ok) { setSyncMsg(r.error || "Sync could not start."); setTimeout(() => setSyncMsg(""), 6000); return; }
+    if (!r.ok) { sayAboutSync(r.error || "Sync could not start."); return; }
     setSync(r.status);
     setSyncMsg(r.alreadyRunning ? "A sync is already running…" : "Sync started…");
-    pollSync();
+    pollSync(before);
   };
   useEffect(() => {
+    if (!user) return;
+    if (wantSync.current && !isAdmin) { wantSync.current = false; if (!user.guest) sayAboutSync("Only an Admin can sync the sheet."); }
     if (!isAdmin) return;
-    api("syncStatus").then((r) => { if (r.ok) { setSync(r.status); if (r.status.running) pollSync(); } });
+    if (wantSync.current) startSync();
+    else api("syncStatus").then((r) => { if (r.ok) { setSync(r.status); if (r.status.running) pollSync(); } });
     return () => clearInterval(syncPoll.current);
-  }, [isAdmin]);
+  }, [isAdmin, user?.username]);
   const lastSyncText = sync?.last?.finishedAt ? `Last sync ${timeAgo(Date.parse(sync.last.finishedAt))}` : "Not synced yet";
 
   const blankForm = { fullName: "", email: "", mobile: "", username: "", password: "", role: "Employee", status: "Active", canWork: false, _edit: false };
@@ -1899,8 +1907,8 @@ ${motionCss(t)}`}</style>
               }}>
               <Spin busy={refreshing}><RefreshCw size={16} /></Spin>
             </button>
-            {isAdmin && (
-              <button className="lk-hover" onClick={startSync} disabled={!!sync?.running}
+            {(isAdmin || user.guest) && (
+              <button className="lk-hover" onClick={startSync} aria-label="Sync Now" disabled={!!sync?.running}
                 title={sync?.running ? (sync.message || "Syncing…") : `Load latest data from the Google Sheet · ${lastSyncText}`}
                 style={{
                   display: "flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 22,
