@@ -174,9 +174,9 @@ app.post("/syncSheet", adminOnly(correctionStore), async (req, res) => {
 
 app.post("/syncStatus", async (req, res) => {
   try {
-    if (!syncState.last && !syncState.running) {
+    if (!syncState.running) { // the office PC syncs too, so the log knows best
       const prev = await db.collection("sync_logs").find({ source: "sheet->scoring" }).sort({ finishedAt: -1 }).limit(1).next();
-      if (prev) { delete prev._id; syncState.last = prev; }
+      if (prev) { delete prev._id; delete prev.hash; syncState.last = prev; }
     }
     res.json({ ok: true, status: syncState });
   } catch (e) {
