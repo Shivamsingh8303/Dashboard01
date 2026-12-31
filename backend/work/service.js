@@ -102,6 +102,9 @@ export function createWork({ getApi, getSystems, log, account = "", now = Date.n
   const oneByOne = (id, work) => { const run = (queues.get(id) || Promise.resolve()).then(work, work), tail = run.catch(() => {}); queues.set(id, tail); tail.then(() => { if (queues.get(id) === tail) queues.delete(id); }); return run; };
 
   return {
+    // The Google account a sheet has to be shared with.
+    shareAddress: async () => account,
+
     // The tabs of a system where work is done.
     async openSystem(user, id) {
       const tabs = await book(id);
