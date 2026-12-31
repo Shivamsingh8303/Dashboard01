@@ -90,16 +90,33 @@ export function weeks(list, count, now) {
   };
 }
 
+// Every department of the dashboard. One that owns no system is shown by the work of its people: `people` holds the names
+// that stand in the sheets exactly as in the employee list, or as the department itself ("AVINASH MASTER").
+const nameKey = (s) => String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+export function departments(list, employees) {
+  const owners = new Set(list.flatMap((s) => s.depts)), found = new Map(), inSheets = new Set(list.flatMap((s) => s.doers.map(nameKey)));
+  for (const e of employees) {
+    const d = nameKey(e.dept).toUpperCase();
+    if (!d || owners.has(d)) continue;
+    if (!found.has(d)) found.set(d, new Set([nameKey(d)]));
+    found.get(d).add(nameKey(e.name));
+  }
+  return { depts: [...owners, ...found.keys()].sort((a, b) => a.localeCompare(b)), people: Object.fromEntries([...found].map(([d, names]) => [d, [...names].filter((n) => inSheets.has(n))])) };
+}
+const belongs = (people, dept) => (people?.[dept] ? new Set(people[dept]) : null);
+
 // The jobs behind a number. what: planned | done | onTime | late | pending | overdue
-export function jobs(list, f, now, max = 200) {
+export function jobs(list, f, now, people, max = 200) {
+  const team = belongs(people, f.dept);
   const start = toDay(f.start) ?? 0, end = toDay(f.end) ?? now - 1, hits = [], name = String(f.doer ?? "").toLowerCase();
   for (const s of list) {
-    if (f.system ? s.id !== f.system : f.dept && s.dept !== f.dept) continue;
+    if ((f.system && s.id !== f.system) || (f.dept && !team && !s.depts.includes(f.dept))) continue;
     const W = s.work;
     for (let i = 0; i < W.length; i += 5) {
       const p = W[i], a = W[i + 1], late = f.what === "overdue";
       if (f.stage != null && W[i + 2] !== f.stage) continue;
       if (f.doer != null && s.doers[W[i + 3]].toLowerCase() !== name) continue;
+      if (team && !team.has(nameKey(s.doers[W[i + 3]]))) continue;
       if (late ? a || p >= now : p < start || p > end) continue;
       const done = a && a <= end;
       if (!late && ((f.what === "done" && !done) || (f.what === "pending" && done) || (f.what === "onTime" && !(done && a <= p)) || (f.what === "late" && !(done && a > p)))) continue;
@@ -114,7 +131,7 @@ export function jobs(list, f, now, max = 200) {
 }
 
 // For the reminders: every doer with open jobs whose Plan date has passed, and every HOD with the jobs of their own systems that wait `days` or longer.
-export function lateWork(list, now, days, show = 8) {
+export function lateWork(list, now, days, people = {}, show = 8) {
   const doers = new Map(), heads = new Map();
   for (const s of list) for (let i = 0; i < s.work.length; i += 5) {
     const p = s.work[i], wait = now - p;
@@ -122,10 +139,10 @@ export function lateWork(list, now, days, show = 8) {
     const name = s.doers[s.work[i + 3]], k = name.toLowerCase();
     if (k) {
       if (!doers.has(k)) doers.set(k, { name, count: 0, depts: new Set(), hits: [] });
-      const d = doers.get(k); d.count++; d.depts.add(s.dept); d.hits.push([s, i, wait]);
+      const d = doers.get(k); d.count++; s.depts.forEach((x) => d.depts.add(x)); d.hits.push([s, i, wait]);
     }
     if (wait >= days) {
-      const id = `${s.dept}|${String(s.hod || "").toLowerCase()}`, h = heads.get(id) || heads.set(id, { dept: s.dept, name: s.hod || "", count: 0, who: new Map() }).get(id);
+      const id = `${s.dept}|${String(s.hod || "").toLowerCase()}`, h = heads.get(id) || heads.set(id, { dept: s.dept, depts: s.depts, name: s.hod || "", count: 0, who: new Map() }).get(id);
       h.count++;
       const w = h.who.get(k) || h.who.set(k, { name: name || "No doer name", system: s.name, count: 0, oldest: 0 }).get(k);
       w.count++; if (wait > w.oldest) { w.oldest = wait; w.system = s.name; }
@@ -133,7 +150,7 @@ export function lateWork(list, now, days, show = 8) {
   }
   const top = (hits) => hits.sort((a, b) => b[2] - a[2]).slice(0, show).map(([s, i, wait]) => ({ system: s.name, stage: s.stages[s.work[i + 2]].name, planned: toIso(s.work[i]), days: wait }));
   return {
-    doers: [...doers.values()].map((d) => ({ name: d.name, count: d.count, depts: [...d.depts], jobs: top(d.hits) })).sort((a, b) => b.count - a.count),
-    heads: [...heads.values()].map((h) => ({ dept: h.dept, name: h.name, count: h.count, who: [...h.who.values()].sort((a, b) => b.count - a.count) })).sort((a, b) => b.count - a.count),
+    doers: [...doers.values()].map((d) => ({ name: d.name, count: d.count, depts: [...d.depts, ...Object.keys(people).filter((x) => people[x].includes(nameKey(d.name)))], jobs: top(d.hits) })).sort((a, b) => b.count - a.count),
+    heads: [...heads.values()].map((h) => ({ dept: h.dept, depts: h.depts, name: h.name, count: h.count, who: [...h.who.values()].sort((a, b) => b.count - a.count) })).sort((a, b) => b.count - a.count),
   };
 }

@@ -5,7 +5,7 @@ import { googleAuth } from "../sheetSync.js";
 import { UserError, clean } from "../correction/util.js";
 import { createLimiter } from "../assistant/route.js";
 import { createFmsStore } from "./store.js";
-import { compare, jobs, lateWork, period, today, toDay, toIso, weeks } from "./stats.js";
+import { compare, departments, jobs, lateWork, period, today, toDay, toIso, weeks } from "./stats.js";
 
 let api = null;
 const sheets = () => (api ||= google.sheets({ version: "v4", auth: googleAuth() }));
@@ -18,7 +18,7 @@ export const WORDING = {
 // A name as a key of the saved phone numbers. The page makes the same key (frontend/src/fms/numbers.js).
 export const keyOf = (name) => clean(name).toLowerCase().replace(/[.$\0]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
 
-export default function registerFmsRoutes(app, { user, getSystems, collection, getSheets = sheets, store = createFmsStore({ getSystems, getSheets, collection }), now = Date.now }) {
+export default function registerFmsRoutes(app, { user, getSystems, getEmployees = () => [], collection, getSheets = sheets, store = createFmsStore({ getSystems, getSheets, collection }), now = Date.now }) {
   const callOk = createLimiter(90);
   const settings = async () => (await collection().findOne({ _id: "settings" })) || {};
   const service = {
@@ -29,12 +29,13 @@ export default function registerFmsRoutes(app, { user, getSystems, collection, g
       if (b > t) throw new UserError("The To date can't be after today.");
       if (b - a > 366) throw new UserError("Choose at most 366 days.");
       const list = await store.list();
-      return { ...period(list, a, b, t), ...store.status(), info: list.map((s) => ({ id: s.id, name: s.name, dept: s.dept, format: s.format, pc: s.pc, hod: s.hod, owner: s.owner, url: s.url, ranking: s.ranking, sheet: s.sheet, has: s.jobs.length > 0, stages: s.stages.map(({ tab, no, name, who, how, when, planned, actual, status, counted, checklist }) => ({ tab, no, name, who, how, when, planned, actual, status, counted, checklist })), doers: s.doers.map((n) => n.replace(/@\S+/, "")), error: s.error, problem: s.problem, readAt: s.readAt ? new Date(s.readAt).toISOString() : null, check: compare(s, t) })) };
+      return { ...period(list, a, b, t), ...store.status(), ...departments(list, getEmployees()), info: list.map((s) => ({ id: s.id, name: s.name, dept: s.dept, depts: s.depts, format: s.format, pc: s.pc, hod: s.hod, owner: s.owner, url: s.url, ranking: s.ranking, sheet: s.sheet, has: s.jobs.length > 0, stages: s.stages.map(({ tab, no, name, who, how, when, planned, actual, status, counted, checklist }) => ({ tab, no, name, who, how, when, planned, actual, status, counted, checklist })), doers: s.doers.map((n) => n.replace(/@\S+/, "")), error: s.error, problem: s.problem, readAt: s.readAt ? new Date(s.readAt).toISOString() : null, check: compare(s, t) })) };
     },
     async weeks(count) { return weeks(await store.list(), Math.min(12, Math.max(2, Math.floor(Number(count)) || 8)), today(now())); },
     async jobs(f = {}) {
       if (!["planned", "done", "onTime", "late", "pending", "overdue"].includes(f?.what)) throw new UserError("Choose which jobs to show.");
-      return jobs(await store.list(), f, today(now()));
+      const list = await store.list();
+      return jobs(list, f, today(now()), departments(list, getEmployees()).people);
     },
     async read() { store.wake(true); return store.status(); },
     async status() { store.wake(false); return store.status(); },
@@ -47,7 +48,10 @@ export default function registerFmsRoutes(app, { user, getSystems, collection, g
       await collection().updateOne({ _id: "settings" }, { $set: { [`people.${k}`]: person } }, { upsert: true });
       return { key: k, person };
     },
-    async late(days) { return lateWork(await store.list(), today(now()), Math.min(60, Math.max(1, Math.floor(Number(days)) || 3))); },
+    async late(days) {
+      const list = await store.list(), { depts, people } = departments(list, getEmployees());
+      return { depts, ...lateWork(list, today(now()), Math.min(60, Math.max(1, Math.floor(Number(days)) || 3)), people) };
+    },
     async opened(key, who) {
       const k = keyOf(key), mark = { day: toIso(today(now())), by: String(who.username) };
       if (!k) throw new UserError("Choose a person.");

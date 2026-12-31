@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { keepCounted } from "../fms/parse.js";
-import { compare, jobs, lateWork, monday, period, score, today, toDay, toIso, weeks } from "../fms/stats.js";
+import { compare, departments, jobs, lateWork, monday, period, score, today, toDay, toIso, weeks } from "../fms/stats.js";
 import { createFmsStore, unpack } from "../fms/store.js";
 import registerFmsRoutes, { keyOf } from "../fms/route.js";
 import { fmsAnswer, readQuestion } from "../fms/ask.js";
@@ -14,7 +14,7 @@ const WORK = [
   [d("2026-12-30"), d("2026-12-31"), 0, 2, 11], [d("2026-12-31"), 0, 1, 1, 12], [d("2027-01-05"), 0, 1, 1, 13],
 ];
 const stage = (name) => ({ tab: "FMS", no: 1, name, who: "", how: "", when: "", planned: "D", actual: "E", status: "F", gid: 5, counted: true });
-const system = (x = {}) => ({ id: "one", name: "Colour FMS", dept: "QC", hod: "Mahesh", jobs: Int32Array.from(WORK.flatMap((w) => w.slice(0, 2))), work: Int32Array.from(WORK.flat()), stages: [stage("Dye"), stage("Check")], doers: ["", "Asha", "RAVI"], own: null, readAt: 1, ...x });
+const system = (x = {}) => ({ id: "one", name: "Colour FMS", dept: "QC", depts: ["QC"], hod: "Mahesh", jobs: Int32Array.from(WORK.flatMap((w) => w.slice(0, 2))), work: Int32Array.from(WORK.flat()), stages: [stage("Dye"), stage("Check")], doers: ["", "Asha", "RAVI"], own: null, readAt: 1, ...x });
 
 test("days, weeks and today in India", () => {
   assert.equal(toIso(d("2026-12-31")), "2026-12-31");
@@ -37,8 +37,8 @@ test("a job counts by its Plan date, and is done only when it was done by the en
 });
 
 test("the page adds the lines up by department, system, doer and stage", () => {
-  const list = [system(), system({ id: "two", name: "Dispatch", dept: "Sales", doers: ["", "asha", "Om"] })], p = period(list, d("2026-12-01"), d("2026-12-30"), NOW);
-  const data = { ...p, info: list.map((s) => ({ ...s, has: true })) };
+  const list = [system(), system({ id: "two", name: "Dispatch", dept: "Sales", depts: ["Sales"], doers: ["", "asha", "Om"] })], p = period(list, d("2026-12-01"), d("2026-12-30"), NOW);
+  const data = { ...p, ...departments(list, []), info: list.map((s) => ({ ...s, has: true })) };
   assert.equal(page.rowsOf(data, "dept").length, 2);
   const asha = page.rowsOf(data, "doer").find((r) => r.key === "asha");
   assert.deepEqual([asha.line[0], [...asha.systems].join()], [4, "Colour FMS,Dispatch"]);
@@ -53,7 +53,7 @@ test("weeks are cut at their own end", () => {
   const w = weeks([system()], 5, NOW);
   assert.deepEqual(w.weeks.at(-1), { start: "2026-12-28", end: "2026-12-30" });
   assert.deepEqual(w.systems[0].lines[0], [3, 1, 1, 1]);
-  const rows = page.weekRows(w, [{ ...system(), has: true }], "doer", "");
+  const rows = page.weekRows(w, { info: [{ ...system(), has: true }], people: {} }, "doer", "");
   assert.equal(rows.find((r) => r.key === "asha").scores[0], -25);
 });
 
@@ -63,6 +63,20 @@ test("the jobs behind a number, with a link to the row", () => {
   assert.equal(get({ what: "overdue", doer: "ravi" }).rows[0].days, 41);
   assert.match(get({ what: "overdue" }).rows[0].url, /one\/edit#gid=5&range=D10$/);
   assert.equal(get({ what: "planned", dept: "Sales" }).total, 0);
+});
+
+test("a department without a system shows the work of its people, once in the total", () => {
+  const list = [system(), system({ id: "two", name: "Boiler", dept: "SALES + COSTING", depts: ["SALES", "COSTING"] })];
+  const more = departments(list, [{ name: "Ravi ", dept: "C Store" }, { name: "Nobody", dept: "Excise" }, { name: "X", dept: "qc" }, { name: "Z", dept: "ASHA" }]);
+  assert.deepEqual(more, { depts: ["ASHA", "C STORE", "COSTING", "EXCISE", "QC", "SALES"], people: { "C STORE": ["ravi"], EXCISE: [], ASHA: ["asha"] } });
+  const p = period(list, d("2026-12-01"), d("2026-12-30"), NOW), data = { ...p, ...more, info: list.map((s) => ({ ...s, has: true })) }, rows = page.rowsOf(data, "dept"), of = (n) => rows.find((r) => r.name === n);
+  assert.equal(rows.length, 6);
+  assert.deepEqual([of("QC").line[0], of("SALES").line[0], of("COSTING").line[0], of("C STORE").line[0], of("EXCISE").score], [4, 4, 4, 4, null]);
+  assert.equal(page.total(page.rowsOf(data, "system")).line[0], 8);
+  for (const [what, i] of [["planned", 0], ["onTime", 1], ["late", 2], ["pending", 3], ["overdue", 4]]) assert.equal(jobs(list, { dept: "C STORE", what, start: "2026-12-01", end: "2026-12-30" }, NOW, more.people).total, of("C STORE").line[i], what);
+  const w = weeks(list, 5, NOW), wr = page.weekRows(w, data, "dept", "");
+  assert.deepEqual([wr.length, wr.find((r) => r.name === "C STORE").lines[0][0], page.weekRows(w, data, "system", "C STORE").length], [5, 2, 2]);
+  assert.ok(lateWork(list, NOW, 1, more.people).doers[0].depts.includes("C STORE"));
 });
 
 test("the sheet's own score against ours", () => {
