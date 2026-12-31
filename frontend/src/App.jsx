@@ -2160,7 +2160,7 @@ ${motionCss(t)}`}</style>
               }>
                 <Expand open={allSystemsOpen}>
                   <div style={{ marginBottom: 18, border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
-                    <DepartmentSystems all api={api} t={t} />
+                    <DepartmentSystems all api={api} t={t} scoreCell={(s) => ({ background: scoreBg(s), color: scoreColor(s) })} />
                   </div>
                 </Expand>
                 <div className="lk-scroll" style={{ overflowX: "auto" }}>
@@ -2193,7 +2193,7 @@ ${motionCss(t)}`}</style>
                           <td style={{ padding: "11px 12px", textAlign: "right", color: t.danger }}>{d.latePct}%</td>
                         </tr>
                         <Expand open={openDept === d.dept} wrap={(box) => <tr><td className="lk-unfold-cell" colSpan={8}>{box}</td></tr>}>
-                          <DepartmentSystems dept={d.dept} api={api} t={t} />
+                          <DepartmentSystems dept={d.dept} api={api} t={t} scoreCell={(s) => ({ background: scoreBg(s), color: scoreColor(s) })} />
                         </Expand>
                         </Fragment>
                       ))}

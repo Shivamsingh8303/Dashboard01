@@ -25,7 +25,7 @@ export const DEPT_MAP = {
 
 // Column letters -> output fields (sheet values are returned as they are, never recalculated).
 const COLS = {
-  status: "B", name: "D", department: "E", file: "F", dashboard: "H",
+  status: "B", ranking: "C", name: "D", department: "E", file: "F", dashboard: "H",
   format: "I", dataSource: "J", pc: "L", hod: "N", owner: "O",
   pctNotDone: "AW", pctNotOnTime: "AX", totalActivities: "AY", activitiesDone: "AZ",
   activitiesNotDone: "BA", doneOnTime: "BB", doneNotOnTime: "BC",
@@ -78,6 +78,7 @@ async function fetchSystems() {
     total++;
     const sys = {
       name: text(at(cells, "name")),
+      ranking: text(at(cells, "ranking")),
       department: text(at(cells, "department")),
       fileUrl: cellLink(at(cells, "file")),
       dashboardUrl: cellLink(at(cells, "dashboard")),
