@@ -1464,10 +1464,10 @@ export default function App() {
   );
 
   const NAV = [
+    { id: "emp", label: "Employee Performance", icon: Users },
     { id: "dept", label: "Department Score", icon: Building2 },
     { id: "deptTop", label: "Dept Highest Scorer", icon: TrendingUp, sub: true },
     { id: "deptLow", label: "Dept Lowest Scorer", icon: TrendingDown, sub: true },
-    { id: "emp", label: "Employee Performance", icon: Users },
     { id: "monthly", label: "Monthly Analytics", icon: CalendarDays },
     { id: "yearly", label: "Yearly Analytics", icon: CalendarRange },
     { id: "scores", label: "Score Summary", icon: Award },

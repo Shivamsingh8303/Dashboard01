@@ -2,7 +2,7 @@
 // page, the one of the browser and the one of a phone all lead to the page that was open before.
 import { useEffect, useRef, useState } from "react";
 
-const HOME = { tab: "dept", type: "", work: null }; // type and work: the kind and the system that is open in All Systems
+const HOME = { tab: "emp", type: "", work: null }; // type and work: the kind and the system that is open in All Systems
 const same = (a, b) => a.tab === b.tab && a.type === b.type && a.work?.fileUrl === b.work?.fileUrl;
 
 export function usePlace(onMove) {
