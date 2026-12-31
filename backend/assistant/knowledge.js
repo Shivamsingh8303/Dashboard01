@@ -10,14 +10,14 @@ export const GUIDE = {
 - Pending: no completion date yet. No credit.
 Example: 100 planned, 70 on time, 20 late, 10 pending = ((70 + 10) ÷ 100 − 1) × 100 = -20.
 For a longer period or a department, the activities are added up first and the formula is applied once. Days with nothing planned do not change it.
-The "Average Score" card is different: it is the simple average of all daily row scores.`,
+The "Average Score" card uses the same formula on all the work in view.`,
     hing: `Score = ((on time + late ÷ 2) ÷ planned − 1) × 100. Sabse achha score 0 hai aur sabse kam -100.
 - On time: planned date par ya usse pehle pura hua. Poora credit.
 - Late: planned date ke baad pura hua. Aadha credit.
 - Pending: abhi tak pura nahi hua. Koi credit nahi.
 Example: 100 planned, 70 on time, 20 late, 10 pending = ((70 + 10) ÷ 100 − 1) × 100 = -20.
 Lambe period ya department ke liye pehle saari activities jodi jaati hain, phir formula ek baar lagta hai. Jis din kuch planned nahi, us din ka asar nahi padta.
-"Average Score" card alag hai: woh roz ke row scores ka seedha average hai.`,
+"Average Score" card bhi yahi formula, dikh rahe saare kaam par lagata hai.`,
   },
   master_sheet: {
     about: "How data reaches the Scoring Master sheet and this dashboard",

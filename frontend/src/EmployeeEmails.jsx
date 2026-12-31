@@ -85,7 +85,7 @@ export default function EmployeeEmails({ t, employees, api }) {
   });
 
   return (
-    <div style={{
+    <div className="lk-enter" style={{
       background: t.card, border: `1px solid ${t.border}`, borderRadius: 16, overflow: "hidden",
       boxShadow: "0 1px 2px rgba(60,64,67,.06), 0 2px 8px rgba(60,64,67,.04)",
     }}>
