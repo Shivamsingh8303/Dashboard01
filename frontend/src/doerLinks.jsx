@@ -22,7 +22,7 @@ export function DoerName({ name, link }) {
   const url = isUrl(link) ? String(link).trim() : doerLink(name);
   if (!url) return name;
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" title={`Open ${name}'s sheet`}
+    <a className="lk-doer" href={url} target="_blank" rel="noopener noreferrer" title={`Open ${name}'s sheet`}
       onClick={(e) => e.stopPropagation()}
       style={{ color: "inherit", textDecoration: "underline", textDecorationStyle: "dotted", textUnderlineOffset: 3 }}>
       {name}

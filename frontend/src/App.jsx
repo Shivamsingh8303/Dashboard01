@@ -342,11 +342,11 @@ function Calendar({ t, view, setView, value, onPick, rangeStart, rangeEnd }) {
   return (
     <div className="lk-calendar" style={{ minWidth: 188 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 7 }}>
-        <button onClick={() => setView(new Date(y, mo - 1, 1))} style={navBtn(t)}><ChevronLeft size={14} /></button>
+        <button onClick={() => setView(new Date(y, mo - 1, 1))} aria-label="Month before" style={navBtn(t)}><ChevronLeft size={14} /></button>
         <span style={{ fontSize: 12, fontWeight: 600 }}>
           {view.toLocaleString("en-US", { month: "long" })} {y}
         </span>
-        <button onClick={() => setView(new Date(y, mo + 1, 1))} style={navBtn(t)}><ChevronRight size={14} /></button>
+        <button onClick={() => setView(new Date(y, mo + 1, 1))} aria-label="Next month" style={navBtn(t)}><ChevronRight size={14} /></button>
       </div>
       <div key={`${y}-${mo}`} className={`lk-days ${turn}`} style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 1 }}>
         {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
@@ -718,8 +718,8 @@ ${motionCss(t)}`}</style>
                 onChange={(e) => setLoginPw(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && doLogin()}
                 placeholder="••••••••" style={field} />
-              <button onClick={() => setShowPw(!showPw)} style={{
-                position: "absolute", right: 12, top: 11,
+              <button onClick={() => setShowPw(!showPw)} aria-label={showPw ? "Hide password" : "Show password"} style={{
+                position: "absolute", right: 2, top: 0, width: 42, height: "100%", display: "grid", placeItems: "center", padding: 0,
                 border: "none", background: "transparent", cursor: "pointer", color: t.sub
               }}>
                 {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -778,8 +778,8 @@ ${motionCss(t)}`}</style>
               <Lock size={17} color={t.sub} style={{ position: "absolute", left: 14, top: 13 }} />
               <input value={su.password} type={showPw ? "text" : "password"}
                 onChange={(e) => setF("password", e.target.value)} placeholder="••••••••" style={field} />
-              <button onClick={() => setShowPw(!showPw)} style={{
-                position: "absolute", right: 12, top: 11,
+              <button onClick={() => setShowPw(!showPw)} aria-label={showPw ? "Hide password" : "Show password"} style={{
+                position: "absolute", right: 2, top: 0, width: 42, height: "100%", display: "grid", placeItems: "center", padding: 0,
                 border: "none", background: "transparent", cursor: "pointer", color: t.sub
               }}>
                 {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -1014,6 +1014,7 @@ export default function App() {
   const [fDept, setFDept] = useState([]);
   const [openDept, setOpenDept] = useState(null); // Department Score: row showing its rolled-out systems
   const [openDoer, setOpenDoer] = useState(null); // Employee Performance: row showing the work sheet by sheet
+  const [filtersOpen, setFiltersOpen] = useState(false); // phones only: the filters wait behind one button
   const [allSystemsOpen, setAllSystemsOpen] = useState(false); // Department Score: every department's systems together
   const [fStatus, setFStatus] = useState([]);
   const [fScore, setFScore] = useState(""); // "" = All Scores, otherwise a SCORE_BANDS id, or "custom"
@@ -1465,7 +1466,7 @@ export default function App() {
   // Renders an Employee-Performance-style table for a given list (period-scoped).
   const empDetailTable = (list) => (
     <div className="lk-scroll" style={{ overflowX: "auto" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+      <table className="lk-named lk-persons" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
         <thead><tr>
           {["Rank", "Employee", "Department", "Score", "Planned", "Actual", "On-Time", "Late", "Pending", "Status"].map((h, i) => (
             <th key={h} style={{
@@ -1484,7 +1485,7 @@ export default function App() {
               onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
               onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
               <td className="rank-cell">{r.score == null ? "–" : i + 1}</td>
-              <td className="name-cell" title={r.name}><DoerName name={r.name} /></td>
+              <td className="name-cell" title={r.name}><DoerName name={r.name} /><small className="lk-dept-sub">{r.dept}</small></td>
               <td style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
               <td style={{
                 padding: "11px 12px", textAlign: "right", fontWeight: 600,
@@ -1604,7 +1605,7 @@ export default function App() {
         }
 
         /* Date-range popover: keep it inside the viewport. */
-        @media(max-width:680px){
+        @media(max-width:680px),(max-width:950px) and (max-height:500px){
           .lk-daterange-pop{position:fixed!important;left:10px!important;right:10px!important;top:68px!important;width:auto!important;max-width:none!important;max-height:calc(100dvh - 82px)!important;overflow-y:auto!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:10px!important;padding:12px!important}
           .lk-daterange-pop > div:first-child{width:100%;min-width:0!important;border-right:none!important;border-bottom:1px solid ${t.border};padding-right:0!important;padding-bottom:8px!important;flex-direction:row!important;flex-wrap:nowrap!important;overflow-x:auto!important}
           .lk-daterange-pop > div:first-child button{white-space:nowrap;flex:0 0 auto}
@@ -1675,7 +1676,7 @@ export default function App() {
 
         @media(max-width:360px){
           .lk-main,.lk-titlebar,.lk-header{padding-left:9px!important;padding-right:9px!important}
-          .lk-header-actions button{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:0!important}
+          .lk-header-actions button{padding:0!important}
           .lk-header-actions .lk-user-pop button{width:100%!important;height:auto!important;min-height:44px!important;padding:12px 16px!important}
           .lk-kpi-card{padding:13px!important}
         }
@@ -1857,12 +1858,12 @@ ${motionCss(t)}`}</style>
           }}>
             <Search size={16} color={t.sub} />
             <input id="lk-search-input" value={search} onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search employees or departments…  (press / )" style={{
+              placeholder="Search employees or departments…" style={{
                 border: "none", outline: "none",
                 background: "transparent", color: t.text, fontSize: 13.5, width: "100%", boxShadow: "none"
               }} />
             {search
-              ? <X size={15} color={t.sub} style={{ cursor: "pointer" }} onClick={() => setSearch("")} />
+              ? <button onClick={() => setSearch("")} aria-label="Clear search" style={{ display: "grid", placeItems: "center", width: 36, height: 36, margin: "-9px -8px -9px 0", padding: 0, border: "none", background: "transparent", color: t.sub, cursor: "pointer" }}><X size={16} /></button>
               : <kbd style={{
                 fontSize: 11, fontWeight: 600, color: t.sub, border: `1px solid ${t.border}`,
                 borderRadius: 5, padding: "1px 6px", background: t.card
@@ -2041,8 +2042,8 @@ ${motionCss(t)}`}</style>
             </div>
           </div>
           {/* the filters and the score cards say nothing about the systems */}
-          {tab !== "systems" && <div className="lk-filters" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: t.sub, fontWeight: 500 }}>
+          {tab !== "systems" && <div className={`lk-filters${filtersOpen ? " open" : ""}`} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+            <button className="lk-filter-toggle" tabIndex={window.matchMedia("(max-width:640px),(max-width:950px) and (max-height:500px)").matches ? 0 : -1} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: t.sub, fontWeight: 500, fontFamily: "inherit" }}>
               <Filter size={15} /> Filters
               {(() => {
                 const n = fDept.length + fStatus.length + (fScore ? 1 : 0) + (search ? 1 : 0) + (dateRange.start ? 1 : 0);
@@ -2052,7 +2053,8 @@ ${motionCss(t)}`}</style>
                   display: "inline-flex", alignItems: "center", justifyContent: "center"
                 }}>{n}</span> : null;
               })()}
-            </span>
+              <ChevronDown className="lk-filter-arrow" size={16} />
+            </button>
             <MultiSelect t={t} label="Department" options={deptOptions} selected={fDept} setSelected={setFDept} />
             <MultiSelect t={t} label="Status" options={["Active", "Inactive", "#N/A", "Blank"]} selected={fStatus} setSelected={setFStatus} />
             <select className="lk-hover" value={fScore} onChange={(e) => setFScore(e.target.value)} title="Filter employees by score"
@@ -2090,7 +2092,7 @@ ${motionCss(t)}`}</style>
               <Rows3 size={15} /> {density === "comfortable" ? "Compact" : "Comfortable"}
             </button>
             {(fDept.length || fStatus.length || fScore || search || dateRange.start) ? (
-              <button className="lk-hover lk-appear" onClick={() => { setFDept([]); setFStatus([]); setFScore(""); setScoreMin(""); setScoreMax(""); setSearch(""); setDateRange({ start: null, end: null }); }} style={{
+              <button className="lk-hover lk-appear lk-clear" onClick={() => { setFDept([]); setFStatus([]); setFScore(""); setScoreMin(""); setScoreMax(""); setSearch(""); setDateRange({ start: null, end: null }); }} style={{
                 display: "flex", alignItems: "center", gap: 5, padding: "9px 14px", borderRadius: 22,
                 border: "none", background: `${t.danger}14`, color: t.danger, fontSize: 13,
                 fontWeight: 600, cursor: "pointer"
@@ -2252,7 +2254,7 @@ ${motionCss(t)}`}</style>
                 </span>
               }>
                 <div className="lk-scroll" style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                  <table className="lk-named lk-persons" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                     <thead><tr>
                       <Th>Rank</Th><Th>Name</Th><Th>Department</Th>
                       <Th align="right">Score</Th><Th align="right">Planned</Th><Th align="right">Actual</Th>
@@ -2262,7 +2264,7 @@ ${motionCss(t)}`}</style>
                       {list.map((r, i) => (
                         <tr key={r.dept} style={{ borderTop: `1px solid ${t.border}` }}>
                           <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}.</td>
-                          <td style={{ padding: "11px 12px", fontWeight: 600, whiteSpace: "nowrap" }}><DoerName name={r.name} link={r.link} /></td>
+                          <td style={{ padding: "11px 12px", fontWeight: 600, whiteSpace: "nowrap" }}><DoerName name={r.name} link={r.link} /><small className="lk-dept-sub">{r.dept}</small></td>
                           <td className="name-cell" title={r.dept} style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
                           <td style={{ ...td, fontWeight: 700, background: scoreBg(r.score), color: scoreColor(r.score) }}><Score key={r.name} count value={r.score} /></td>
                           <td style={td}>{fmt(r.planned)}</td>
@@ -2285,7 +2287,7 @@ ${motionCss(t)}`}</style>
           {tab === "emp" && (
             <Panel t={t} title={`Employee Performance · ${sorted.length} employees`} style={{ padding: 0 }}>
               <div ref={scrollRef} className="lk-scroll" style={{ overflowX: "auto" }} onScroll={onTableScroll}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <table className="lk-named lk-persons" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead><tr>
                     <Th>Rank</Th><Th k="name">Employee</Th><Th k="dept">Department</Th>
                     <Th k="score" align="right">Score</Th><Th k="planned" align="right">Planned</Th>
@@ -2313,7 +2315,7 @@ ${motionCss(t)}`}</style>
                             <span aria-hidden="true" style={{ display: "inline-block", marginRight: 6, color: t.sub, fontSize: 11, transition: "transform var(--lk-base) var(--lk-move)", transform: openDoer === r.name ? "rotate(90deg)" : "none" }}>▶</span>{r.score == null ? "–" : i + 1}
                           </button>
                         </td>
-                        <td style={{ padding: "10px 12px", fontWeight: 600 }}><DoerName name={r.name} link={r.link} /></td>
+                        <td style={{ padding: "10px 12px", fontWeight: 600 }}><DoerName name={r.name} link={r.link} /><small className="lk-dept-sub">{r.dept}</small></td>
                         <td style={{ padding: "10px 12px", color: t.sub }}>{r.dept}</td>
                         <td style={{
                           padding: "10px 12px", textAlign: "right", fontWeight: 600,
@@ -2531,7 +2533,7 @@ ${motionCss(t)}`}</style>
           {tab === "scores" && (
             <Panel t={t} title={`Score Summary · ${scoreSummary.length} employees`} style={{ padding: 0 }}>
               <div className="lk-scroll" style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <table className="lk-named lk-persons" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead><tr>
                     {[
                       { label: "Rank", key: null, align: "left" },
@@ -2553,7 +2555,7 @@ ${motionCss(t)}`}</style>
                           display: "inline-flex", alignItems: "center", gap: 4,
                           justifyContent: col.align === "right" ? "flex-end" : "flex-start"
                         }}>
-                          {col.label}
+                          <span>{col.label.replace(" Score", "")}{col.label.endsWith(" Score") && <span className="lk-long"> Score</span>}</span>
                           {col.key && (scoreSort.key === col.key
                             ? (scoreSort.dir === "desc" ? <ChevronDown size={13} /> : <ChevronUp size={13} />)
                             : <ArrowUpDown size={12} style={{ opacity: .4 }} />)}
@@ -2570,7 +2572,7 @@ ${motionCss(t)}`}</style>
                         onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                         onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                         <td className="rank-cell">{r.yearly == null && r.monthly == null && r.weekly == null ? "–" : i + 1}</td>
-                        <td className="name-cell" title={r.name}><DoerName name={r.name} /></td>
+                        <td className="name-cell" title={r.name}><DoerName name={r.name} /><small className="lk-dept-sub">{r.dept}</small></td>
                         <td style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
                         <td style={{
                           padding: "11px 12px", textAlign: "right", fontWeight: 600,
