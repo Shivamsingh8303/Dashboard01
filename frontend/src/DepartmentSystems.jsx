@@ -45,6 +45,7 @@ export function useBoxWidth(boxRef) {
   return width;
 }
 
+const RANKING = { key: "ranking", label: "Ranking", num: true }; // the system's score, column C of the sheet
 const COLUMNS = [
   { key: "format", label: "Format" },
   { key: "dataSource", label: "Data Entry / Data source" },
@@ -67,7 +68,7 @@ export function allSystems(groups) {
   return [...unique.values()].sort((a, b) => a.department.localeCompare(b.department) || a.name.localeCompare(b.name));
 }
 
-export default function DepartmentSystems({ dept, all = false, api, t }) {
+export default function DepartmentSystems({ dept, all = false, api, t, scoreCell }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
   const boxRef = useRef(null), width = useBoxWidth(boxRef);
 
@@ -83,7 +84,12 @@ export default function DepartmentSystems({ dept, all = false, api, t }) {
     () => (all ? allSystems(state.data?.groups) : state.data?.groups?.[normDept(dept)] || []),
     [all, dept, state.data]
   );
-  const columns = all ? [{ key: "department", label: "Department" }, ...COLUMNS] : COLUMNS;
+  const columns = [RANKING, ...(all ? [{ key: "department", label: "Department" }] : []), ...COLUMNS];
+  // Score colours, as in the other tables. Nothing planned = no colour, so its 0.00 does not look like a perfect score.
+  const rankStyle = (s) => {
+    const n = parseFloat(s.ranking);
+    return Number.isFinite(n) && parseFloat(s.totalActivities) > 0 ? { ...scoreCell?.(n), fontWeight: 700 } : null;
+  };
   const cell = { padding: "9px 12px", borderTop: `1px solid ${t.border}`, whiteSpace: "nowrap", fontSize: 12.5 };
   const head = { ...cell, borderTop: "none", fontSize: 11.5, fontWeight: 700, color: t.header, background: t.hover, position: "sticky", top: 0 };
   const sticky = { position: "sticky", left: 0, zIndex: 1, background: t.card, boxShadow: `1px 0 0 ${t.border}` };
@@ -134,7 +140,7 @@ export default function DepartmentSystems({ dept, all = false, api, t }) {
                         </div>
                       </td>
                       {columns.map((c) => (
-                        <td key={c.key} style={{ ...cell, textAlign: c.num ? "right" : "left", color: c.link ? undefined : t.text }}>
+                        <td key={c.key} style={{ ...cell, textAlign: c.num ? "right" : "left", color: c.link ? undefined : t.text, ...(c === RANKING ? rankStyle(s) : null) }}>
                           {c.link ? (s[c.key] ? <ExtLink href={s[c.key]} t={t}>View</ExtLink> : "–") : show(s[c.key])}
                         </td>
                       ))}
