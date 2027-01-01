@@ -2584,7 +2584,7 @@ ${motionCss(t)}`}</style>
                     </div>
                     {caseWhy(r)}
                     <span style={{
-                      minWidth: 46, textAlign: "center", padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
+                      minWidth: 68, boxSizing: "border-box", textAlign: "center", padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
                       background: scoreBg(r.score), color: scoreColor(r.score)
                     }}><Score value={r.score} /></span>
                   </div>
@@ -2608,7 +2608,7 @@ ${motionCss(t)}`}</style>
                     </div>
                     {caseWhy(r)}
                     <span style={{
-                      minWidth: 46, textAlign: "center", padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
+                      minWidth: 68, boxSizing: "border-box", textAlign: "center", padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
                       background: scoreBg(r.score), color: scoreColor(r.score)
                     }}><Score value={r.score} /></span>
                   </div>
