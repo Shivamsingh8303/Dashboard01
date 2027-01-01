@@ -5,6 +5,7 @@ import { Fragment, Suspense, createContext, lazy, useContext } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import Doers from "./Doers";
 import Connectors from "./Connectors";
+import Erp from "./Erp";
 import DoerReport from "./DoerReport";
 import Notices from "./Notices";
 import { buildNotices } from "./noticeRules.js";
@@ -31,7 +32,7 @@ import {
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Check,
   Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers, Wrench,
-  Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug,
+  Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug, Factory,
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
@@ -1214,8 +1215,8 @@ export default function App() {
     }
   };
 
-  const withScores = !["systems", "doers", "connectors"].includes(tab) && !tab.startsWith("fms-"); // the other pages need no filters and score cards
-  const isFms = tab.startsWith("fms-"), fmsExport = useRef(() => ({ title: "FMS Report", cols: ["FMS"], rows: [] }));
+  const withScores = !["systems", "doers", "connectors", "erp"].includes(tab) && !tab.startsWith("fms-"); // the other pages need no filters and score cards
+  const isFms = tab.startsWith("fms-"), fmsExport = useRef(() => ({ title: "FMS Report", cols: ["FMS"], rows: [] })), erpExport = useRef(() => ({ title: "ERP", cols: ["ERP"], rows: [] }));
   // Build export columns + rows based on the CURRENT page (tab).
   const exportData = () => {
     if (isFms) return fmsExport.current();
@@ -1248,6 +1249,8 @@ export default function App() {
           cols: ["Year", "Score", "Productivity %", "Activities Done"],
           rows: YEARLY.map((y) => [y.year, y.score ?? "–", y.productivity + "%", y.activities]),
         };
+      case "erp":
+        return erpExport.current();
       case "doers":
         return { title: "Doers List", cols: ["#", "Doer", "Department", "Status", "Status in the sheet"], rows: (doers || []).map((d, i) => [i + 1, d.name, d.dept, d.status, d.sheet]) };
       case "scores":
@@ -1352,6 +1355,7 @@ export default function App() {
     { id: "survey", label: "Customer Survey", icon: FileSpreadsheet },
     { id: "correction", label: "Correction", icon: Wrench },
     ...(isAdmin ? [
+      { id: "erp", label: "ERP Production", icon: Factory },
       { id: "emails", label: "Employee Emails", icon: Mail },
       { id: "admin", label: "User Management", icon: Settings },
       { id: "connectors", label: "Connectors", icon: Plug },
@@ -1961,7 +1965,7 @@ ${motionCss(t)}`}</style>
               {isFms && "FMS · "}{(NAV.find((n) => n.id === tab) || {}).label}
             </h1>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: t.sub }}>
-              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {tab === "doers" ? "who is Active and who is Inactive" : tab === "connectors" ? "what the dashboard is connected to" : isFms ? "every number comes from the FMS sheets, 0 is the best score" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
+              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {tab === "doers" ? "who is Active and who is Inactive" : tab === "connectors" ? "what the dashboard is connected to" : tab === "erp" ? "daily production and lot inward from the ERP" : isFms ? "every number comes from the FMS sheets, 0 is the best score" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
             </p>
             </div>
           </div>
@@ -2587,7 +2591,8 @@ ${motionCss(t)}`}</style>
             </div>
           )}
           {tab === "emails" && isAdmin && <EmployeeEmails t={t} employees={allEmployees} api={api} />}
-          {tab === "connectors" && isAdmin && <Connectors t={t} Panel={Panel} api={api} onSync={startSync} syncing={!!sync?.running} syncedAt={sync?.running ? "" : sync?.last?.finishedAt} formUrl={FORM_URL} surveyUrl={SURVEY_URL} onFms={() => place.go({ tab: FMS_PAGES[0][0] })} />}
+          {tab === "connectors" && isAdmin && <Connectors t={t} Panel={Panel} api={api} onSync={startSync} syncing={!!sync?.running} syncedAt={sync?.running ? "" : sync?.last?.finishedAt} formUrl={FORM_URL} surveyUrl={SURVEY_URL} onFms={() => place.go({ tab: FMS_PAGES[0][0] })} onErp={() => place.go({ tab: "erp" })} />}
+          {tab === "erp" && isAdmin && <Erp t={t} Panel={Panel} KpiCard={KpiCard} api={api} exportRef={erpExport} />}
           {tab === "admin" && isAdmin && (
             <>
               <Panel t={t} style={{ padding: 0 }}
