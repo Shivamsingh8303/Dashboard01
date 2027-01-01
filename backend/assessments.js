@@ -114,7 +114,7 @@ function validate(b) {
   };
 }
 
-export function registerAssessmentRoutes(app, client, defaultDbName, scoresCol = "scoring") {
+export function registerAssessmentRoutes(app, client, defaultDbName, scoresCol = "scoring", isInactive = async () => false) {
   const dbName = process.env.ASSESS_DB_NAME || defaultDbName;
   const colName = process.env.ASSESS_COLLECTION || "assessments";
   const col = () => client.db(dbName).collection(colName);
@@ -163,9 +163,11 @@ export function registerAssessmentRoutes(app, client, defaultDbName, scoresCol =
         { $group: { _id: "$_id.n", dept: { $first: "$_id.d" } } },
         { $sort: { _id: 1 } },
       ], { allowDiskUse: true }).toArray();
-      const employees = rows
+      let employees = rows
         .map((r) => ({ name: String(r._id).trim(), dept: String(r.dept ?? "").trim() }))
         .filter((e) => e.name);
+      const off = await Promise.all(employees.map((e) => isInactive(e.name)));
+      employees = employees.filter((_, i) => !off[i]);
       empCache = { at: Date.now(), data: employees };
       res.json({ ok: true, employees });
     } catch (e) {
@@ -205,8 +207,9 @@ export function registerAssessmentRoutes(app, client, defaultDbName, scoresCol =
         } },
       ], { allowDiskUse: true }).toArray();
 
-      let rows = await fetchRows(name);
-      if (!rows.length) rows = await fetchRows(new RegExp("^\\s*" + escRe(name) + "\\s*$")); // stray spaces in the sheet data
+      const off = await isInactive(name); // set by an Admin: left out, as on the dashboard
+      let rows = off ? [] : await fetchRows(name);
+      if (!rows.length && !off) rows = await fetchRows(new RegExp("^\\s*" + escRe(name) + "\\s*$")); // stray spaces in the sheet data
 
       const sum = { planned: 0, actual: 0, late: 0, onTime: 0, pending: 0 };
       let days = 0, first = null, last = null;

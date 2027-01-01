@@ -49,6 +49,7 @@ These need `Authorization: Bearer <token>` of an active Admin (also /syncSheet):
 - /setUserStatus  -> { ok }
 - /deleteUser     -> { ok }
 - /getEmployeeEmails, /saveEmployeeEmails
+- /inactiveEmployees -> { ok, list }, /setEmployeeStatus { name, status } (kept in `employeeStatus`; the Google Sheet is not changed)
 
 ## IMPORTANT — field mapping
 Your imported `scores` collection uses the sheet's original column names
