@@ -49,6 +49,7 @@ These need `Authorization: Bearer <token>` of an active Admin (also /syncSheet):
 - /setUserStatus  -> { ok }
 - /deleteUser     -> { ok }
 - /getEmployeeEmails, /saveEmployeeEmails
+- /connectors -> { ok, at, account, list } (tries every connection, see `connectors.js`)
 - /doers -> { ok, list } (every doer, Inactive too), /setEmployeeStatus { name, status } (kept in `employeeStatus`; the Google Sheet is not changed)
 
 ## IMPORTANT — field mapping

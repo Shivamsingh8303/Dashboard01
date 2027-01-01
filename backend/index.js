@@ -4,6 +4,7 @@ import cors from "cors";
 import { MongoClient } from "mongodb";
 import compression from "compression";
 import { registerAssessmentRoutes } from "./assessments.js";
+import registerConnectorRoutes from "./connectors.js";
 import registerEmployeeStatusRoutes, { createEmployeeStatus } from "./employeeStatus.js";
 import registerEmployeeEmailRoutes from "./employeeEmails.js";
 import { syncSheetToMongo, googleAccount } from "./sheetSync.js";
@@ -136,13 +137,18 @@ app.post("/syncSheet", adminOnly(correctionStore), async (req, res) => {
   }
 });
 
+async function syncStatus() {
+  if (!syncState.running) { // the office PC syncs too, so the log knows best
+    const prev = await db.collection("sync_logs").find({ source: "sheet->scoring" }).sort({ finishedAt: -1 }).limit(1).next();
+    if (prev) { delete prev._id; delete prev.hash; syncState.last = prev; }
+  }
+  return syncState;
+}
+registerConnectorRoutes(app, { adminOnly: adminOnly(correctionStore), getDb: () => db, getSync: syncStatus, fms: fmsStore, account: await googleAccount() }); // Connectors page
+
 app.post("/syncStatus", async (req, res) => {
   try {
-    if (!syncState.running) { // the office PC syncs too, so the log knows best
-      const prev = await db.collection("sync_logs").find({ source: "sheet->scoring" }).sort({ finishedAt: -1 }).limit(1).next();
-      if (prev) { delete prev._id; delete prev.hash; syncState.last = prev; }
-    }
-    res.json({ ok: true, status: syncState });
+    res.json({ ok: true, status: await syncStatus() });
   } catch (e) {
     res.json({ ok: false, error: e.message });
   }
