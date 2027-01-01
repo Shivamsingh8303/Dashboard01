@@ -3,6 +3,7 @@ import EmployeeEmails from "./EmployeeEmails";
 import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment, Suspense, createContext, lazy, useContext } from "react";
 import DepartmentSystems from "./DepartmentSystems";
+import Doers from "./Doers";
 import DoerReport from "./DoerReport";
 import Notices from "./Notices";
 import { buildNotices } from "./noticeRules.js";
@@ -973,17 +974,17 @@ export default function App() {
   }, [isAdmin, user?.username]);
 
   // ---- Active / Inactive of an employee (Admin only; the server checks it again) ----
-  const [inactive, setInactive] = useState([]); // people an Admin made Inactive here
+  const [doers, setDoers] = useState(null), [doersError, setDoersError] = useState(""); // every doer of the sheet, Inactive too
   const [statusBusy, setStatusBusy] = useState("");
-  const loadInactive = () => api("inactiveEmployees").then((r) => { if (r.ok) setInactive(r.list); });
-  useEffect(() => { if (isAdmin) loadInactive(); else setInactive([]); }, [isAdmin, user?.username]);
+  const loadDoers = () => { setDoersError(""); return api("doers").then((r) => { if (r.ok) setDoers(r.list); else setDoersError(r.error || "The list could not be loaded."); }); };
+  useEffect(() => { if (!isAdmin) setDoers(null); else if (tab === "doers") loadDoers(); }, [isAdmin, tab]);
   const setEmployeeStatus = async (name, status) => {
     if (statusBusy || !window.confirm(status === "Inactive"
-      ? `Make ${name} Inactive?\n\nTheir scores leave the dashboard, the totals and the chat for everyone. You can make them Active again at any time. The Google Sheet is not changed.`
+      ? `Make ${name} Inactive?\n\nTheir scores leave the dashboard, the totals and the chat for everyone. You can make them Active again on the Doers List page. The Google Sheet is not changed.`
       : `Make ${name} Active?\n\nTheir scores will count on the dashboard for everyone.`)) return;
     setStatusBusy(name);
     const r = await api("setEmployeeStatus", { name, status });
-    if (r.ok) await Promise.all([refreshData(), loadInactive()]);
+    if (r.ok) await Promise.all([refreshData(), tab === "doers" && loadDoers()]);
     setStatusBusy("");
     sayAboutSync(r.ok ? `${name} is now ${status}` : `Not saved: ${r.error || "try again."}`);
   };
@@ -1245,6 +1246,8 @@ export default function App() {
           cols: ["Year", "Score", "Productivity %", "Activities Done"],
           rows: YEARLY.map((y) => [y.year, y.score ?? "–", y.productivity + "%", y.activities]),
         };
+      case "doers":
+        return { title: "Doers List", cols: ["#", "Doer", "Department", "Status", "Status in the sheet"], rows: (doers || []).map((d, i) => [i + 1, d.name, d.dept, d.status, d.sheet]) };
       case "scores":
         return {
           title: "Score Summary Report",
@@ -1333,6 +1336,7 @@ export default function App() {
 
   const NAV = [
     { id: "emp", label: "Employee Performance", icon: Users, group: "score" },
+    { id: "doers", label: "Doers List", icon: UserCheck, group: "score" },
     { id: "dept", label: "Department Score", icon: Building2, group: "score" },
     { id: "deptTop", label: "Dept Highest Scorer", icon: TrendingUp, group: "score", sub: true },
     { id: "deptLow", label: "Dept Lowest Scorer", icon: TrendingDown, group: "score", sub: true },
@@ -1954,12 +1958,12 @@ ${motionCss(t)}`}</style>
               {isFms && "FMS · "}{(NAV.find((n) => n.id === tab) || {}).label}
             </h1>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: t.sub }}>
-              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {isFms ? "every number comes from the FMS sheets, 0 is the best score" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
+              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {tab === "doers" ? "who is Active and who is Inactive" : isFms ? "every number comes from the FMS sheets, 0 is the best score" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
             </p>
             </div>
           </div>
           {/* the filters and the score cards say nothing about the systems */}
-          {tab !== "systems" && !isFms && <div className={`lk-filters${filtersOpen ? " open" : ""}`} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          {tab !== "systems" && tab !== "doers" && !isFms && <div className={`lk-filters${filtersOpen ? " open" : ""}`} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
             <button className="lk-filter-toggle" tabIndex={window.matchMedia("(max-width:640px),(max-width:950px) and (max-height:500px)").matches ? 0 : -1} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: t.sub, fontWeight: 500, fontFamily: "inherit" }}>
               <Filter size={15} /> Filters
               {(() => {
@@ -2026,7 +2030,7 @@ ${motionCss(t)}`}</style>
             padding: "18px 24px 28px", display: "flex", flexDirection: "column", gap: 20,
             position: "relative"
           }}>
-          {tab !== "systems" && !isFms && <>
+          {tab !== "systems" && tab !== "doers" && !isFms && <>
           {/* KPI GRID */}
           <CardDeck title="Overview" hint="Tap to see all 8 numbers">
             <KpiCard t={t} icon={Users} label="Total Employees" color="blue" value={fmt(kpis.total)} />
@@ -2205,20 +2209,10 @@ ${motionCss(t)}`}</style>
             );
           })()}
 
+          {tab === "doers" && <Doers t={t} Panel={Panel} isAdmin={isAdmin} onLogin={() => setUser(null)} doers={doers} error={doersError} onRetry={loadDoers} busy={statusBusy} onSet={setEmployeeStatus} />}
+
           {tab === "emp" && (
             <Panel t={t} title={`Employee Performance · ${sorted.length} employees`} style={{ padding: 0 }}>
-              {isAdmin && inactive.length > 0 && (
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "12px 18px", borderBottom: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
-                  <b style={{ color: t.text }}>Inactive ({inactive.length})</b>
-                  {inactive.map((x) => (
-                    <button key={x.name} type="button" className="lk-hover" disabled={!!statusBusy} onClick={() => setEmployeeStatus(x.name, "Active")}
-                      title={`Made Inactive by ${x.by} on ${new Date(x.at).toLocaleDateString("en-GB")}`}
-                      style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 36, padding: "0 12px", borderRadius: 18, border: `1px solid ${t.border}`, background: t.card, color: t.text, font: "inherit", cursor: statusBusy ? "wait" : "pointer" }}>
-                      {x.name}{x.dept && <span style={{ color: t.sub }}>{x.dept}</span>}<b style={{ color: t.success }}>{statusBusy === x.name ? "Saving…" : "Make Active"}</b>
-                    </button>
-                  ))}
-                </div>
-              )}
               <div ref={scrollRef} className="lk-scroll" style={{ overflowX: "auto" }} onScroll={onTableScroll}>
                 <table className="lk-named lk-persons" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead><tr>

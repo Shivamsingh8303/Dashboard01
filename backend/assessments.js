@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { COUNTED } from "./employeeStatus.js";
 
 /* ----------------------------------------------------------------
    Employee assessment storage (MongoDB)
@@ -114,7 +115,7 @@ function validate(b) {
   };
 }
 
-export function registerAssessmentRoutes(app, client, defaultDbName, scoresCol = "scoring", isInactive = async () => false) {
+export function registerAssessmentRoutes(app, client, defaultDbName, scoresCol = "scoring", counted = async () => COUNTED) { // counted: which rows count, see employeeStatus.js
   const dbName = process.env.ASSESS_DB_NAME || defaultDbName;
   const colName = process.env.ASSESS_COLLECTION || "assessments";
   const col = () => client.db(dbName).collection(colName);
@@ -156,18 +157,18 @@ export function registerAssessmentRoutes(app, client, defaultDbName, scoresCol =
     try {
       if (!req.body?.fresh && empCache.data && Date.now() - empCache.at < 10 * 60 * 1000)
         return res.json({ ok: true, employees: empCache.data });
-      const rows = await client.db(empDb).collection(empCol).aggregate([
-        { $match: { "ACTIVE / NOT ACTIVE": { $not: /not|inactive/i }, "Person Name": { $type: "string", $ne: "" } } },
+      const scores = client.db(empDb).collection(empCol);
+      const rows = await scores.aggregate([
+        { $match: await counted(scores) },
+        { $match: { "Person Name": { $type: "string", $ne: "" } } },
         { $group: { _id: { n: "$Person Name", d: "$Department" }, c: { $sum: 1 } } },
         { $sort: { c: -1 } },
         { $group: { _id: "$_id.n", dept: { $first: "$_id.d" } } },
         { $sort: { _id: 1 } },
       ], { allowDiskUse: true }).toArray();
-      let employees = rows
+      const employees = rows
         .map((r) => ({ name: String(r._id).trim(), dept: String(r.dept ?? "").trim() }))
         .filter((e) => e.name);
-      const off = await Promise.all(employees.map((e) => isInactive(e.name)));
-      employees = employees.filter((_, i) => !off[i]);
       empCache = { at: Date.now(), data: employees };
       res.json({ ok: true, employees });
     } catch (e) {
@@ -195,8 +196,10 @@ export function registerAssessmentRoutes(app, client, defaultDbName, scoresCol =
       // best effort: makes the per-employee lookup fast (runs once, never blocks / fails the request)
       nameIdx ||= coll.createIndex({ "Person Name": 1 }).catch(() => {});
 
+      const match = await counted(coll);
       const fetchRows = (nameFilter) => coll.aggregate([
-        { $match: { "Person Name": nameFilter, "ACTIVE / NOT ACTIVE": { $not: /not|inactive/i } } },
+        { $match: { "Person Name": nameFilter } },
+        { $match: match },
         { $project: {
             _id: 0, date: "$From",
             planned: num("$Total TODAY Activities (Planned)"),
@@ -207,9 +210,8 @@ export function registerAssessmentRoutes(app, client, defaultDbName, scoresCol =
         } },
       ], { allowDiskUse: true }).toArray();
 
-      const off = await isInactive(name); // set by an Admin: left out, as on the dashboard
-      let rows = off ? [] : await fetchRows(name);
-      if (!rows.length && !off) rows = await fetchRows(new RegExp("^\\s*" + escRe(name) + "\\s*$")); // stray spaces in the sheet data
+      let rows = await fetchRows(name);
+      if (!rows.length) rows = await fetchRows(new RegExp("^\\s*" + escRe(name) + "\\s*$")); // stray spaces in the sheet data
 
       const sum = { planned: 0, actual: 0, late: 0, onTime: 0, pending: 0 };
       let days = 0, first = null, last = null;

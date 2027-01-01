@@ -76,14 +76,13 @@ const client = new MongoClient(MONGO_URI, {
 });
 let db;
 const employeeStatus = createEmployeeStatus(() => db); // Active / Inactive set by an Admin
-registerAssessmentRoutes(app, client, DB_NAME, SCORES_COL, employeeStatus.isInactive); // employee form -> MongoDB "assessments"
+registerAssessmentRoutes(app, client, DB_NAME, SCORES_COL, employeeStatus.match); // employee form -> MongoDB "assessments"
 const dataStore = createStore(() => db, SCORES_COL, undefined, employeeStatus);
 registerAssistantRoutes(app, dataStore, { getFms: () => fmsStore.list() }); // AI chat (read-only)
 const correctionStore = createCorrectionStore(() => db, USERS_COL, () => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, ""));
 registerCorrectionRoutes(app, correctionStore); // Correction page: reads and changes the task sheet, login needed
 registerEmployeeEmailRoutes(app, () => db, adminOnly(correctionStore)); // names and email addresses, Admin login needed
-registerEmployeeStatusRoutes(app, { getDb: () => db, status: employeeStatus, adminOnly: adminOnly(correctionStore), refresh: () => dataStore.refresh(),
-  findEmployee: (name) => dataStore.get()?.rows.find((r) => r.name.toUpperCase() === name.toUpperCase()) });
+registerEmployeeStatusRoutes(app, { getDb: () => db, status: employeeStatus, adminOnly: adminOnly(correctionStore), refresh: () => dataStore.refresh() });
 registerLogin(app, () => db.collection(USERS_COL), correctionStore);
 registerUserRoutes(app, () => db.collection(USERS_COL), correctionStore); // user management, Admin login needed
 registerWorkRoutes(app, { store: correctionStore, getSystems: systemSheets, account: await googleAccount(), log: (entry) => db.collection("workLog").insertOne(entry) }); // work in a Checklist or FMS
@@ -182,6 +181,7 @@ client.connect().then(async () => {
   await ensureIndexes();
   dataStore.start(); // loads in the background
   app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
+  if (!await db.collection("employeeList").findOne({ _id: "list" })) runSheetSync("auto"); // the Doers page needs its first list
   if (SYNC_INTERVAL_HOURS > 0) {
     setInterval(() => runSheetSync("auto"), SYNC_INTERVAL_HOURS * 3600 * 1000);
     console.log(`Auto sheet sync every ${SYNC_INTERVAL_HOURS}h`);

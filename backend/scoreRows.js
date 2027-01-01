@@ -1,6 +1,8 @@
 // Reads the dashboard rows from MongoDB. Used by /getData and by the AI assistant,
 // so both always start from the same data.
 
+import { COUNTED } from "./employeeStatus.js";
+
 // Turn a raw "From" value into a clean DD/MM/YYYY string. Never use the
 // "Date" column (it was just a day-count 1,2,3...). Returns "" if unusable.
 // Takes the VALUE (not the doc) — the $project stage already extracted it.
@@ -23,8 +25,6 @@ function cleanDate(v) {
 }
 
 const num = (field) => ({ $convert: { input: field, to: "double", onError: 0, onNull: 0 } });
-// Skip INACTIVE / NOT ACTIVE employees — keep Active, #N/A, and blank.
-const MATCH = { $match: { "ACTIVE / NOT ACTIVE": { $not: /not|inactive/i } } };
 
 // One-letter names keep the transfer from MongoDB small; the real names are restored below.
 const FIELDS = {
@@ -36,8 +36,10 @@ const FIELDS = {
   m: ["active", "$ACTIVE / NOT ACTIVE"], n: ["year", "$Year"],
 };
 
+// match: which rows count, see employeeStatus.js. Without it INACTIVE / NOT ACTIVE people are skipped.
 // Yields the rows one by one, so the whole table is never held twice in memory.
-export async function* readScoreRows(collection) {
+export async function* readScoreRows(collection, match = COUNTED) {
+  const MATCH = { $match: match };
   // The sheet link is the same on every row of a person, so fetch it once per person.
   const links = await collection.aggregate([MATCH, { $match: { Link: { $nin: [null, ""] } } }, { $group: { _id: "$Person Name", link: { $first: "$Link" } } }]).toArray();
   const linkOf = new Map(links.map((x) => [x._id, x.link]));
