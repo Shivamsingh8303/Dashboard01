@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import EmployeeEmails from "./EmployeeEmails";
 import { DoerName, setDoerLinks } from "./doerLinks";
-import { Fragment, Suspense, lazy } from "react";
+import { Fragment, Suspense, createContext, lazy, useContext } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import DoerReport from "./DoerReport";
 import Notices from "./Notices";
@@ -13,7 +13,7 @@ import { usePlace } from "./places";
 import { readSaved, save } from "./savedData";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
-import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Page, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, SmoothHeight, ButtonSpin, Confetti, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
+import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Page, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, ButtonSpin, Confetti, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
 import {
   SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, scoreOf, byScore, pad, fmtDate,
   normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals, latestScores, periodLabel } from "./kpi";
@@ -27,7 +27,7 @@ import {
   Building2, CalendarDays, CalendarRange, Trophy, Sparkles,
   ChevronUp, ChevronDown, ArrowUpDown, ChevronLeft, ChevronRight,
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
-  Printer, User, Phone, AtSign, Check,
+  Printer, User, Check,
   Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers, Wrench,
   Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck,
 } from "lucide-react";
@@ -98,13 +98,14 @@ async function api(action, payload = {}) {
 const TOKENS = {
   light: {
     bg: "#F5F6F8", card: "#FFFFFF", border: "#DADCE0", primary: "#1A73E8", onPrimary: "#FFFFFF",
-    success: "#34A853", warning: "#FBBC04", danger: "#EA4335", text: "#202124",
+    success: "#137333", warning: "#FBBC04", danger: "#C5221F", text: "#202124",
+    warnText: "#8F4E00", // amber for words and numbers; `warning` is for shapes only
     sub: "#5F6368", hover: "#F1F3F4", track: "#E8EAED",
     header: "#5F6368", // same as sub in light mode
   },
   dark: {
     bg: "#1B1C1F", card: "#26282C", border: "#3C4043", primary: "#8AB4F8", onPrimary: "#202124",
-    success: "#81C995", warning: "#FDD663", danger: "#F28B82", text: "#E8EAED",
+    success: "#81C995", warning: "#FDD663", danger: "#F28B82", text: "#E8EAED", warnText: "#FDD663",
     sub: "#9AA0A6", hover: "#303134", track: "#3C4043",
     header: "#D4AF37", // gold in dark mode
   },
@@ -126,11 +127,11 @@ const fmt = (n) => n.toLocaleString("en-US");
 // Thresholds are computed from the actual data range so colors always spread,
 // whether scores run 0..100, -45..100, or -250..0 (your real sheet values).
 const RAG = {
-  green: { fg: "#1E8E3E", bg: "rgba(52,168,83,.20)", label: "Green" },
-  amber: { fg: "#B06000", bg: "rgba(251,188,4,.24)", label: "Amber" },
-  red: { fg: "#C5221F", bg: "rgba(234,67,53,.20)", label: "Red" },
+  green: { fg: "#0D652D", bg: "rgba(52,168,83,.20)", label: "Green" },
+  amber: { fg: "#8F4E00", bg: "rgba(251,188,4,.24)", label: "Amber" },
+  red: { fg: "#B31412", bg: "rgba(234,67,53,.20)", label: "Red" },
 };
-const RAG_TEXT = { light: ["#1E8E3E", "#B06000", "#C5221F"], dark: ["#81C995", "#FDD663", "#F28B82"] };
+const RAG_TEXT = { light: ["#0D652D", "#8F4E00", "#B31412"], dark: ["#81C995", "#FDD663", "#F28B82"] };
 function setRagTheme(dark) { // score text stays readable on dark cards
   [RAG.green.fg, RAG.amber.fg, RAG.red.fg] = RAG_TEXT[dark ? "dark" : "light"];
 }
@@ -365,7 +366,7 @@ function Calendar({ t, view, setView, value, onPick, rangeStart, rangeEnd }) {
             <button key={i} onClick={() => onPick(d)} style={{
               border: "none", cursor: "pointer", padding: "4px 0", fontSize: 11, borderRadius: 6,
               background: sel ? t.primary : within ? `${t.primary}22` : "transparent",
-              color: sel ? "#fff" : t.text, fontWeight: sel ? 600 : 400
+              color: sel ? t.onPrimary : t.text, fontWeight: sel ? 600 : 400
             }}
               onMouseEnter={(e) => { if (!sel) e.currentTarget.style.background = t.hover; }}
               onMouseLeave={(e) => { if (!sel) e.currentTarget.style.background = within ? `${t.primary}22` : "transparent"; }}>
@@ -507,7 +508,7 @@ function DateRangePicker({ t, range, setRange, min, max }) {
               }}>Clear</button>
               <button onClick={apply} disabled={!start || !end} style={{
                 border: "none", borderRadius: 20,
-                background: (!start || !end) ? t.track : t.primary, color: "#fff", fontSize: 13,
+                background: (!start || !end) ? t.track : t.primary, color: (!start || !end) ? t.sub : t.onPrimary, fontSize: 13,
                 fontWeight: 600, cursor: (!start || !end) ? "not-allowed" : "pointer", padding: "8px 20px"
               }}>Apply</button>
             </div>
@@ -522,15 +523,6 @@ function DateRangePicker({ t, range, setRange, min, max }) {
    AUTH — backed by MongoDB "users" collection (Node.js backend)
    Fields: fullName, email, mobile, username, password, role, status
 ----------------------------------------------------------------- */
-function pwStrength(pw) {
-  let s = 0;
-  if (pw.length >= 8) s++;
-  if (/[A-Z]/.test(pw)) s++;
-  if (/[0-9]/.test(pw)) s++;
-  if (/[^A-Za-z0-9]/.test(pw)) s++;
-  return s; // 0-4
-}
-
 // Module-level so they aren't recreated each render (avoids input focus loss).
 function LoginWrap({ icon: Ic, t, children }) {
   return (
@@ -540,18 +532,45 @@ function LoginWrap({ icon: Ic, t, children }) {
     </div>
   );
 }
-function LoginLabel({ t, children }) {
-  return <label style={{ fontSize: 12.5, fontWeight: 600, color: t.sub }}>{children}</label>;
+// A column heading that sorts: a real button, so the keyboard and screen readers can use it too.
+function SortHead({ on, dir, onSort, align, children }) {
+  const inside = { display: "inline-flex", alignItems: "center", gap: 4, justifyContent: align === "right" ? "flex-end" : "flex-start" };
+  if (!onSort) return <span style={inside}>{children}</span>;
+  return (
+    <button type="button" className="lk-sort" onClick={onSort} style={{ ...inside, padding: "11px 12px", margin: "-11px -12px", border: "none", background: "transparent", color: "inherit", font: "inherit", letterSpacing: "inherit", textTransform: "inherit", whiteSpace: "nowrap", cursor: "pointer" }}>
+      {children}
+      {on ? (dir === "desc" ? <ChevronDown size={13} /> : <ChevronUp size={13} />) : <ArrowUpDown size={12} style={{ opacity: .4 }} />}
+    </button>
+  );
+}
+const ariaSort = (on, dir) => (on ? (dir === "desc" ? "descending" : "ascending") : undefined);
+
+// The heading of a table column. It lives outside App: made again on each render, its button would lose the keyboard.
+const TableSort = createContext(null);
+function Th({ k, children, align = "left" }) {
+  const { t, sort, setSort } = useContext(TableSort);
+  return (
+    <th aria-sort={ariaSort(k && sort.key === k, sort.dir)}
+      style={{
+        padding: "11px 12px", textAlign: align, fontSize: 12, fontWeight: 800, color: t.header,
+        userSelect: "none", position: "sticky", top: 0,
+        background: t.hover, whiteSpace: "nowrap"
+      }}>
+      <SortHead on={sort.key === k} dir={sort.dir} align={align}
+        onSort={k && (() => setSort({ key: k, dir: sort.key === k && sort.dir === "desc" ? "asc" : "desc" }))}>{children}</SortHead>
+    </th>
+  );
+}
+
+function LoginLabel({ t, id, children }) {
+  return <label htmlFor={id} style={{ fontSize: 12.5, fontWeight: 600, color: t.sub }}>{children}</label>;
 }
 
 function LoginPage({ onLogin, onBack }) {
   const t = TOKENS.light;
-  const [mode, setMode] = useState("login"); // login | signup
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [turn, setTurn] = useState(""); // which side the other form slides in from
   const card = useRef(null), pwBox = useRef(null);
-  const go = (m) => { setMode(m); setTurn(m === "signup" ? "next" : "back"); };
   const refuse = (text) => {
     setErr(text); shake(card.current);
     // On a phone the message can be above the screen when the button is pressed.
@@ -565,10 +584,6 @@ function LoginPage({ onLogin, onBack }) {
   const [loginPw, setLoginPw] = useState("");
   const [remember, setRemember] = useState(true);
 
-  // signup fields
-  const [su, setSu] = useState({ fullName: "", email: "", mobile: "", username: "", password: "", confirm: "" });
-  const setF = (k, v) => setSu((p) => ({ ...p, [k]: v }));
-
   const doLogin = async () => {
     setErr(""); setBusy(true);
     const r = await api("loginUser", { loginId: loginId.trim(), password: loginPw });
@@ -577,41 +592,11 @@ function LoginPage({ onLogin, onBack }) {
     else refuse(r.error || "Invalid credentials.");
   };
 
-  const doSignup = async () => {
-    setErr("");
-    if (!su.fullName.trim()) return refuse("Full name is required.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(su.email)) return refuse("Enter a valid email address.");
-    if (!/^\d{10}$/.test(su.mobile)) return refuse("Mobile must be 10 digits.");
-    if (su.username.trim().length < 3) return refuse("Username must be at least 3 characters.");
-    if (pwStrength(su.password) < 2) return refuse("Password too weak. Add length, numbers, or symbols.");
-    if (su.password !== su.confirm) return refuse("Passwords do not match.");
-
-    setBusy(true);
-    const r = await api("registerUser", {
-      fullName: su.fullName.trim(), email: su.email.trim(), mobile: su.mobile,
-      username: su.username.trim(), password: su.password,
-    });
-    setBusy(false);
-    if (r.ok) {
-      setToast(`Account created! You can sign in now.`);
-      go("login");
-      setLoginId(su.username.trim());
-      setSu({ fullName: "", email: "", mobile: "", username: "", password: "", confirm: "" });
-      setTimeout(() => setToast(""), 4000);
-    } else {
-      refuse(r.error || "Registration failed.");
-    }
-  };
-
   const field = {
     width: "100%", padding: "12px 14px 12px 42px", borderRadius: 10,
     border: `1px solid ${t.border}`, fontSize: 14, outline: "none", color: t.text,
     background: "#fff", boxSizing: "border-box",
   };
-
-  const strength = pwStrength(su.password);
-  const strengthLabel = ["Very weak", "Weak", "Fair", "Good", "Strong"][strength];
-  const strengthColor = ["#EA4335", "#EA4335", "#FBBC04", "#34A853", "#1E8E3E"][strength];
 
   return (
     <div className="lk-login-page" style={{
@@ -656,7 +641,7 @@ function LoginPage({ onLogin, onBack }) {
         @media(max-width:360px){.lk-login{padding:20px 14px!important}}
 ${motionCss(t)}`}</style>
 
-      <Toast good text={toast && <span style={{ display: "flex", alignItems: "center", gap: 9 }}><Check size={17} /> {toast}</span>} />
+      <Toast good text={toast && <span style={{ display: "flex", alignItems: "center", gap: 9 }}><Lock size={17} /> {toast}</span>} />
 
       <div className="lk-login" ref={card} style={{
         width: "100%", maxWidth: 420, background: "#fff", borderRadius: 20,
@@ -673,31 +658,12 @@ ${motionCss(t)}`}</style>
           </button>
         )}
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, marginBottom: 10 }}>
-          <img src="/logo.webp" alt="logo" style={{ height: 150, width: "auto", objectFit: "contain", display: "block", marginTop: "-30px" }} />
+          <img src="/logo.webp" alt="Bhaskar Silk Mills" style={{ height: 150, width: "auto", objectFit: "contain", display: "block", marginTop: "-30px" }} />
           <div style={{ fontWeight: 700, fontSize: 19, color: t.text, letterSpacing: "-.4px", marginTop: "-30px" }}>Bhaskar Employee Score</div>
         </div>
         <p style={{ margin: "0 0 20px", color: t.sub, fontSize: 13.5 }}>
-          {mode === "login" ? "Welcome back — sign in to continue" : "Create your account"}
+          Welcome back — sign in to continue
         </p>
-
-        {/* Mode toggle */}
-        <div style={{ position: "relative", display: "flex", background: "#F1F3F4", borderRadius: 10, padding: 4, marginBottom: 20 }}>
-          <span aria-hidden="true" style={{
-            position: "absolute", top: 4, bottom: 4, left: 4, width: "calc(50% - 4px)", borderRadius: 7, background: "#fff",
-            boxShadow: "0 1px 3px rgba(60,64,67,.18)", transform: mode === "signup" ? "translateX(100%)" : "none",
-            transition: "transform var(--lk-base) var(--lk-move)"
-          }} />
-          {["login", "signup"].map((m) => (
-            <button key={m} onClick={() => { go(m); setErr(""); }} style={{
-              position: "relative", flex: 1, padding: "8px",
-              border: "none", borderRadius: 7, cursor: "pointer", fontSize: 13.5, fontWeight: 600,
-              background: "transparent", color: mode === m ? t.primary : t.sub
-            }}>
-              {m === "login" ? "Sign In" : "Sign Up"}
-            </button>
-          ))}
-
-        </div>
 
         <Expand open={!!err}>
           <div role="alert" style={{ scrollMarginTop: 90,
@@ -706,139 +672,54 @@ ${motionCss(t)}`}</style>
           }}>{err}</div>
         </Expand>
 
-        <SmoothHeight on={mode}>
-        <div key={mode} className={`lk-days ${turn}`}>
-        {mode === "login" ? (
-          <>
-            <LoginLabel t={t}>Username or Email</LoginLabel>
-            <LoginWrap icon={User} t={t}>
-              <input value={loginId} onChange={(e) => setLoginId(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && doLogin()}
-                name="username" autoComplete="username" placeholder="username or you@company.com" style={field} />
-            </LoginWrap>
-            <LoginLabel t={t}>Password</LoginLabel>
-            <div style={{ position: "relative", margin: "6px 0 8px" }}>
-              <Lock size={17} color={t.sub} style={{ position: "absolute", left: 14, top: 13 }} />
-              <input ref={pwBox} name="password" autoComplete="current-password" value={loginPw} type={showPw ? "text" : "password"}
-                onChange={(e) => setLoginPw(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && doLogin()}
-                placeholder="••••••••" style={field} />
-              <button onClick={() => setShowPw(!showPw)} aria-label={showPw ? "Hide password" : "Show password"} style={{
-                position: "absolute", right: 2, top: 0, width: 42, height: "100%", display: "grid", placeItems: "center", padding: 0,
-                border: "none", background: "transparent", cursor: "pointer", color: t.sub
-              }}>
-                {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
-              </button>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "4px 0 8px" }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12.5, color: t.sub, cursor: "pointer" }}>
-                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)}
-                  style={{ accentColor: t.primary }} /> Remember me
-              </label>
-              <button onClick={() => { setToast("Password reset link would be emailed (forgotPassword API)."); setTimeout(() => setToast(""), 3500); }}
-                style={{
-                  border: "none", background: "transparent", color: t.primary, fontSize: 12.5,
-                  fontWeight: 600, cursor: "pointer"
-                }}>Forgot password?</button>
-            </div>
-
-            <button onClick={doLogin} disabled={busy} style={{
-              width: "100%", marginTop: 10, padding: "13px",
-              border: "none", borderRadius: 10, background: t.primary, color: t.onPrimary, fontSize: 14.5,
-              fontWeight: 600, cursor: busy ? "wait" : "pointer", display: "flex", justifyContent: "center",
-              alignItems: "center", gap: 9
-            }}>
-              {busy && <ButtonSpin />}
-              {busy ? "Signing in…" : "Sign in"}
-            </button>
-            {/* Fills in the username only. The password is never in the code: this repository and the site are public. */}
-            <button className="lk-hover" onClick={() => { setErr(""); if (loginId.trim() !== "admin") { setLoginId("admin"); setLoginPw(""); } pwBox.current?.focus(); }} disabled={busy} style={{
-              width: "100%", marginTop: 10, padding: "12px", border: `1px solid ${t.border}`, borderRadius: 10, background: t.card, color: t.text,
-              fontSize: 14, fontWeight: 600, cursor: "pointer", display: "flex", justifyContent: "center", alignItems: "center", gap: 9
-            }}>
-              <Lock size={16} color={t.primary} /> Login as Admin
-            </button>
-          </>
-        ) : (
-          <>
-            <LoginLabel t={t}>Full Name</LoginLabel>
-            <LoginWrap icon={User} t={t}>
-              <input value={su.fullName} onChange={(e) => setF("fullName", e.target.value)} placeholder="John Doe" style={field} />
-            </LoginWrap>
-            <LoginLabel t={t}>Email</LoginLabel>
-            <LoginWrap icon={Mail} t={t}>
-              <input value={su.email} onChange={(e) => setF("email", e.target.value)} placeholder="you@company.com" style={field} />
-            </LoginWrap>
-            <LoginLabel t={t}>Mobile Number</LoginLabel>
-            <LoginWrap icon={Phone} t={t}>
-              <input value={su.mobile} onChange={(e) => setF("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))}
-                placeholder="10-digit number" style={field} />
-            </LoginWrap>
-            <LoginLabel t={t}>Username</LoginLabel>
-            <LoginWrap icon={AtSign} t={t}>
-              <input value={su.username} onChange={(e) => setF("username", e.target.value)} placeholder="Choose a username" style={field} />
-            </LoginWrap>
-            <LoginLabel t={t}>Password</LoginLabel>
-            <div style={{ position: "relative", margin: "6px 0 6px" }}>
-              <Lock size={17} color={t.sub} style={{ position: "absolute", left: 14, top: 13 }} />
-              <input value={su.password} type={showPw ? "text" : "password"}
-                onChange={(e) => setF("password", e.target.value)} placeholder="••••••••" style={field} />
-              <button onClick={() => setShowPw(!showPw)} aria-label={showPw ? "Hide password" : "Show password"} style={{
-                position: "absolute", right: 2, top: 0, width: 42, height: "100%", display: "grid", placeItems: "center", padding: 0,
-                border: "none", background: "transparent", cursor: "pointer", color: t.sub
-              }}>
-                {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
-              </button>
-            </div>
-            <Expand open={!!su.password}>
-              <div style={{ margin: "0 0 12px" }}>
-                <div style={{ display: "flex", gap: 4, marginBottom: 4 }}>
-                  {[0, 1, 2, 3].map((i) => (
-                    <div key={i} style={{
-                      flex: 1, height: 4, borderRadius: 4,
-                      background: i < strength ? strengthColor : "#E8EAED", transition: "background var(--lk-base)"
-                    }} />
-                  ))}
-                </div>
-                <span style={{ fontSize: 11, color: strengthColor, fontWeight: 600 }}>{strengthLabel}</span>
-              </div>
-            </Expand>
-            <LoginLabel t={t}>Confirm Password</LoginLabel>
-            <LoginWrap icon={Lock} t={t}>
-              <input value={su.confirm} type={showPw ? "text" : "password"}
-                onChange={(e) => setF("confirm", e.target.value)} placeholder="••••••••" style={field} />
-            </LoginWrap>
-
-            <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={doSignup} disabled={busy} style={{
-                flex: 2, padding: "13px", border: "none",
-                borderRadius: 10, background: t.primary, color: t.onPrimary, fontSize: 14.5, fontWeight: 600,
-                cursor: busy ? "wait" : "pointer", display: "flex", justifyContent: "center", alignItems: "center", gap: 9
-              }}>
-                {busy && <ButtonSpin />}
-                {busy ? "Creating…" : "Register"}
-              </button>
-              <button onClick={() => setSu({ fullName: "", email: "", mobile: "", username: "", password: "", confirm: "" })}
-                style={{
-                  flex: 1, padding: "13px", borderRadius: 10, border: `1px solid ${t.border}`,
-                  background: "#fff", color: t.text, fontSize: 14, fontWeight: 500, cursor: "pointer"
-                }}>
-                Reset
-              </button>
-            </div>
-            <p style={{ textAlign: "center", fontSize: 12.5, color: t.sub, marginTop: 16 }}>
-              Already have an account?{" "}
-              <button onClick={() => { go("login"); setErr(""); }} style={{
-                border: "none",
-                background: "transparent", color: t.primary, fontWeight: 600, cursor: "pointer"
-              }}>Sign in</button>
-            </p>
-
-          </>
-
-        )}
+        <LoginLabel t={t} id="lk-login-id">Username or Email</LoginLabel>
+        <LoginWrap icon={User} t={t}>
+          <input id="lk-login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && doLogin()}
+            name="username" autoComplete="username" placeholder="username or you@company.com" style={field} />
+        </LoginWrap>
+        <LoginLabel t={t} id="lk-login-pw">Password</LoginLabel>
+        <div style={{ position: "relative", margin: "6px 0 8px" }}>
+          <Lock size={17} color={t.sub} style={{ position: "absolute", left: 14, top: 13 }} />
+          <input id="lk-login-pw" ref={pwBox} name="password" autoComplete="current-password" value={loginPw} type={showPw ? "text" : "password"}
+            onChange={(e) => setLoginPw(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && doLogin()}
+            placeholder="••••••••" style={field} />
+          <button onClick={() => setShowPw(!showPw)} aria-label={showPw ? "Hide password" : "Show password"} style={{
+            position: "absolute", right: 2, top: 0, width: 42, height: "100%", display: "grid", placeItems: "center", padding: 0,
+            border: "none", background: "transparent", cursor: "pointer", color: t.sub
+          }}>
+            {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
+          </button>
         </div>
-        </SmoothHeight>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "4px 0 8px" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12.5, color: t.sub, cursor: "pointer" }}>
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)}
+              style={{ accentColor: t.primary }} /> Remember me
+          </label>
+          <button onClick={() => { setToast("Please contact the Admin. The Admin can set a new password for you."); setTimeout(() => setToast(""), 6000); }}
+            style={{
+              border: "none", background: "transparent", color: t.primary, fontSize: 12.5,
+              fontWeight: 600, cursor: "pointer"
+            }}>Forgot password?</button>
+        </div>
+
+        <button onClick={doLogin} disabled={busy} style={{
+          width: "100%", marginTop: 10, padding: "13px",
+          border: "none", borderRadius: 10, background: t.primary, color: t.onPrimary, fontSize: 14.5,
+          fontWeight: 600, cursor: busy ? "wait" : "pointer", display: "flex", justifyContent: "center",
+          alignItems: "center", gap: 9
+        }}>
+          {busy && <ButtonSpin />}
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+        {/* Fills in the username only. The password is never in the code: this repository and the site are public. */}
+        <button className="lk-hover" onClick={() => { setErr(""); if (loginId.trim() !== "admin") { setLoginId("admin"); setLoginPw(""); } pwBox.current?.focus(); }} disabled={busy} style={{
+          width: "100%", marginTop: 10, padding: "12px", border: `1px solid ${t.border}`, borderRadius: 10, background: t.card, color: t.text,
+          fontSize: 14, fontWeight: 600, cursor: "pointer", display: "flex", justifyContent: "center", alignItems: "center", gap: 9
+        }}>
+          <Lock size={16} color={t.primary} /> Login as Admin
+        </button>
         <div style={{ textAlign: "center", marginTop: 18, fontSize: 12, color: t.sub }}>
           Made by <b style={{ color: t.primary }}>Shivam Sengar</b>
         </div>
@@ -1434,22 +1315,6 @@ export default function App() {
     { label: "Print / Screenshot", desc: "Current dashboard view", icon: Printer, color: t.sub, fn: exportPrint },
   ];
 
-  const Th = ({ k, children, align = "left" }) => (
-    <th onClick={() => k && setSort({ key: k, dir: sort.key === k && sort.dir === "desc" ? "asc" : "desc" })}
-      style={{
-        padding: "11px 12px", textAlign: align, fontSize: 12, fontWeight: 800, color: t.header,
-        cursor: k ? "pointer" : "default", userSelect: "none", position: "sticky", top: 0,
-        background: t.hover, whiteSpace: "nowrap"
-      }}>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-        {children}
-        {k && (sort.key === k
-          ? (sort.dir === "desc" ? <ChevronDown size={13} /> : <ChevronUp size={13} />)
-          : <ArrowUpDown size={12} style={{ opacity: .4 }} />)}
-      </span>
-    </th>
-  );
-
   const NAV = [
     { id: "emp", label: "Employee Performance", icon: Users, group: "score" },
     { id: "dept", label: "Department Score", icon: Building2, group: "score" },
@@ -1539,7 +1404,7 @@ export default function App() {
   );
 
   return (
-    <DataStamp.Provider value={rows}>
+    <DataStamp.Provider value={rows}><TableSort.Provider value={{ t, sort, setSort }}>
     <div style={{
       minHeight: "100vh", width: "100%", maxWidth: "100vw", overflowX: "hidden",
       background: dark
@@ -1771,7 +1636,7 @@ ${motionCss(t)}`}</style>
         WebkitOverflowScrolling: "touch"
       }}>
         <button className="lk-drawer-close" onClick={() => setSidebar(false)} aria-label="Close menu"><MenuIcon open={sidebar} /></button>
-        <img src="/logo.webp" alt="logo" style={{ height: 170, width: "auto", objectFit: "contain", display: "block", marginBottom: 8, marginTop: "-40px" }} />
+        <img src="/logo.webp" alt="Bhaskar Silk Mills" style={{ height: 170, width: "auto", objectFit: "contain", display: "block", marginBottom: 8, marginTop: "-40px" }} />
         <span style={{
           fontSize: 10.5, fontWeight: 700, color: t.sub, letterSpacing: ".8px",
           textTransform: "uppercase", padding: "0 12px 6px", marginTop: "-50px"
@@ -1894,7 +1759,7 @@ ${motionCss(t)}`}</style>
           }}>
             <Search size={16} color={t.sub} />
             <input id="lk-search-input" value={search} onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search employees or departments…" style={{
+              aria-label="Search employees or departments" placeholder="Search employees or departments…" style={{
                 border: "none", outline: "none",
                 background: "transparent", color: t.text, fontSize: 13.5, width: "100%", boxShadow: "none"
               }} />
@@ -1987,7 +1852,7 @@ ${motionCss(t)}`}</style>
                 <Bell size={20} />
                 {toCheck > 0 && <span style={{
                   position: "absolute", top: -3, right: -5, minWidth: 17, height: 17, padding: "0 4px", boxSizing: "border-box",
-                  borderRadius: 9, background: t.danger, color: "#fff", fontSize: 10.5, fontWeight: 700, lineHeight: "17px", textAlign: "center"
+                  borderRadius: 9, background: t.danger, color: t.onPrimary, fontSize: 10.5, fontWeight: 700, lineHeight: "17px", textAlign: "center"
                 }}>{toCheck}</span>}
               </button>
               <Reveal open={notifOpen}>
@@ -2401,7 +2266,7 @@ ${motionCss(t)}`}</style>
               <Panel t={t} style={{ padding: 0 }}
                 title={<div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", width: "100%", justifyContent: "space-between" }}>
                   <span>Scoring View</span>
-                  <select value={scoringView} onChange={(e) => setScoringView(e.target.value)}
+                  <select aria-label="Scoring view" value={scoringView} onChange={(e) => setScoringView(e.target.value)}
                     style={{
                       padding: "8px 14px", borderRadius: 10, border: `1px solid ${t.border}`,
                       background: t.card, color: t.text, fontSize: 13, fontWeight: 600, cursor: "pointer", outline: "none"
@@ -2525,7 +2390,7 @@ ${motionCss(t)}`}</style>
                             onClick={() => setSelYear(y.year)}
                             onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                             onMouseLeave={(e) => e.currentTarget.style.background = String(y.year) === String(activeYear) ? `${t.primary}0D` : "transparent"}>
-                            <td className="name-cell" title={y.year}>{y.year}</td>
+                            <td className="name-cell" title={y.year}><button type="button" aria-pressed={String(y.year) === String(activeYear)} style={{ padding: 0, border: "none", background: "transparent", color: "inherit", font: "inherit", cursor: "pointer" }}>{y.year}</button></td>
                             <td style={{
                               padding: "11px 12px", textAlign: "right", fontWeight: 600,
                               background: scoreBg(y.score), color: scoreColor(y.score)
@@ -2584,22 +2449,16 @@ ${motionCss(t)}`}</style>
                       { label: "Yearly Score", key: "yearly", align: "right" },
                     ].map((col) => (
                       <th key={col.label}
-                        onClick={() => col.key && setScoreSort((s) => ({ key: col.key, dir: s.key === col.key && s.dir === "desc" ? "asc" : "desc" }))}
+                        aria-sort={ariaSort(col.key && scoreSort.key === col.key, scoreSort.dir)}
                         style={{
                           padding: "11px 12px", textAlign: col.align,
                           fontSize: 12, fontWeight: 800, color: t.header, position: "sticky", top: 0,
-                          background: t.hover, whiteSpace: "nowrap",
-                          cursor: col.key ? "pointer" : "default", userSelect: "none"
+                          background: t.hover, whiteSpace: "nowrap", userSelect: "none"
                         }}>
-                        <span style={{
-                          display: "inline-flex", alignItems: "center", gap: 4,
-                          justifyContent: col.align === "right" ? "flex-end" : "flex-start"
-                        }}>
+                        <SortHead on={scoreSort.key === col.key} dir={scoreSort.dir} align={col.align}
+                          onSort={col.key && (() => setScoreSort((s) => ({ key: col.key, dir: s.key === col.key && s.dir === "desc" ? "asc" : "desc" })))}>
                           <span>{col.label.replace(" Score", "")}{col.label.endsWith(" Score") && <span className="lk-long"> Score</span>}</span>
-                          {col.key && (scoreSort.key === col.key
-                            ? (scoreSort.dir === "desc" ? <ChevronDown size={13} /> : <ChevronUp size={13} />)
-                            : <ArrowUpDown size={12} style={{ opacity: .4 }} />)}
-                        </span>
+                        </SortHead>
                       </th>
                     ))}
                   </tr></thead>
@@ -2651,7 +2510,7 @@ ${motionCss(t)}`}</style>
                   }}>
                     <span style={{ position: "relative",
                       width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center",
-                      fontSize: 12, fontWeight: 700, color: "#fff",
+                      fontSize: 12, fontWeight: 700, color: i < 3 ? "#202124" : t.onPrimary,
                       background: i === 0 ? "#FBBC04" : i === 1 ? "#9AA0A6" : i === 2 ? "#CD7F32" : t.primary
                     }}>{i + 1}{i === 0 && <Confetti go={newLeader === r.id} onDone={leaderSeen} colors={[t.primary, t.success, t.warning, t.danger]} />}</span>
                     <div style={{ flex: 1 }}>
@@ -2675,7 +2534,7 @@ ${motionCss(t)}`}</style>
                   }}>
                     <span style={{
                       width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center",
-                      fontSize: 12, fontWeight: 700, color: "#fff", background: t.danger
+                      fontSize: 12, fontWeight: 700, color: t.onPrimary, background: t.danger
                     }}>{i + 1}</span>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 600, fontSize: 13.5 }}><DoerName name={r.name} /></div>
@@ -2783,7 +2642,7 @@ ${motionCss(t)}`}</style>
                                     border: "none", cursor: (adminBusy || self) ? "not-allowed" : "pointer", fontSize: 12, fontWeight: 600,
                                     opacity: self ? 0.4 : 1,
                                     background: active ? `${t.warning}22` : `${t.success}22`,
-                                    color: active ? "#B06000" : t.success
+                                    color: active ? t.warnText : t.success
                                   }}>
                                   {active ? <><Ban size={13} /> Block</> : <><Check size={13} /> Activate</>}
                                 </button>
@@ -2904,6 +2763,6 @@ ${motionCss(t)}`}</style>
         </main>
       </div>
     </div>
-    </DataStamp.Provider>
+    </TableSort.Provider></DataStamp.Provider>
   );
 }

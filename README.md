@@ -2,7 +2,7 @@
 
 Two parts that run together:
 - backend/    → Node.js + Express server that reads your data from MongoDB Atlas
-- dashboard/  → React (Vite) dashboard UI
+- frontend/   → React (Vite) dashboard UI
 
 ```
 project/
@@ -11,7 +11,7 @@ project/
 │   ├── package.json
 │   ├── .gitignore
 │   └── README.md
-└── dashboard/
+└── frontend/
     ├── index.html
     ├── vite.config.js
     ├── package.json
@@ -51,8 +51,8 @@ STEP 1 — START THE BACKEND
 =====================================================================
 STEP 2 — START THE DASHBOARD
 =====================================================================
-1. Open a SECOND terminal in the dashboard folder:
-       cd dashboard
+1. Open a SECOND terminal in the frontend folder:
+       cd frontend
 
 2. The .env file already says:
        VITE_API_URL=http://localhost:3000
@@ -81,8 +81,9 @@ adjust toFrontendRow() to match.
 =====================================================================
 NOTES
 =====================================================================
-- Passwords are stored as plain text to mirror the original sheet setup.
-  For production, hash them with bcrypt.
+- Passwords are stored hashed (backend/password.js). Nobody can read them back:
+  if one is forgotten, the Admin sets a new one.
+- There is no sign-up page. Accounts are made by the Admin on the Admin page.
 - The "scores" collection holds your imported sheet data.
 - The "users" collection holds login accounts (admin is auto-created).
 - The dashboard auto-refreshes data every 5 minutes.

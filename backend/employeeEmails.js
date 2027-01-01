@@ -3,12 +3,12 @@
 //
 // In index.js:
 //     import registerEmployeeEmailRoutes from "./employeeEmails.js";
-//     registerEmployeeEmailRoutes(app, () => db);   // db = your connected Db, e.g. client.db("autoscore")
+//     registerEmployeeEmailRoutes(app, () => db, adminOnly(store));   // db = your connected Db, e.g. client.db("autoscore")
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const COLLECTION = "employeecontacts";
 
-export default function registerEmployeeEmailRoutes(app, getDb) {
+export default function registerEmployeeEmailRoutes(app, getDb, adminOnly) {
   let indexReady = false;
 
   const col = async () => {
@@ -23,7 +23,7 @@ export default function registerEmployeeEmailRoutes(app, getDb) {
   };
 
   // Returns every saved name + email
-  app.post("/getEmployeeEmails", async (req, res) => {
+  app.post("/getEmployeeEmails", adminOnly, async (req, res) => {
     try {
       const c = await col();
       const list = await c
@@ -36,7 +36,7 @@ export default function registerEmployeeEmailRoutes(app, getDb) {
   });
 
   // Saves one or many: body = { items: [{ name, dept, email }] }
-  app.post("/saveEmployeeEmails", async (req, res) => {
+  app.post("/saveEmployeeEmails", adminOnly, async (req, res) => {
     try {
       const items = Array.isArray(req.body.items) ? req.body.items : [];
       const ops = [];

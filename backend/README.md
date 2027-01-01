@@ -41,7 +41,6 @@ Then restart your React dev server.
 - /getData        -> { ok, rows: [...] }   (feeds the whole dashboard)
 - /getDoerReport  -> { ok, sheets, total } (one doer's work per sheet: "Performance-Daily" of the doer's own sheet, kept 5 minutes)
 - /loginUser      -> { ok, user, token }
-- /registerUser   -> { ok }
 
 These need `Authorization: Bearer <token>` of an active Admin (also /syncSheet):
 - /listUsers      -> { ok, users }
@@ -49,6 +48,7 @@ These need `Authorization: Bearer <token>` of an active Admin (also /syncSheet):
 - /updateUser     -> { ok }
 - /setUserStatus  -> { ok }
 - /deleteUser     -> { ok }
+- /getEmployeeEmails, /saveEmployeeEmails
 
 ## IMPORTANT — field mapping
 Your imported `scores` collection uses the sheet's original column names
@@ -62,8 +62,9 @@ while "From" / "To" held the real dates ("01/04/2024"). The mapper falls
 back to "From" for the real date. Adjust if needed.
 
 ## Security note
-Passwords are stored as plain text to mirror the original sheet setup.
-For production, hash them with bcrypt.
+Passwords are stored hashed with scrypt (`password.js`). Older readable ones are hashed when the server starts.
+After 5 wrong passwords for one name from one address, the login waits 15 minutes (kept in memory, so a restart clears it).
+There is no open sign-up: accounts are made by an Admin.
 
 ## Assistant: systems and "how it works" answers
 
