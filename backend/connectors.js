@@ -46,6 +46,11 @@ export function createConnectors({ getDb, getSync, fms, account = "", geminiKey 
     }),
     () => attempt({ id: "correction", url: sheetUrl(correction.spreadsheetId) }, async () => ({ title: await sheet(correction.spreadsheetId) })),
     () => attempt({ id: "transfer", url: sheetUrl(correction.transferSpreadsheetId) }, async () => ({ title: await sheet(correction.transferSpreadsheetId) })),
+    () => attempt({ id: "erp" }, async () => { // the ERP is inside the office: its PC sends the totals every 30 minutes
+      const sent = await getDb().collection("erpMeta").findOne({ _id: "sync" });
+      if (!sent?.at) return { state: "off", detail: "The office PC has not sent anything yet." };
+      return { at: sent.at, ...(now() - Date.parse(sent.at) > 2 * 3600_000 && { state: "problem", detail: "Nothing new came for more than 2 hours. Check that the office PC is on." }) };
+    }),
     () => attempt({ id: "database" }, async () => { const t = now(); await getDb().command({ ping: 1 }); return { ms: now() - t }; }),
     () => attempt({ id: "gemini" }, async () => {
       if (!geminiKey()) return { state: "off", detail: "No key is set on the server." };

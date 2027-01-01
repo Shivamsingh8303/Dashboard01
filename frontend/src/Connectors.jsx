@@ -10,16 +10,17 @@ const KINDS = {
   fms: { name: "Google Sheets: FMS systems", icon: Workflow, use: "Every FMS and checklist", say: (c) => [`${c.read} of ${c.total} sheets read`, c.reading ? "reading now" : c.at && `last read ${ago(c.at)}`] },
   correction: { name: "Google Sheets: Correction", icon: Wrench, use: "Tasks of the Correction page", say: () => ["the sheet opens"] },
   transfer: { name: "Google Sheets: Task transfer", icon: Files, use: "Transfers of the Correction page", say: () => ["the sheet opens"] },
+  erp: { name: "ERP (Decent)", icon: Boxes, use: "Daily production and lot inward", say: (c) => [`sent by the office PC ${ago(c.at)}`] },
   database: { name: "MongoDB database", icon: Database, use: "Scores, logins and settings", say: (c) => [`answered in ${c.ms} ms`] },
   gemini: { name: "Gemini AI", icon: Sparkles, use: "Free questions in the chat", say: () => ["the key works"] },
   form: { name: "Employee Form", icon: FileText, use: "Employee assessments", say: (c) => [`${num(c.saved)} forms saved`] },
 };
 const SOON = [
-  ["Google Drive", HardDrive, "Find and open company files."], ["ERP data", Boxes, "Stock, orders and production."], ["Documents", Files, "Answers from PDF and Word files."],
+  ["Google Drive", HardDrive, "Find and open company files."], ["Documents", Files, "Answers from PDF and Word files."],
   ["WhatsApp Business", MessageCircle, "Send reminders by itself. Today the FMS page opens WhatsApp for you."], ["Chrome control", Globe, "Needs a program on an office PC."], ["Computer control", Monitor, "Needs a program on an office PC."],
 ];
 
-export default function Connectors({ t, Panel, api, onSync, syncing, syncedAt, surveyUrl, formUrl, onFms }) {
+export default function Connectors({ t, Panel, api, onSync, syncing, syncedAt, surveyUrl, formUrl, onFms, onErp }) {
   const [data, setData] = useState(null), [error, setError] = useState(""), [busy, setBusy] = useState(false), [copied, setCopied] = useState(false);
   const load = async (fresh) => {
     setBusy(true); setError("");
@@ -69,6 +70,7 @@ export default function Connectors({ t, Panel, api, onSync, syncing, syncedAt, s
                   )}>
                   {c.id === "scoring" && <button className="lk-hover" onClick={onSync} disabled={syncing} style={btn}><Spin busy={syncing}><RefreshCw size={14} /></Spin> {syncing ? "Syncing…" : "Sync Now"}</button>}
                   {c.id === "fms" && <button className="lk-hover" onClick={onFms} style={btn}>FMS page</button>}
+                  {c.id === "erp" && <button className="lk-hover" onClick={onErp} style={btn}>ERP page</button>}
                   {link && open(link, k.name)}
                 </Row>
               );

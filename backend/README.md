@@ -49,6 +49,8 @@ These need `Authorization: Bearer <token>` of an active Admin (also /syncSheet):
 - /setUserStatus  -> { ok }
 - /deleteUser     -> { ok }
 - /getEmployeeEmails, /saveEmployeeEmails
+- /erp { from, to, master } -> daily production and lot inward of the ERP, from `erpDaily`. `erp/sync.js` fills it on an
+  office PC every 30 minutes (Windows task "ERP sync (30 min)"); it needs ERP_SERVER, ERP_USER, ERP_PASSWORD in `.env`
 - /connectors -> { ok, at, account, list } (tries every connection, see `connectors.js`)
 - /doers -> { ok, list } (every doer, Inactive too), /setEmployeeStatus { name, status } (kept in `employeeStatus`; the Google Sheet is not changed)
 

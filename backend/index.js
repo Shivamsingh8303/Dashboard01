@@ -4,6 +4,7 @@ import cors from "cors";
 import { MongoClient } from "mongodb";
 import compression from "compression";
 import { registerAssessmentRoutes } from "./assessments.js";
+import registerErpRoutes from "./erp/route.js";
 import registerConnectorRoutes from "./connectors.js";
 import registerEmployeeStatusRoutes, { createEmployeeStatus } from "./employeeStatus.js";
 import registerEmployeeEmailRoutes from "./employeeEmails.js";
@@ -144,6 +145,7 @@ async function syncStatus() {
   }
   return syncState;
 }
+registerErpRoutes(app, { adminOnly: adminOnly(correctionStore), getDb: () => db }); // ERP page, from the totals the office PC sends
 registerConnectorRoutes(app, { adminOnly: adminOnly(correctionStore), getDb: () => db, getSync: syncStatus, fms: fmsStore, account: await googleAccount() }); // Connectors page
 
 app.post("/syncStatus", async (req, res) => {
