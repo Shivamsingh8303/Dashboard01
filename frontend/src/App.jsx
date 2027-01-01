@@ -4,6 +4,7 @@ import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment, Suspense, createContext, lazy, useContext } from "react";
 import DepartmentSystems from "./DepartmentSystems";
 import Doers from "./Doers";
+import Connectors from "./Connectors";
 import DoerReport from "./DoerReport";
 import Notices from "./Notices";
 import { buildNotices } from "./noticeRules.js";
@@ -30,7 +31,7 @@ import {
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Check,
   Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers, Wrench,
-  Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck,
+  Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug,
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
@@ -1213,6 +1214,7 @@ export default function App() {
     }
   };
 
+  const withScores = !["systems", "doers", "connectors"].includes(tab) && !tab.startsWith("fms-"); // the other pages need no filters and score cards
   const isFms = tab.startsWith("fms-"), fmsExport = useRef(() => ({ title: "FMS Report", cols: ["FMS"], rows: [] }));
   // Build export columns + rows based on the CURRENT page (tab).
   const exportData = () => {
@@ -1352,6 +1354,7 @@ export default function App() {
     ...(isAdmin ? [
       { id: "emails", label: "Employee Emails", icon: Mail },
       { id: "admin", label: "User Management", icon: Settings },
+      { id: "connectors", label: "Connectors", icon: Plug },
     ] : []),
   ];
 
@@ -1958,12 +1961,12 @@ ${motionCss(t)}`}</style>
               {isFms && "FMS · "}{(NAV.find((n) => n.id === tab) || {}).label}
             </h1>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: t.sub }}>
-              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {tab === "doers" ? "who is Active and who is Inactive" : isFms ? "every number comes from the FMS sheets, 0 is the best score" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
+              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {tab === "doers" ? "who is Active and who is Inactive" : tab === "connectors" ? "what the dashboard is connected to" : isFms ? "every number comes from the FMS sheets, 0 is the best score" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
             </p>
             </div>
           </div>
           {/* the filters and the score cards say nothing about the systems */}
-          {tab !== "systems" && tab !== "doers" && !isFms && <div className={`lk-filters${filtersOpen ? " open" : ""}`} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          {withScores && <div className={`lk-filters${filtersOpen ? " open" : ""}`} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
             <button className="lk-filter-toggle" tabIndex={window.matchMedia("(max-width:640px),(max-width:950px) and (max-height:500px)").matches ? 0 : -1} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: t.sub, fontWeight: 500, fontFamily: "inherit" }}>
               <Filter size={15} /> Filters
               {(() => {
@@ -2030,7 +2033,7 @@ ${motionCss(t)}`}</style>
             padding: "18px 24px 28px", display: "flex", flexDirection: "column", gap: 20,
             position: "relative"
           }}>
-          {tab !== "systems" && tab !== "doers" && !isFms && <>
+          {withScores && <>
           {/* KPI GRID */}
           <CardDeck title="Overview" hint="Tap to see all 8 numbers">
             <KpiCard t={t} icon={Users} label="Total Employees" color="blue" value={fmt(kpis.total)} />
@@ -2584,6 +2587,7 @@ ${motionCss(t)}`}</style>
             </div>
           )}
           {tab === "emails" && isAdmin && <EmployeeEmails t={t} employees={allEmployees} api={api} />}
+          {tab === "connectors" && isAdmin && <Connectors t={t} Panel={Panel} api={api} onSync={startSync} syncing={!!sync?.running} syncedAt={sync?.running ? "" : sync?.last?.finishedAt} formUrl={FORM_URL} surveyUrl={SURVEY_URL} onFms={() => place.go({ tab: FMS_PAGES[0][0] })} />}
           {tab === "admin" && isAdmin && (
             <>
               <Panel t={t} style={{ padding: 0 }}
