@@ -1,6 +1,7 @@
 // Keeps the dashboard rows in memory, ready for the AI assistant, plus a compressed
 // copy of the /getData reply. MongoDB is only read again when the data has changed.
 import zlib from "node:zlib";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { readScoreRows } from "../scoreRows.js";
 import { normalizeRow } from "../kpi.js";
@@ -35,7 +36,7 @@ function compactor() {
   };
 }
 
-export function createStore(getDb, collectionName, readRows = readScoreRows) {
+export function createStore(getDb, collectionName, readRows = readScoreRows, status = null) { // status: what an Admin set in the application, see employeeStatus.js
   let state = null;     // { rows, asOf, version, loadedAt, reply: { br, gzip } }
   let running = null;   // load in progress
   let queued = null;    // one more load after it, shared by everyone who asked meanwhile
@@ -44,12 +45,13 @@ export function createStore(getDb, collectionName, readRows = readScoreRows) {
   // Changes whenever a sync replaces the collection, even if its log entry is missing.
   async function readVersion() {
     const db = getDb();
-    const [info, count, sync] = await Promise.all([
+    const [info, count, sync, set] = await Promise.all([
       db.listCollections({ name: collectionName }).next(),
       db.collection(collectionName).estimatedDocumentCount(),
       db.collection("sync_logs").find({ source: "sheet->scoring" }).sort({ finishedAt: -1 }).limit(1).next(),
+      status?.version() ?? "",
     ]);
-    return { version: `${info?.info?.uuid ?? ""}-${count}-${sync?.changedAt ?? sync?.finishedAt ?? ""}`, syncedAt: sync?.finishedAt };
+    return { version: `${info?.info?.uuid ?? ""}-${count}-${sync?.changedAt ?? sync?.finishedAt ?? ""}${set && `-${createHash("sha256").update(set).digest("hex").slice(0, 16)}`}`, syncedAt: sync?.finishedAt };
   }
 
   async function load() {
@@ -61,7 +63,8 @@ export function createStore(getDb, collectionName, readRows = readScoreRows) {
     const rows = [], compact = compactor();
     try {
       let piece = `{"ok":true,"version":${JSON.stringify(fullVersion)},"rows":[`, first = true;
-      for await (const raw of readRows(getDb().collection(collectionName))) {
+      const source = readRows(getDb().collection(collectionName));
+      for await (const raw of status ? status.apply(source) : source) {
         piece += (first ? "" : ",") + JSON.stringify(raw);
         first = false;
         const row = compact(raw);

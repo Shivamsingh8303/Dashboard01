@@ -4,6 +4,7 @@ import cors from "cors";
 import { MongoClient } from "mongodb";
 import compression from "compression";
 import { registerAssessmentRoutes } from "./assessments.js";
+import registerEmployeeStatusRoutes, { createEmployeeStatus } from "./employeeStatus.js";
 import registerEmployeeEmailRoutes from "./employeeEmails.js";
 import { syncSheetToMongo, googleAccount } from "./sheetSync.js";
 import registerDepartmentSystemRoutes, { systemSheets, rolledOut } from "./departmentSystems.js";
@@ -74,12 +75,15 @@ const client = new MongoClient(MONGO_URI, {
   maxPoolSize: 20,
 });
 let db;
-registerAssessmentRoutes(app, client, DB_NAME, SCORES_COL); // employee form -> MongoDB "assessments"
-const dataStore = createStore(() => db, SCORES_COL);
+const employeeStatus = createEmployeeStatus(() => db); // Active / Inactive set by an Admin
+registerAssessmentRoutes(app, client, DB_NAME, SCORES_COL, employeeStatus.isInactive); // employee form -> MongoDB "assessments"
+const dataStore = createStore(() => db, SCORES_COL, undefined, employeeStatus);
 registerAssistantRoutes(app, dataStore, { getFms: () => fmsStore.list() }); // AI chat (read-only)
 const correctionStore = createCorrectionStore(() => db, USERS_COL, () => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, ""));
 registerCorrectionRoutes(app, correctionStore); // Correction page: reads and changes the task sheet, login needed
 registerEmployeeEmailRoutes(app, () => db, adminOnly(correctionStore)); // names and email addresses, Admin login needed
+registerEmployeeStatusRoutes(app, { getDb: () => db, status: employeeStatus, adminOnly: adminOnly(correctionStore), refresh: () => dataStore.refresh(),
+  findEmployee: (name) => dataStore.get()?.rows.find((r) => r.name.toUpperCase() === name.toUpperCase()) });
 registerLogin(app, () => db.collection(USERS_COL), correctionStore);
 registerUserRoutes(app, () => db.collection(USERS_COL), correctionStore); // user management, Admin login needed
 registerWorkRoutes(app, { store: correctionStore, getSystems: systemSheets, account: await googleAccount(), log: (entry) => db.collection("workLog").insertOne(entry) }); // work in a Checklist or FMS
@@ -167,6 +171,7 @@ async function ensureIndexes() {
   // Makes the $match in /getData an index scan instead of a full collection scan.
   await db.collection(SCORES_COL).createIndex({ "ACTIVE / NOT ACTIVE": 1 });
   await db.collection(USERS_COL).createIndex({ username: 1 }, { unique: true });
+  await db.collection("employeeStatus").createIndex({ key: 1 }, { unique: true });
 }
 
 client.connect().then(async () => {

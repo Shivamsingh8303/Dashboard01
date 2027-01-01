@@ -971,6 +971,22 @@ export default function App() {
     else api("syncStatus").then((r) => { if (r.ok) { setSync(r.status); if (r.status.running) pollSync(); } });
     return () => clearInterval(syncPoll.current);
   }, [isAdmin, user?.username]);
+
+  // ---- Active / Inactive of an employee (Admin only; the server checks it again) ----
+  const [inactive, setInactive] = useState([]); // people an Admin made Inactive here
+  const [statusBusy, setStatusBusy] = useState("");
+  const loadInactive = () => api("inactiveEmployees").then((r) => { if (r.ok) setInactive(r.list); });
+  useEffect(() => { if (isAdmin) loadInactive(); else setInactive([]); }, [isAdmin, user?.username]);
+  const setEmployeeStatus = async (name, status) => {
+    if (statusBusy || !window.confirm(status === "Inactive"
+      ? `Make ${name} Inactive?\n\nTheir scores leave the dashboard, the totals and the chat for everyone. You can make them Active again at any time. The Google Sheet is not changed.`
+      : `Make ${name} Active?\n\nTheir scores will count on the dashboard for everyone.`)) return;
+    setStatusBusy(name);
+    const r = await api("setEmployeeStatus", { name, status });
+    if (r.ok) await Promise.all([refreshData(), loadInactive()]);
+    setStatusBusy("");
+    sayAboutSync(r.ok ? `${name} is now ${status}` : `Not saved: ${r.error || "try again."}`);
+  };
   const lastSyncText = sync?.last?.finishedAt ? `Last sync ${timeAgo(Date.parse(sync.last.finishedAt))}` : "Not synced yet";
 
   const blankForm = { fullName: "", email: "", mobile: "", username: "", password: "", role: "Employee", status: "Active", canWork: false, _edit: false };
@@ -1797,7 +1813,7 @@ ${motionCss(t)}`}</style>
                 <span className="lk-export-label">{sync?.running ? "Syncing…" : "Sync Now"}</span>
               </button>
             )}
-            <Toast text={syncMsg} bad={/^(Sync failed|Only|Data was)/.test(syncMsg)} />
+            <Toast text={syncMsg} bad={/^(Sync failed|Only|Data was|Not saved)/.test(syncMsg)} />
             <div style={{ position: "relative" }}>
               <button className="lk-hover" onClick={() => setReportOpen(!reportOpen)} style={{
                 display: "flex", alignItems: "center", gap: 7,
@@ -2191,6 +2207,18 @@ ${motionCss(t)}`}</style>
 
           {tab === "emp" && (
             <Panel t={t} title={`Employee Performance · ${sorted.length} employees`} style={{ padding: 0 }}>
+              {isAdmin && inactive.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "12px 18px", borderBottom: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
+                  <b style={{ color: t.text }}>Inactive ({inactive.length})</b>
+                  {inactive.map((x) => (
+                    <button key={x.name} type="button" className="lk-hover" disabled={!!statusBusy} onClick={() => setEmployeeStatus(x.name, "Active")}
+                      title={`Made Inactive by ${x.by} on ${new Date(x.at).toLocaleDateString("en-GB")}`}
+                      style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 36, padding: "0 12px", borderRadius: 18, border: `1px solid ${t.border}`, background: t.card, color: t.text, font: "inherit", cursor: statusBusy ? "wait" : "pointer" }}>
+                      {x.name}{x.dept && <span style={{ color: t.sub }}>{x.dept}</span>}<b style={{ color: t.success }}>{statusBusy === x.name ? "Saving…" : "Make Active"}</b>
+                    </button>
+                  ))}
+                </div>
+              )}
               <div ref={scrollRef} className="lk-scroll" style={{ overflowX: "auto" }} onScroll={onTableScroll}>
                 <table className="lk-named lk-persons" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead><tr>
@@ -2232,11 +2260,22 @@ ${motionCss(t)}`}</style>
                         <td style={{ padding: "10px 12px", textAlign: "right" }}>{fmt(r.late)}</td>
                         <td style={{ padding: "10px 12px", textAlign: "right", background: pendingBg(r.pending, maxPending) }}>{fmt(r.pending)}</td>
                         <td style={{ padding: "10px 12px" }}>
-                          <span style={{
-                            padding: "3px 9px", borderRadius: 20, fontSize: 11.5, fontWeight: 600,
-                            background: r.active === "Active" ? `${t.success}22` : `${t.sub}22`,
-                            color: r.active === "Active" ? t.success : t.sub
-                          }}>{r.active}</span>
+                          {(() => {
+                            const pill = {
+                              padding: "3px 9px", borderRadius: 20, fontSize: 11.5, fontWeight: 600,
+                              background: r.active === "Active" ? `${t.success}22` : `${t.sub}22`,
+                              color: r.active === "Active" ? t.success : t.sub
+                            };
+                            if (!isAdmin) return <span style={pill}>{r.active}</span>;
+                            const next = r.active === "Active" ? "Inactive" : "Active";
+                            return (
+                              <button type="button" className="lk-hover" disabled={!!statusBusy} onClick={() => setEmployeeStatus(r.name, next)}
+                                title={`Make ${next}`} aria-label={`${r.name} is ${r.active}. Make ${next}`}
+                                style={{ minHeight: 40, margin: "-10px -6px", padding: "0 6px", border: "none", borderRadius: 8, background: "transparent", font: "inherit", whiteSpace: "nowrap", cursor: statusBusy ? "wait" : "pointer" }}>
+                                <span style={{ ...pill, display: "inline-flex", alignItems: "center", gap: 3 }}>{statusBusy === r.name ? "Saving…" : r.active}<ChevronDown size={12} aria-hidden="true" /></span>
+                              </button>
+                            );
+                          })()}
                         </td>
                       </tr>
                       <Expand open={openDoer === r.name} wrap={(box) => <tr><td className="lk-unfold-cell" colSpan={10}>{box}</td></tr>}>
