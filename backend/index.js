@@ -16,6 +16,7 @@ import registerAssistantRoutes from "./assistant/route.js";
 import registerCorrectionRoutes from "./correction/route.js";
 import { createCorrectionStore } from "./correction/store.js";
 import registerDoerReportRoutes from "./doerReport.js";
+import registerPendingTaskRoutes from "./pendingTasks.js";
 import registerWorkRoutes from "./work/route.js";
 import registerUserRoutes, { adminOnly, registerLogin } from "./users.js";
 import { hashOldPasswords, hashPassword } from "./password.js";
@@ -88,10 +89,12 @@ registerEmployeeStatusRoutes(app, { getDb: () => db, status: employeeStatus, adm
 registerLogin(app, () => db.collection(USERS_COL), correctionStore);
 registerUserRoutes(app, () => db.collection(USERS_COL), correctionStore); // user management, Admin login needed
 registerWorkRoutes(app, { store: correctionStore, getSystems: systemSheets, account: await googleAccount(), log: (entry) => db.collection("workLog").insertOne(entry) }); // work in a Checklist or FMS
-registerDoerReportRoutes(app, { // Employee Performance -> one doer's work, sheet by sheet (the doer's own sheet, read-only)
+const doerSheets = { // the doer's own sheet, read-only
   isDoer: (name) => !!dataStore.get()?.rows.some((r) => r.name === name),
   findLink: async (name) => (await db.collection(SCORES_COL).findOne({ "Person Name": { $in: [name, new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`)] }, Link: /^https?:/ }, { projection: { Link: 1 } }))?.Link,
-});
+};
+registerDoerReportRoutes(app, doerSheets); // Employee Performance -> one doer's work, sheet by sheet
+registerPendingTaskRoutes(app, { ...doerSheets, user: (token) => correctionStore.user(token) }); // Leaderboard -> the single pending tasks of one doer
 const fmsStore = registerFmsRoutes(app, { user: (token) => correctionStore.user(token), getSystems: rolledOut, getEmployees: () => dataStore.get()?.rows || [], collection: () => db.collection("fmsData") }); // FMS pages: every system's jobs, read from its own sheet
 registerDepartmentSystemRoutes(app); // Department Score -> rolled-out systems (System Details sheet, read-only)
 

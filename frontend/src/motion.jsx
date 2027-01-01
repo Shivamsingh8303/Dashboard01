@@ -418,6 +418,9 @@ export const motionCss = (t) => `
   .lk-days.next{animation:lkNext var(--lk-base) var(--lk-ease)}
   .lk-days.back{animation:lkBack var(--lk-base) var(--lk-ease)}
 
+  /* Leaderboard: the name opens the pending tasks, the question mark the reasons of the score */
+  .lk-case-name{border:none;background:none;padding:0;color:inherit;font:inherit;text-align:left;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer;overflow-wrap:anywhere}
+  .lk-case-why{flex:none;display:grid;place-items:center;width:40px;height:40px;margin:-7px 0;border:1px solid transparent;border-radius:50%;background:${t.primary}14;color:${t.primary};cursor:pointer}
   /* menu: a coloured tile for each icon, and a line above each part */
   .lk-sidebar>*{flex-shrink:0}
   .lk-sidebar>.lk-nav-item:last-of-type{margin-bottom:14px}
