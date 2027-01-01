@@ -418,6 +418,13 @@ export const motionCss = (t) => `
   .lk-days.next{animation:lkNext var(--lk-base) var(--lk-ease)}
   .lk-days.back{animation:lkBack var(--lk-base) var(--lk-ease)}
 
+  /* menu: a coloured tile for each icon, and a line above each part */
+  .lk-sidebar>*{flex-shrink:0}
+  .lk-sidebar>.lk-nav-item:last-of-type{margin-bottom:14px}
+  .lk-nav-tile{flex:none;display:grid;place-items:center;transition:background var(--lk-fast) ease,color var(--lk-fast) ease}
+  .lk-nav-title{font-size:12px;font-weight:600;padding:12px 10px 4px;margin-top:8px;border-top:1px solid}
+  .lk-sidebar img+.lk-nav-title{border-top:none;margin-top:0;padding-top:0}
+
   /* hover, only where there is a real pointer */
   /* 3D: light on the top edge, a thick side below, and a soft shadow on the page */
   .lk-kpi-card{--top:${t.bg === "#F5F6F8" ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.18)"};box-shadow:inset 0 2px 0 var(--top),0 5px 0 var(--tone),0 12px 18px -4px var(--glow);transition:transform var(--lk-base) var(--lk-move),box-shadow var(--lk-base) var(--lk-move)}
@@ -425,9 +432,9 @@ export const motionCss = (t) => `
   @media(hover:hover){
     .lk-hover:hover:enabled{border-color:${t.primary}80!important;box-shadow:0 2px 10px rgba(60,64,67,.16)}
     .lk-kpi-card:hover{box-shadow:inset 0 2px 0 var(--top),0 7px 0 var(--tone),0 24px 30px -6px var(--glow)}
-    .lk-nav-item:hover{padding-left:18px!important}
-    .lk-nav-item.lk-nav-sub:hover{padding-left:54px!important}
-    .lk-nav-item.lk-nav-in:hover{padding-left:28px!important}
+    .lk-nav-item:hover{padding-left:14px!important}
+    .lk-nav-item.lk-nav-sub:hover{padding-left:48px!important}
+    .lk-nav-item.lk-nav-in:hover{padding-left:24px!important}
   }
 
   .lk-bones{display:grid;gap:9px;padding:6px 2px}

@@ -178,6 +178,18 @@ const FMS_ICONS = [LayoutDashboard, Layers, ListTree, UserSearch, Gauge, Triangl
 /* ----------------------------------------------------------------
    SMALL UI PRIMITIVES
 ----------------------------------------------------------------- */
+// Menu icon colours: [light theme, dark theme]. Each page keeps its colour in both themes.
+const HUES = {
+  blue: ["#1A73E8", "#8AB4F8"], indigo: ["#4F46E5", "#A5B4FC"], violet: ["#7C3AED", "#C4B5FD"], pink: ["#C2267E", "#F9A8D4"],
+  red: ["#D32F2F", "#F28B82"], orange: ["#C2510C", "#FDBA74"], amber: ["#A16207", "#FDD663"], green: ["#15803D", "#81C995"],
+  teal: ["#0F766E", "#5EEAD4"], sky: ["#0369A1", "#7DD3FC"], slate: ["#475569", "#CBD5E1"],
+};
+const NAV_HUES = {
+  score: "blue", emp: "indigo", doers: "green", dept: "sky", deptTop: "green", deptLow: "red", monthly: "violet", yearly: "pink", scores: "orange", board: "amber",
+  fms: "violet", systems: "teal", form: "indigo", survey: "green", correction: "orange", erp: "sky", emails: "red", admin: "slate", connectors: "pink",
+};
+const FMS_HUES = ["blue", "teal", "indigo", "sky", "orange", "red", "amber", "green", "pink", "violet", "green"];
+
 // Overview card colours: [light theme, dark theme]. The Average Score card takes the colour of its band instead.
 const CARD_COLORS = {
   blue: ["#1A73E8", "#8AB4F8"], green: ["#188038", "#81C995"], red: ["#D93025", "#F28B82"], purple: ["#8430CE", "#C58AF9"],
@@ -1349,16 +1361,16 @@ export default function App() {
     { id: "yearly", label: "Yearly Analytics", icon: CalendarRange, group: "score" },
     { id: "scores", label: "Score Summary", icon: Award, group: "score" },
     { id: "board", label: "Leaderboard", icon: Trophy, group: "score" },
-    ...FMS_PAGES.map(([id, label], i) => ({ id, label, icon: FMS_ICONS[i], group: "fms" })),
+    ...FMS_PAGES.map(([id, label], i) => ({ id, label, icon: FMS_ICONS[i], hue: FMS_HUES[i], group: "fms" })),
     { id: "systems", label: "All Systems", icon: Layers },
     { id: "form", label: "Employee Form", icon: FileText, href: "https://script.google.com/a/macros/bhaskarsilkmills.in/s/AKfycbxnMo8AIgEizuCRtoH4bQdza-nFcepsfgn7ayu-u7tdC1ozbwyr6O7oZW9iNz5ZQBxk/exec" },
     { id: "survey", label: "Customer Survey", icon: FileSpreadsheet },
     { id: "correction", label: "Correction", icon: Wrench },
     ...(isAdmin ? [
-      { id: "erp", label: "ERP Production", icon: Factory },
-      { id: "emails", label: "Employee Emails", icon: Mail },
-      { id: "admin", label: "User Management", icon: Settings },
-      { id: "connectors", label: "Connectors", icon: Plug },
+      { id: "erp", label: "ERP Production", icon: Factory, admin: true },
+      { id: "emails", label: "Employee Emails", icon: Mail, admin: true },
+      { id: "admin", label: "User Management", icon: Settings, admin: true },
+      { id: "connectors", label: "Connectors", icon: Plug, admin: true },
     ] : []),
   ];
 
@@ -1656,21 +1668,25 @@ ${motionCss(t)}`}</style>
 
       {/* SIDEBAR */}
       <aside className={`lk-sidebar ${sidebar ? "open" : ""}`} style={{
-        width: 240, background: t.card, borderRight: `1px solid ${t.border}`,
+        width: 256, background: t.card, borderRight: `1px solid ${t.border}`,
         padding: "20px 14px", display: "flex", flexDirection: "column", gap: 4,
         position: "fixed", left: 0, top: 0, height: "100vh",
         overflowY: "auto", overflowX: "hidden", zIndex: 45,
         WebkitOverflowScrolling: "touch"
       }}>
         <button className="lk-drawer-close" onClick={() => setSidebar(false)} aria-label="Close menu"><MenuIcon open={sidebar} /></button>
-        <img src="/logo.webp" alt="Bhaskar Silk Mills" style={{ height: 170, width: "auto", objectFit: "contain", display: "block", marginBottom: 8, marginTop: "-40px" }} />
-        <span style={{
-          fontSize: 10.5, fontWeight: 700, color: t.sub, letterSpacing: ".8px",
-          textTransform: "uppercase", padding: "0 12px 6px", marginTop: "-50px"
-        }}>Analytics</span>
+        <img src="/logo.webp" alt="Bhaskar Silk Mills" style={{ height: 170, width: "auto", objectFit: "contain", display: "block", margin: "-40px 0 -46px" }} />
         {(() => {
+          const toneOf = (n) => HUES[n.hue || NAV_HUES[n.id]][dark ? 1 : 0];
+          const tile = (Icon, tone, size, solid) => (
+            <span className="lk-nav-tile" aria-hidden="true" style={{
+              width: size, height: size, borderRadius: size > 26 ? 9 : 7,
+              background: solid ? tone : `${tone}${dark ? "26" : "1A"}`, color: solid ? (dark ? "#202124" : "#FFFFFF") : tone
+            }}><Icon size={Math.round(size * .58)} strokeWidth={2.1} /></span>
+          );
+          const title = (x) => <div className="lk-nav-title" style={{ color: t.sub, borderColor: t.border }}>{x}</div>;
           const item = (n, i) => {
-            const on = tab === n.id;
+            const on = tab === n.id, tone = toneOf(n);
 
             return (
               <button
@@ -1689,15 +1705,15 @@ ${motionCss(t)}`}</style>
                   display: "flex",
                   alignItems: "center",
                   gap: n.group ? 10 : 12,
-                  padding: n.sub ? "8px 8px 8px 50px" : n.group ? "9px 8px 9px 24px" : "11px 14px",
+                  padding: n.sub ? "6px 8px 6px 44px" : n.group ? "6px 8px 6px 20px" : "7px 10px",
                   border: "none",
                   borderRadius: 10,
                   cursor: "pointer",
                   fontSize: n.sub ? 12.5 : n.group ? 13 : 13.5,
                   fontWeight: on ? 600 : 500,
                   textAlign: "left",
-                  background: on ? `${t.primary}14` : "transparent",
-                  color: on ? t.primary : t.text
+                  background: on ? `${tone}${dark ? "24" : "17"}` : "transparent",
+                  color: t.text
                 }}
                 onMouseEnter={(e) => {
                   if (!on) e.currentTarget.style.background = t.hover;
@@ -1706,32 +1722,32 @@ ${motionCss(t)}`}</style>
                   if (!on) e.currentTarget.style.background = "transparent";
                 }}
               >
-                {on && <NavMark place={navPlace} color={t.primary} />}
+                {on && <NavMark place={navPlace} color={tone} />}
 
                 {n.sub && (
                   <span style={{
-                    position: "absolute", left: 32, top: 0, bottom: "50%", width: 12,
+                    position: "absolute", left: 32, top: -4, bottom: "50%", width: 9,
                     borderLeft: `1.5px solid ${t.border}`, borderBottom: `1.5px solid ${t.border}`,
                     borderBottomLeftRadius: 6
                   }} />
                 )}
-                <n.icon size={n.sub ? 15 : n.group ? 17 : 18} />
+                {tile(n.icon, tone, n.sub ? 24 : n.group ? 26 : 30, on || !n.group)}
                 {n.label}
               </button>
             );
           };
           const group = (id, label, Icon) => {
-            const open = groupsOpen[id], inside = NAV.some((n) => n.id === tab && n.group === id), marked = inside && !open; // folded: the group shows where you are
+            const open = groupsOpen[id], inside = NAV.some((n) => n.id === tab && n.group === id), marked = inside && !open, tone = toneOf({ id }); // folded: the group shows where you are
             return <Fragment key={id}>
               <button className="lk-nav-item" onClick={() => setGroupsOpen({ ...groupsOpen, [id]: !open })} aria-expanded={open} style={{
-                display: "flex", alignItems: "center", gap: 12, padding: "11px 14px", border: "none", borderRadius: 10, cursor: "pointer",
+                display: "flex", alignItems: "center", gap: 12, padding: "7px 10px", border: "none", borderRadius: 10, cursor: "pointer",
                 fontSize: 13.5, fontWeight: inside ? 600 : 500, textAlign: "left",
-                background: marked ? `${t.primary}14` : "transparent", color: marked ? t.primary : t.text
+                background: marked ? `${tone}${dark ? "24" : "17"}` : "transparent", color: t.text
               }}
                 onMouseEnter={(e) => { if (!marked) e.currentTarget.style.background = t.hover; }}
                 onMouseLeave={(e) => { if (!marked) e.currentTarget.style.background = "transparent"; }}>
-                <Icon size={18} /> {label}
-                <ChevronDown size={16} style={{ marginLeft: "auto", transform: open ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
+                {tile(Icon, tone, 30, true)} {label}
+                <ChevronDown size={16} color={t.sub} style={{ marginLeft: "auto", transform: open ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
               </button>
               <Expand open={open}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{NAV.map((n, i) => n.group === id && item(n, i))}</div>
@@ -1739,9 +1755,13 @@ ${motionCss(t)}`}</style>
             </Fragment>;
           };
           return <>
+            {title("Performance")}
             {group("score", "Score", Gauge)}
             {group("fms", "FMS", Workflow)}
-            {NAV.map((n, i) => !n.group && item(n, i))}
+            {title("Work")}
+            {NAV.map((n, i) => !n.group && !n.admin && item(n, i))}
+            {isAdmin && title("Admin")}
+            {NAV.map((n, i) => n.admin && item(n, i))}
           </>;
         })()}
         <div style={{
@@ -1768,13 +1788,13 @@ ${motionCss(t)}`}</style>
       {/* MAIN */}
       <div className="lk-maincol" style={{
         display: "flex", flexDirection: "column", minWidth: 0,
-        marginLeft: 240, paddingTop: 57
+        marginLeft: 256, paddingTop: 57
       }}>
         {/* TOPBAR */}
         <header className="lk-header" style={{
           display: "flex", alignItems: "center", gap: 14, padding: "13px 24px",
           background: dark ? "rgba(38,40,44,.92)" : "rgba(255,255,255,.92)", backdropFilter: "blur(12px)",
-          borderBottom: `1px solid ${t.border}`, position: "fixed", top: 0, left: 240, right: 0, zIndex: 50
+          borderBottom: `1px solid ${t.border}`, position: "fixed", top: 0, left: 256, right: 0, zIndex: 50
         }}>
           <button onClick={() => setSidebar(true)} aria-label="Open menu" aria-expanded={sidebar} className="lk-mobtog" style={{ border: "none", background: "transparent", color: t.text, cursor: "pointer", padding: 4 }}>
             <MenuIcon open={sidebar} />
