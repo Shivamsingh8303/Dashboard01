@@ -7,6 +7,7 @@ import Doers from "./Doers";
 import Connectors from "./Connectors";
 import Erp from "./Erp";
 import DoerReport from "./DoerReport";
+import DoerCase from "./DoerCase";
 import Notices from "./Notices";
 import { buildNotices } from "./noticeRules.js";
 import AllSystems from "./AllSystems";
@@ -32,7 +33,7 @@ import {
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Check,
   Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers, Wrench,
-  Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug, Factory,
+  Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug, Factory, CircleHelp,
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
@@ -1061,17 +1062,21 @@ export default function App() {
   }, [filtered]);
 
   // The dates of the opened doer's rows: the report then covers exactly the days of the table.
-  const doerDates = useMemo(() => {
-    if (!openDoer) return {};
+  const datesOfDoer = (name) => {
     const day = (d) => (d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : undefined);
     let a = null, b = null;
-    for (const r of filtered) if (r.name === openDoer) {
+    for (const r of filtered) if (r.name === name) {
       if (!(r.date instanceof Date) || isNaN(r.date)) return { to: day(new Date()) }; // some rows have no date in the sheet: then all days up to today
       if (!a || r.date < a) a = r.date;
       if (!b || r.date > b) b = r.date;
     }
     return { from: day(a), to: day(b) };
-  }, [filtered, openDoer]);
+  };
+  const doerDates = useMemo(() => (openDoer ? datesOfDoer(openDoer) : {}), [filtered, openDoer]);
+  const [doerCase, setDoerCase] = useState(null); // Leaderboard: the doer whose score or pending tasks are open
+  const openCase = (row, tab) => setDoerCase({ row, tab, ...datesOfDoer(row.name) });
+  const caseName = (r) => <button type="button" className="lk-doer lk-case-name" onClick={() => openCase(r, "tasks")} title={`Pending tasks of ${r.name}`}>{r.name}</button>;
+  const caseWhy = (r) => <button type="button" className="lk-case-why lk-hover" onClick={() => openCase(r, "why")} title="Why this score?" aria-label={`Why is the score of ${r.name} ${r.score}?`}><CircleHelp size={18} aria-hidden="true" /></button>;
 
   const sorted = useMemo(() => {
     const arr = [...empAgg].sort((a, b) => {
@@ -2573,12 +2578,13 @@ ${motionCss(t)}`}</style>
                       fontSize: 12, fontWeight: 700, color: i < 3 ? "#202124" : t.onPrimary,
                       background: i === 0 ? "#FBBC04" : i === 1 ? "#9AA0A6" : i === 2 ? "#CD7F32" : t.primary
                     }}>{i + 1}{i === 0 && <Confetti go={newLeader === r.id} onDone={leaderSeen} colors={[t.primary, t.success, t.warning, t.danger]} />}</span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13.5 }}><DoerName name={r.name} /></div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>{caseName(r)}</div>
                       <div style={{ fontSize: 11.5, color: t.sub }}>{r.dept}</div>
                     </div>
+                    {caseWhy(r)}
                     <span style={{
-                      padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
+                      minWidth: 46, textAlign: "center", padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
                       background: scoreBg(r.score), color: scoreColor(r.score)
                     }}><Score value={r.score} /></span>
                   </div>
@@ -2596,12 +2602,13 @@ ${motionCss(t)}`}</style>
                       width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center",
                       fontSize: 12, fontWeight: 700, color: t.onPrimary, background: t.danger
                     }}>{i + 1}</span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13.5 }}><DoerName name={r.name} /></div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>{caseName(r)}</div>
                       <div style={{ fontSize: 11.5, color: t.sub }}>{r.dept}</div>
                     </div>
+                    {caseWhy(r)}
                     <span style={{
-                      padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
+                      minWidth: 46, textAlign: "center", padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
                       background: scoreBg(r.score), color: scoreColor(r.score)
                     }}><Score value={r.score} /></span>
                   </div>
@@ -2610,6 +2617,7 @@ ${motionCss(t)}`}</style>
               </Panel>
             </div>
           )}
+          <DoerCase open={tab === "board" ? doerCase : null} setOpen={setDoerCase} api={api} t={t} guest={!!user.guest} tone={(v) => ({ background: scoreBg(v), color: scoreColor(v) })} />
           {tab === "emails" && isAdmin && <EmployeeEmails t={t} employees={allEmployees} api={api} />}
           {tab === "connectors" && isAdmin && <Connectors t={t} Panel={Panel} api={api} onSync={startSync} syncing={!!sync?.running} syncedAt={sync?.running ? "" : sync?.last?.finishedAt} formUrl={FORM_URL} surveyUrl={SURVEY_URL} onFms={() => place.go({ tab: FMS_PAGES[0][0] })} onErp={() => place.go({ tab: "erp" })} />}
           {tab === "erp" && isAdmin && <Erp t={t} Panel={Panel} KpiCard={KpiCard} api={api} exportRef={erpExport} />}
