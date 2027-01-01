@@ -128,7 +128,7 @@ export default function EmployeeEmails({ t, employees, api }) {
           padding: "8px 12px", flex: "1 1 220px", maxWidth: 340,
         }}>
           <Search size={15} color={t.sub} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or department…"
+          <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search name or department" placeholder="Search name or department…"
             style={{ border: "none", outline: "none", background: "transparent", color: t.text, fontSize: 13, width: "100%" }} />
         </div>
         <button onClick={() => setActiveOnly(!activeOnly)} style={pill(activeOnly)}>
@@ -186,7 +186,7 @@ export default function EmployeeEmails({ t, employees, api }) {
                     <input
                       type="email"
                       value={valueOf(e.name)}
-                      placeholder="name@gmail.com"
+                      placeholder="name@gmail.com" aria-label={`Email of ${e.name}`}
                       onChange={(ev) => setEmail(e.name, ev.target.value)}
                       onKeyDown={(ev) => { if (ev.key === "Enter" && dirty && !bad) saveNames([e.name]); }}
                       style={{

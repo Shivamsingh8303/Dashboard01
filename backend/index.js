@@ -14,7 +14,8 @@ import registerCorrectionRoutes from "./correction/route.js";
 import { createCorrectionStore } from "./correction/store.js";
 import registerDoerReportRoutes from "./doerReport.js";
 import registerWorkRoutes from "./work/route.js";
-import registerUserRoutes, { adminOnly, safeUser } from "./users.js";
+import registerUserRoutes, { adminOnly, registerLogin } from "./users.js";
+import { hashOldPasswords, hashPassword } from "./password.js";
 
 /* ----------------------------------------------------------------
    CONFIG — set these as environment variables in production.
@@ -73,12 +74,13 @@ const client = new MongoClient(MONGO_URI, {
   maxPoolSize: 20,
 });
 let db;
-registerEmployeeEmailRoutes(app, () => db);
 registerAssessmentRoutes(app, client, DB_NAME, SCORES_COL); // employee form -> MongoDB "assessments"
 const dataStore = createStore(() => db, SCORES_COL);
 registerAssistantRoutes(app, dataStore, { getFms: () => fmsStore.list() }); // AI chat (read-only)
 const correctionStore = createCorrectionStore(() => db, USERS_COL, () => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, ""));
 registerCorrectionRoutes(app, correctionStore); // Correction page: reads and changes the task sheet, login needed
+registerEmployeeEmailRoutes(app, () => db, adminOnly(correctionStore)); // names and email addresses, Admin login needed
+registerLogin(app, () => db.collection(USERS_COL), correctionStore);
 registerUserRoutes(app, () => db.collection(USERS_COL), correctionStore); // user management, Admin login needed
 registerWorkRoutes(app, { store: correctionStore, getSystems: systemSheets, account: await googleAccount(), log: (entry) => db.collection("workLog").insertOne(entry) }); // work in a Checklist or FMS
 registerDoerReportRoutes(app, { // Employee Performance -> one doer's work, sheet by sheet (the doer's own sheet, read-only)
@@ -94,54 +96,6 @@ registerDepartmentSystemRoutes(app); // Department Score -> rolled-out systems (
    The row query itself is in scoreRows.js.
 ----------------------------------------------------------------- */
 app.post("/getData", (req, res) => dataStore.handleGetData(req, res));
-
-/* ----------------------------------------------------------------
-   AUTH ENDPOINTS
-   NOTE: passwords here are stored/compared as PLAIN TEXT to match the
-   simple Google Sheet setup. For real production, hash with bcrypt.
------------------------------------------------------------------ */
-app.post("/loginUser", async (req, res) => {
-  try {
-    const { loginId, password } = req.body;
-    const id = String(loginId || "").trim();
-    const user = await db.collection(USERS_COL).findOne({
-      $or: [{ username: id }, { email: id }],
-    });
-    if (!user) return res.json({ ok: false, error: "User not found." });
-    if (String(user.status).toLowerCase() === "blocked")
-      return res.json({ ok: false, error: "Account is blocked." });
-    if (String(user.password) !== String(password))
-      return res.json({ ok: false, error: "Invalid credentials." });
-
-    await db.collection(USERS_COL).updateOne(
-      { username: user.username },
-      { $set: { lastLogin: new Date().toISOString() } }
-    );
-    const token = await correctionStore.login(user.username).catch((e) => { console.error("[correction] login:", e.message); return ""; });
-    res.json({ ok: true, user: safeUser(user), token });
-  } catch (e) {
-    res.json({ ok: false, error: e.message });
-  }
-});
-
-app.post("/registerUser", async (req, res) => {
-  try {
-    const { fullName, email, mobile, username, password } = req.body;
-    const exists = await db.collection(USERS_COL).findOne({
-      $or: [{ username }, { email }],
-    });
-    if (exists) return res.json({ ok: false, error: "Username or email already taken." });
-
-    await db.collection(USERS_COL).insertOne({
-      fullName, email, mobile, username, password,
-      role: "Employee", status: "Active",
-      createdDate: new Date().toISOString(), lastLogin: "",
-    });
-    res.json({ ok: true });
-  } catch (e) {
-    res.json({ ok: false, error: e.message });
-  }
-});
 
 /* ----------------------------------------------------------------
    SHEET SYNC — "Sync Now" button (Admin) + automatic sync
@@ -203,7 +157,7 @@ async function seedAdmin() {
   if (!password) return console.warn("There are no users. Set ADMIN_PASSWORD and restart to create the first admin.");
   await db.collection(USERS_COL).insertOne({
     fullName: "Administrator", email: "admin@company.com", mobile: "0000000000",
-    username: "admin", password, role: "Admin", status: "Active",
+    username: "admin", password: await hashPassword(password), role: "Admin", status: "Active",
     createdDate: new Date().toISOString(), lastLogin: "",
   });
   console.log("Created the first admin. Username: admin");
@@ -218,6 +172,8 @@ async function ensureIndexes() {
 client.connect().then(async () => {
   db = client.db(DB_NAME);
   await seedAdmin();
+  const hashed = await hashOldPasswords(db.collection(USERS_COL));
+  if (hashed) console.log(`Passwords hashed: ${hashed}`);
   await ensureIndexes();
   dataStore.start(); // loads in the background
   app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));

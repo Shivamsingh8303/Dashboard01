@@ -132,7 +132,7 @@ function Filters({ t, w, report, apiUrl, onChange }) {
 function Dashboard({ t, w, report: r }) {
   const [all, setAll] = useState(false);
   const s = r.total, pts = r.ranking.points, mine = pts.findIndex((p) => p.me);
-  const cards = [[w.tasks, n(s.planned)], [w.onTime, n(s.onTime), t.success], [w.late, n(s.late), t.warning], [w.pending, n(s.pending), t.danger]];
+  const cards = [[w.tasks, n(s.planned)], [w.onTime, n(s.onTime), t.success], [w.late, n(s.late), t.warnText], [w.pending, n(s.pending), t.danger]];
   const card = { minWidth: 0, padding: "9px 12px", border: `1px solid ${t.border}`, borderRadius: 8, background: t.card };
   const low = pts.slice(Math.max(5, pts.length - 5)).reverse();
   return (

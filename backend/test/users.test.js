@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
-import registerUserRoutes, { adminOnly } from "../users.js";
+import registerUserRoutes, { addressOf, adminOnly, createGuard, registerLogin } from "../users.js";
+import registerEmployeeEmailRoutes from "../employeeEmails.js";
+import { hashOldPasswords, hashPassword, isHashed, samePassword } from "../password.js";
 import { createCorrectionStore } from "../correction/store.js";
 
 // Just enough of MongoDB for the users and the logins.
 function fakeDb(seed) {
   const cols = {};
-  const ok = (doc, q) => Object.entries(q).every(([k, v]) => (v?.$ne !== undefined ? doc[k] !== v.$ne : v?.$gt !== undefined ? doc[k] > v.$gt : doc[k] === v));
+  const ok = (doc, q) => Object.entries(q).every(([k, v]) => (k === "$or" ? v.some((x) => ok(doc, x)) : v?.$ne !== undefined ? doc[k] !== v.$ne : v?.$gt !== undefined ? doc[k] > v.$gt : doc[k] === v));
   const collection = (name) => {
     const list = (cols[name] ||= []);
     return {
@@ -22,7 +24,7 @@ function fakeDb(seed) {
   return { collection };
 }
 
-async function setup(t) {
+async function setup(t, guard) {
   const db = fakeDb([
     { username: "boss", password: "secret-1", role: "Admin", status: "Active", fullName: "Boss" },
     { username: "asha", password: "secret-2", role: "Employee", status: "Active", fullName: "Asha" },
@@ -30,6 +32,8 @@ async function setup(t) {
   const store = createCorrectionStore(() => db, "users", () => ""), app = express();
   app.use(express.json());
   registerUserRoutes(app, () => db.collection("users"), store);
+  registerLogin(app, () => db.collection("users"), store, guard);
+  registerEmployeeEmailRoutes(app, () => { throw new Error("reached the database"); }, adminOnly(store));
   app.post("/syncSheet", adminOnly(store), (req, res) => res.json({ ok: true, by: req.admin.username }));
   const server = app.listen(0); t.after(() => server.close());
   await new Promise((r) => server.once("listening", r));
@@ -39,7 +43,7 @@ async function setup(t) {
   };
   return { db, store, call, users: db.collection("users").list };
 }
-const ROUTES = ["/listUsers", "/createUser", "/updateUser", "/setUserStatus", "/deleteUser", "/syncSheet"];
+const ROUTES = ["/listUsers", "/createUser", "/updateUser", "/setUserStatus", "/deleteUser", "/syncSheet", "/getEmployeeEmails", "/saveEmployeeEmails"];
 
 test("without an Admin login nothing can be seen or changed", async (t) => {
   const { store, call, users } = await setup(t), before = JSON.stringify(users), employee = await store.login("asha");
@@ -59,7 +63,7 @@ test("an Admin can do everything, and no password is sent out", async (t) => {
   assert.equal((await call("/createUser", admin, { username: "ravi", password: "p-123" }))[1].error, "Username already exists.");
   assert.match((await call("/createUser", admin, { username: "nopw" }))[1].error, /Password is required/);
   await call("/updateUser", admin, { username: "ravi", fullName: "Ravi K" });
-  assert.equal(users[2].fullName, "Ravi K"); assert.equal(users[2].password, "p-123"); assert.equal(users[2].role, "Employee");
+  assert.equal(users[2].fullName, "Ravi K"); assert.ok(isHashed(users[2].password)); assert.ok(await samePassword("p-123", users[2].password)); assert.equal(users[2].role, "Employee");
   await call("/setUserStatus", admin, { username: "ravi", status: "Blocked" }); assert.equal(users[2].status, "Blocked");
   assert.equal((await call("/deleteUser", admin, { username: "ravi" }))[1].ok, true); assert.equal(users.length, 2);
   assert.equal((await call("/syncSheet", admin, { username: "asha" }))[1].by, "boss");
@@ -85,4 +89,41 @@ test("a new password ends the other logins of that person, not the one that chan
 test("an object in place of a username matches nobody", async (t) => {
   const { store, call, users } = await setup(t), admin = await store.login("boss");
   assert.equal((await call("/deleteUser", admin, { username: { $ne: null } }))[1].ok, false); assert.equal(users.length, 2);
+});
+
+test("old passwords are hashed once and keep working", async (t) => {
+  const { db, call, users } = await setup(t), login = async (loginId, password) => (await call("/loginUser", "", { loginId, password }))[1];
+  users.push({ username: "num", password: 12345, status: "Active" }, { username: "none", status: "Active" }, { username: "done", password: await hashPassword("kept"), status: "Active" });
+  const done = users[4].password;
+  users.forEach((u, i) => { u._id = i; });
+  assert.equal(await hashOldPasswords(db.collection("users")), 3); assert.equal(await hashOldPasswords(db.collection("users")), 0);
+  assert.ok(users.every((u) => u.username === "none" || isHashed(u.password))); assert.equal(users[4].password, done); assert.ok(!("password" in users[3]));
+  for (const [id, pw] of [["boss", "secret-1"], ["asha", "secret-2"], ["num", "12345"], ["done", "kept"]]) assert.equal((await login(id, pw)).ok, true, id);
+  for (const pw of ["", undefined, null, "undefined", { $ne: null }, users[0].password]) { assert.equal((await login("none", pw)).ok, false); assert.equal((await login("boss", pw)).ok, false); }
+});
+
+test("login: the answer does not tell whether the name exists, and carries no password", async (t) => {
+  const { db, call, users } = await setup(t); users[1].email = "a@b.in"; users.forEach((u, i) => { u._id = i; }); await hashOldPasswords(db.collection("users"));
+  const login = async (loginId, password) => (await call("/loginUser", "", { loginId, password }))[1];
+  assert.deepEqual(await login("boss", "no"), await login("nobody", "no"));
+  const r = await login(" a@b.in ", "secret-2"); assert.equal(r.user.username, "asha"); assert.match(r.token, /^[a-f0-9]{64}$/); assert.doesNotMatch(JSON.stringify(r), /scrypt|secret/);
+  users[1].status = "Blocked"; assert.equal((await login("asha", "secret-2")).error, "Account is blocked."); assert.equal((await login("asha", "no")).error, "Wrong username or password.");
+  assert.equal((await login({ $ne: null }, "secret-1")).ok, false);
+});
+
+test("five wrong passwords stop the login for 15 minutes, other people can go on", async (t) => {
+  let now = 0; const { db, call, users } = await setup(t, createGuard(() => now)); users.forEach((u, i) => { u._id = i; }); await hashOldPasswords(db.collection("users"));
+  const login = (loginId, password) => call("/loginUser", "", { loginId, password });
+  for (let i = 0; i < 40; i++) assert.equal((await login("boss", "secret-1"))[0], 200); // right ones never count
+  const many = await Promise.all(Array.from({ length: 9 }, () => login("boss", "no")));
+  assert.equal(many.filter(([code]) => code === 200).length, 5);
+  assert.equal((await login("BOSS", "secret-1"))[0], 429); assert.equal((await login("asha", "secret-2"))[1].ok, true);
+  now += 15 * 60_000; assert.equal((await login("boss", "secret-1"))[1].ok, true);
+});
+
+test("wrong passwords are also counted for one address and for one name", () => {
+  const a = createGuard(() => 0); for (let i = 0; i < 30; i++) a.fail("u" + i, "1"); assert.ok(a.blocked("new", "1")); assert.ok(!a.blocked("new", "2"));
+  const b = createGuard(() => 0); for (let i = 0; i < 50; i++) b.fail("boss", "ip" + i); assert.ok(b.blocked("boss", "new")); assert.ok(!b.blocked("asha", "new"));
+  const req = (headers) => addressOf({ headers, socket: { remoteAddress: "9" } });
+  assert.deepEqual([req({ "cf-connecting-ip": "1", "x-forwarded-for": "2, 3" }), req({ "x-forwarded-for": "2, 3" }), req({})], ["1", "2", "9"]);
 });

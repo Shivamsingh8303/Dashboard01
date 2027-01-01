@@ -313,17 +313,6 @@ export const shake = (el) => {
   if (!calm()) el?.animate({ transform: [0, -8, 7, -5, 3, 0].map((x) => `translateX(${x}px)`) }, { duration: SPEED.slow, easing: "ease-out" });
 };
 
-// Glides to its new height when `on` changes, for a form that is swapped for a longer or shorter one.
-export class SmoothHeight extends Component {
-  box = createRef();
-  getSnapshotBeforeUpdate(prev) { return prev.on === this.props.on || calm() ? null : this.box.current.offsetHeight; }
-  componentDidUpdate(_, __, before) {
-    if (before == null) return;
-    this.box.current.animate({ height: [`${before}px`, `${this.box.current.offsetHeight}px`], overflow: ["hidden", "hidden"] }, { duration: SPEED.base, easing: EASE.move });
-  }
-  render() { return <div ref={this.box}>{this.props.children}</div>; }
-}
-
 // The little wheel inside a button that is working. It takes the colour of the button's text.
 export const ButtonSpin = () => <span className="lk-spinner small" aria-hidden="true" />;
 

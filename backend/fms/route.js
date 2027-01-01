@@ -3,6 +3,7 @@
 import { google } from "googleapis";
 import { googleAuth } from "../sheetSync.js";
 import { UserError, clean } from "../correction/util.js";
+import { addressOf } from "../users.js";
 import { createLimiter } from "../assistant/route.js";
 import { createFmsStore } from "./store.js";
 import { compare, departments, jobs, lateWork, period, today, toDay, toIso, weeks } from "./stats.js";
@@ -70,7 +71,7 @@ export default function registerFmsRoutes(app, { user, getSystems, getEmployees 
     const fn = req.body?.fn, args = Array.isArray(req.body?.args) ? req.body.args.slice(0, 3) : [], no = (code, error) => res.status(code).json({ ok: false, error });
     try {
       if (typeof fn !== "string" || !Object.hasOwn(service, fn)) return no(404, "This function does not exist.");
-      if (!callOk(req.ip)) return no(429, "Too many requests right now. Try again in a minute.");
+      if (!callOk(addressOf(req))) return no(429, "Too many requests right now. Try again in a minute.");
       let who = null;
       if (ADMIN.has(fn)) {
         const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || "")?.[1], u = token && await user(token);
