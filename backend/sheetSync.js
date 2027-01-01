@@ -10,6 +10,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { google } from "googleapis";
+import { keyOf, sheetStatus } from "./employeeStatus.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -38,22 +39,23 @@ function colIndex(headers, match, fallback) {
   return i === -1 ? fallback : i;
 }
 
-// Each doer's own sheet URL = smart chip on their name in 'EMPLOYEE LIST'!C.
-async function loadDoerLinks(sheets) {
+// 'EMPLOYEE LIST': A department, B Active / Inactive, C name with the doer's own sheet as a smart chip.
+async function loadDoerList(sheets) {
   const res = await sheets.spreadsheets.get({
     spreadsheetId: SHEET_ID,
-    ranges: ["'EMPLOYEE LIST'!C2:C"],
+    ranges: ["'EMPLOYEE LIST'!A2:C"],
     fields: "sheets.data.rowData.values(formattedValue,hyperlink,chipRuns)",
   });
-  const links = new Map();
+  const links = new Map(), people = new Map(); // by name in capital letters
   for (const row of res.data.sheets?.[0]?.data?.[0]?.rowData || []) {
-    const cell = row.values?.[0];
+    const cell = row.values?.[2], text = (i) => String(row.values?.[i]?.formattedValue || "").trim();
     const name = String(cell?.formattedValue || "").trim().toUpperCase();
     if (!name) continue;
+    if (!people.has(name)) people.set(name, { name: text(2), dept: /^(not found|#)/i.test(text(0)) ? "" : text(0), link: "", days: 0, sheet: sheetStatus(text(1)) });
     const url = (cell.chipRuns || []).map((c) => c.chip?.richLinkProperties?.uri).find(Boolean) || cell.hyperlink;
     if (url && !links.has(name)) links.set(name, url);
   }
-  return links;
+  return { links, people };
 }
 
 /**
@@ -74,14 +76,10 @@ export async function syncSheetToMongo(client, { dryRun = false, log = console.l
   const statusIdx = colIndex(headers, (h) => h.includes("ACTIVE"), 15);   // P
   const linkIdx = colIndex(headers, (h) => h === "LINK", 17);             // R
   const linkHeader = headers[linkIdx] || "Link";
-  const doerLinks = await loadDoerLinks(sheets);
+  const { links: doerLinks, people } = await loadDoerList(sheets);
 
   const docs = rows.slice(1)
-    .filter((r) => {
-      if (!String(r[nameIdx] || "").trim()) return false;                 // must have Person Name
-      const status = String(r[statusIdx] || "").trim().toUpperCase();
-      return status === "ACTIVE" || status === "#N/A";                    // keep Active + #N/A only
-    })
+    .filter((r) => String(r[nameIdx] || "").trim()) // Inactive people too: an Admin can make them Active in the application
     .map((r) => {
       const doc = {};
       headers.forEach((h, i) => { if (h) doc[h] = r[i] || null; });
@@ -89,18 +87,27 @@ export async function syncSheetToMongo(client, { dryRun = false, log = console.l
       return doc;
     });
 
+  const counted = docs.filter((d) => ["ACTIVE", "#N/A"].includes(String(d[headers[statusIdx]] || "").trim().toUpperCase())); // what the dashboard shows
+  for (const d of docs) {
+    const name = String(d[headers[nameIdx]]).trim(), key = keyOf(name), p = people.get(key) || { name, link: "", days: 0 };
+    people.set(key, Object.assign(p, { name, dept: String(d.Department || p.dept || "").trim(), link: d[linkHeader] || "", days: p.days + 1, sheet: sheetStatus(d[headers[statusIdx]]) }));
+  }
+
   const stats = {
     sheetRows: rows.length - 1,
-    rows: docs.length,
+    rows: counted.length,
+    stored: docs.length,
     columns: headers.filter(Boolean).length,
-    doers: new Set(docs.map((d) => d[headers[nameIdx]])).size,
-    doersWithLink: new Set(docs.filter((d) => d[linkHeader]).map((d) => d[headers[nameIdx]])).size,
+    doers: new Set(counted.map((d) => d[headers[nameIdx]])).size,
+    doersWithLink: new Set(counted.filter((d) => d[linkHeader]).map((d) => d[headers[nameIdx]])).size,
   };
   log(`Sheet: ${stats.sheetRows} rows, ${stats.columns} columns -> ${stats.rows} rows to sync (${stats.doers} doers, ${stats.doersWithLink} with sheet link)`);
-  if (!docs.length) throw new Error("0 rows to sync - aborting so the existing data is not wiped.");
+  if (!counted.length) throw new Error("0 rows to sync - aborting so the existing data is not wiped.");
   if (dryRun) return { ...stats, dryRun: true, ms: Date.now() - t0 };
 
   const db = client.db(DB_NAME), logs = db.collection("sync_logs"), source = "sheet->scoring";
+  const list = [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
+  await db.collection("employeeList").replaceOne({ _id: "list" }, { people: list, at: new Date().toISOString() }, { upsert: true }); // the Doers page
   const sum = crypto.createHash("sha256");
   for (const d of docs) sum.update(JSON.stringify(d));
   const hash = sum.digest("hex");

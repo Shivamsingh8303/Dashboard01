@@ -63,7 +63,7 @@ export function createStore(getDb, collectionName, readRows = readScoreRows, sta
     const rows = [], compact = compactor();
     try {
       let piece = `{"ok":true,"version":${JSON.stringify(fullVersion)},"rows":[`, first = true;
-      const source = readRows(getDb().collection(collectionName));
+      const scores = getDb().collection(collectionName), source = readRows(scores, await status?.match(scores));
       for await (const raw of status ? status.apply(source) : source) {
         piece += (first ? "" : ",") + JSON.stringify(raw);
         first = false;
