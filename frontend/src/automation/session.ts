@@ -2,7 +2,7 @@ import { createContext, useContext, useCallback } from "react";
 import { may, type Area } from "./shared/access.ts";
 import type { Me } from "./shared/api.ts";
 
-export const Session = createContext<{ me: Me; logOut: () => void } | null>(null);
+export const Session = createContext<{ me: Me; shared: boolean; logOut: () => void } | null>(null);
 
 export function useSession() {
   const session = useContext(Session);

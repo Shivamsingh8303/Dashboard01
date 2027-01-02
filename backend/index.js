@@ -19,6 +19,9 @@ import registerDoerReportRoutes from "./doerReport.js";
 import registerPendingTaskRoutes from "./pendingTasks.js";
 import registerWorkRoutes from "./work/route.js";
 import registerUserRoutes, { adminOnly, registerLogin } from "./users.js";
+import { createAccess } from "./access/store.js";
+import registerAccessRoutes from "./access/route.js";
+import registerBotRoutes from "./bot.js";
 import { hashOldPasswords, hashPassword } from "./password.js";
 
 /* ----------------------------------------------------------------
@@ -72,6 +75,12 @@ app.use(cors({
 
 app.options("*", cors());
 
+// Before express.json: files for the bot pass through as they are.
+registerBotRoutes(app, {
+  user: (token) => correctionStore.user(token), may: (...a) => access.may(...a),
+  target: (process.env.BOT_URL || "https://bsm-automation-bot-mfgd.onrender.com").replace(/\/$/, ""), email: process.env.BOT_EMAIL, password: process.env.BOT_PASSWORD,
+});
+
 app.use(express.json({ limit: "20mb" }));
 const client = new MongoClient(MONGO_URI, {
   compressors: ["zstd"],
@@ -83,12 +92,14 @@ registerAssessmentRoutes(app, client, DB_NAME, SCORES_COL, employeeStatus.match)
 const dataStore = createStore(() => db, SCORES_COL, undefined, employeeStatus);
 registerAssistantRoutes(app, dataStore, { getFms: () => fmsStore.list() }); // AI chat (read-only)
 const correctionStore = createCorrectionStore(() => db, USERS_COL, () => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, ""));
+const access = createAccess(() => db, USERS_COL); // roles, systems and who may do what
+registerAccessRoutes(app, { store: correctionStore, access, getSystems: rolledOut });
 registerCorrectionRoutes(app, correctionStore); // Correction page: reads and changes the task sheet, login needed
 registerEmployeeEmailRoutes(app, () => db, adminOnly(correctionStore)); // names and email addresses, Admin login needed
 registerEmployeeStatusRoutes(app, { getDb: () => db, status: employeeStatus, adminOnly: adminOnly(correctionStore), refresh: () => dataStore.refresh() });
 registerLogin(app, () => db.collection(USERS_COL), correctionStore);
-registerUserRoutes(app, () => db.collection(USERS_COL), correctionStore); // user management, Admin login needed
-registerWorkRoutes(app, { store: correctionStore, getSystems: systemSheets, account: await googleAccount(), log: (entry) => db.collection("workLog").insertOne(entry) }); // work in a Checklist or FMS
+registerUserRoutes(app, () => db.collection(USERS_COL), correctionStore, access); // user management, Admin login needed
+registerWorkRoutes(app, { store: correctionStore, access, getSystems: systemSheets, account: await googleAccount(), log: (entry) => db.collection("workLog").insertOne(entry) }); // work in a Checklist or FMS
 const doerSheets = { // the doer's own sheet, read-only
   isDoer: (name) => !!dataStore.get()?.rows.some((r) => r.name === name),
   findLink: async (name) => (await db.collection(SCORES_COL).findOne({ "Person Name": { $in: [name, new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`)] }, Link: /^https?:/ }, { projection: { Link: 1 } }))?.Link,
@@ -171,7 +182,7 @@ async function seedAdmin() {
   if (!password) return console.warn("There are no users. Set ADMIN_PASSWORD and restart to create the first admin.");
   await db.collection(USERS_COL).insertOne({
     fullName: "Administrator", email: "admin@company.com", mobile: "0000000000",
-    username: "admin", password: await hashPassword(password), role: "Admin", status: "Active",
+    username: "admin", password: await hashPassword(password), role: "Owner", status: "Active",
     createdDate: new Date().toISOString(), lastLogin: "",
   });
   console.log("Created the first admin. Username: admin");
@@ -190,6 +201,7 @@ client.connect().then(async () => {
   const hashed = await hashOldPasswords(db.collection(USERS_COL));
   if (hashed) console.log(`Passwords hashed: ${hashed}`);
   await ensureIndexes();
+  await access.prepare();
   dataStore.start(); // loads in the background
   app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
   if (!await db.collection("employeeList").findOne({ _id: "list" })) runSheetSync("auto"); // the Doers page needs its first list
