@@ -82,7 +82,7 @@ function monthlyFrom(rows) {
       month: `${MONTHS[m.mo]} '${String(m.y).slice(2)}`,
       score: scoreOf(m),
       activities: m.actual,
-      completion: m.planned ? +((m.actual / m.planned) * 100).toFixed(1) : 0,
+      completion: m.planned ? Math.min(100, +((m.actual / m.planned) * 100).toFixed(1)) : 0,
     }));
 }
 
@@ -108,7 +108,7 @@ function yearlyFrom(rows) {
     .map((a) => ({
       year: a.year,
       score: scoreOf(a),
-      productivity: a.planned ? +((a.actual / a.planned) * 100).toFixed(1) : 0,
+      productivity: a.planned ? Math.min(100, +((a.actual / a.planned) * 100).toFixed(1)) : 0,
       activities: a.actual,
     }));
 }
@@ -232,7 +232,7 @@ function kpiTotals(rows) {
   return {
     total, active, inactive: total - active, records, planned, actual, pending,
     avg: avg.toFixed(2),
-    completion: planned ? ((actual / planned) * 100).toFixed(1) : "0",
+    completion: planned ? Math.min(100, (actual / planned) * 100).toFixed(1) : "0",
   };
 }
 
@@ -282,7 +282,7 @@ function aggregateDepartments(rows, empAgg = aggregateEmployees(rows)) {
     ...d, avg: scoreOf(d),
     top: best[d.dept] || null,
     low: worst[d.dept] || null,
-    completion: d.planned ? +((d.actual / d.planned) * 100).toFixed(1) : 0,
+    completion: d.planned ? Math.min(100, +((d.actual / d.planned) * 100).toFixed(1)) : 0,
     onTimePct: d.actual ? +((d.onTime / d.actual) * 100).toFixed(1) : 0,
     latePct: d.actual ? +((d.late / d.actual) * 100).toFixed(1) : 0,
   })).sort((a, b) => byScore(a.avg, b.avg));

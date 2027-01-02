@@ -199,8 +199,8 @@ export class SlideRows extends Component {
     });
   }
   render() {
-    const { as: Tag = "tbody", children } = this.props;
-    return <Tag ref={this.box} className={Tag === "div" ? "lk-ranks" : undefined}>{children}</Tag>;
+    const { as: Tag = "tbody", className, children } = this.props;
+    return <Tag ref={this.box} className={className || (Tag === "div" ? "lk-ranks" : undefined)}>{children}</Tag>;
   }
 }
 

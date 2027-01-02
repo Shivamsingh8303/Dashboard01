@@ -1,5 +1,8 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { PageHeader } from "./ui/kit";
+import { Card, NumberCard, PageHeader } from "./ui/kit";
+import { BoardPage, DepartmentPage, EmployeePage, MonthlyPage, ScorerPage, SummaryPage, YearlyPage } from "./score/ScorePages";
+import { Totals } from "./score/parts";
+import { lateShare, quickTest, setScoreRange } from "./score/scoreMath";
 import { PAGE_COLOURS, applyTheme, saveTheme, savedDark, themeOf } from "./ui/tokens";
 import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment, Suspense, createContext, lazy, useContext } from "react";
@@ -118,53 +121,6 @@ const DAY = 86400000;
 ----------------------------------------------------------------- */
 const fmt = (n) => n.toLocaleString("en-US");
 
-// RAG scoring — reversed scale: LOWER score = good (Green), HIGHER score = bad (Red).
-// Thresholds are computed from the actual data range so colors always spread,
-// whether scores run 0..100, -45..100, or -250..0 (your real sheet values).
-const RAG = {
-  green: { fg: "#0D652D", bg: "rgba(52,168,83,.20)", label: "Green" },
-  amber: { fg: "#8F4E00", bg: "rgba(251,188,4,.24)", label: "Amber" },
-  red: { fg: "#B31412", bg: "rgba(234,67,53,.20)", label: "Red" },
-};
-const RAG_TEXT = { light: ["#0D652D", "#8F4E00", "#B31412"], dark: ["#81C995", "#FDD663", "#F28B82"] };
-function setRagTheme(dark) { // score text stays readable on dark cards
-  [RAG.green.fg, RAG.amber.fg, RAG.red.fg] = RAG_TEXT[dark ? "dark" : "light"];
-}
-// Default thirds for a 0..100 scale; replaced at runtime by setRagRange().
-let RAG_LOW = 33, RAG_HIGH = 66;
-function setRagRange(all) {
-  const scores = all?.filter((s) => s != null);
-  if (!scores || !scores.length) return;
-  const min = Math.min(...scores), max = Math.max(...scores);
-  const span = max - min || 1;
-  RAG_LOW = min + span / 3;        // green/amber boundary
-  RAG_HIGH = min + (span * 2) / 3; // amber/red boundary
-}
-function ragBand(s) {
-  if (s == null) return { fg: "inherit", bg: "transparent", label: "" }; // no planned work, no score
-  if (s >= RAG_HIGH) return RAG.green;  // high score = good
-  if (s >= RAG_LOW) return RAG.amber;
-  return RAG.red;                        // low / most-negative = bad
-}
-function scoreColor(s) { return ragBand(s).fg; }
-function scoreBg(s) { return ragBand(s).bg; }
-// Local RAG band relative to a specific list (used so Monthly/Yearly tables,
-// whose values cluster tightly, still spread green→red across their own range).
-function localBand(value, list) {
-  if (!list || !list.length) return RAG.amber;
-  const min = Math.min(...list), max = Math.max(...list);
-  const span = max - min || 1;
-  if (value <= min + span / 3) return RAG.green;
-  if (value <= min + (span * 2) / 3) return RAG.amber;
-  return RAG.red;
-}
-function pendingBg(p, max) {
-  const ratio = max ? p / max : 0;
-  if (ratio > 0.66) return "rgba(234,67,53,.30)";
-  if (ratio > 0.33) return "rgba(234,67,53,.15)";
-  return "rgba(52,168,83,.15)";
-}
-
 const FMS_ICONS = [LayoutDashboard, Layers, ListTree, UserSearch, Gauge, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck];
 
 /* ----------------------------------------------------------------
@@ -177,69 +133,10 @@ const BOT_LOOK = { // Marketing Automation Bot: the icon of each part
   "bot-chatbots": Bot, "bot-flows": Workflow, "bot-workspace": Settings,
 };
 
-// Overview card colours: [light theme, dark theme]. The Average Score card takes the colour of its band instead.
-const CARD_COLORS = {
-  blue: ["#1A73E8", "#8AB4F8"], green: ["#188038", "#81C995"], red: ["#D93025", "#F28B82"], purple: ["#8430CE", "#C58AF9"],
-  teal: ["#00796B", "#4DD0C1"], orange: ["#C5570B", "#FCAD70"], indigo: ["#3F51B5", "#A3B1FF"],
-};
-// Leans the card towards the mouse. Only sets two CSS variables, so nothing is drawn again by React.
-const leanCard = (e) => {
-  if (e.pointerType !== "mouse") return;
-  const el = e.currentTarget, r = el.getBoundingClientRect();
-  el.style.setProperty("--rx", `${(0.5 - (e.clientY - r.top) / r.height) * 12}deg`);
-  el.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - 0.5) * 14}deg`);
-};
-function KpiCard({ t, icon: Icon, label, value, valueColor, ragLabel, color }) {
-  const tone = color ? CARD_COLORS[color][t.dark ? 1 : 0] : valueColor || t.primary;
-  return (
-    <div className="lk-kpi-card" onPointerMove={leanCard} style={{
-      "--tone": tone, "--glow": `${tone}40`,
-      background: `linear-gradient(160deg, ${tone}1F, ${tone}42), ${t.card}`, border: `1px solid ${tone}66`, borderRadius: 16,
-      padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10,
-      cursor: "default",
-    }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontSize: 12.5, color: t.header, fontWeight: 500, letterSpacing: ".1px" }}>{label}</span>
-        <div className="lk-kpi-icon" style={{
-          width: 36, height: 36, borderRadius: 10, display: "grid", placeItems: "center",
-          background: tone, color: t.onPrimary
-        }}>
-          <Icon size={18} />
-        </div>
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 9px" }}>
-        <div className="lk-kpi-val" style={{ fontSize: "clamp(20px, 5vw, 28px)", fontWeight: 700, color: valueColor || t.text, letterSpacing: "-.8px", lineHeight: 1.05, minWidth: 0 }}>{ragLabel ? <Score value={value} /> : <CountUp value={value} />}</div>
-        {ragLabel && (
-          <span style={{
-            padding: "2px 9px", borderRadius: 20, fontSize: 10.5, fontWeight: 700,
-            background: scoreBg(parseFloat(value)), color: valueColor
-          }}>{ragLabel}</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function Panel({ t, title, action, children, style }) {
-  return (
-    <div className="lk-panel" style={{
-      background: t.card, border: `1px solid ${t.border}`, borderRadius: 16,
-      boxShadow: "0 1px 2px rgba(60,64,67,.06), 0 2px 8px rgba(60,64,67,.04)",
-      overflow: "hidden", ...style
-    }}>
-      {title && (
-        <div className="lk-panel-head" style={{
-          display: "flex", justifyContent: "space-between", alignItems: "center",
-          gap: 12, flexWrap: "wrap", padding: "16px 20px", borderBottom: `1px solid ${t.border}`
-        }}>
-          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: t.text, letterSpacing: "-.2px" }}>{title}</h3>
-          {action}
-        </div>
-      )}
-      <div className="lk-panel-body" style={{ padding: 20 }}>{children}</div>
-    </div>
-  );
-}
+// A card with a heading, for the pages that bring their own content.
+const Panel = ({ title, action, children }) => <Card title={title} side={action}>{children}</Card>;
+const KpiCard = ({ label, value, color, note }) => <NumberCard label={label} value={value} tone={{ red: "bad", orange: "bad", green: "good", teal: "good" }[color] || (color ? "accent" : "")} note={note} />;
+const TONES = { Good: "good", Watch: "warn", Poor: "poor" }; for (const k in TONES) TONES[k] = { fg: `var(--ui-chip-${TONES[k]}-text)`, bg: `var(--ui-chip-${TONES[k]})`, ink: `var(--ui-${{ poor: "bad" }[TONES[k]] || TONES[k]})` }; // ink: as text on a card
 
 /* ----------------------------------------------------------------
    FILTER DROPDOWN (multi-select, searchable)
@@ -534,36 +431,6 @@ function LoginWrap({ icon: Ic, t, children }) {
     </div>
   );
 }
-// A column heading that sorts: a real button, so the keyboard and screen readers can use it too.
-function SortHead({ on, dir, onSort, align, children }) {
-  const inside = { display: "inline-flex", alignItems: "center", gap: 4, justifyContent: align === "right" ? "flex-end" : "flex-start" };
-  if (!onSort) return <span style={inside}>{children}</span>;
-  return (
-    <button type="button" className="lk-sort" onClick={onSort} style={{ ...inside, padding: "11px 12px", margin: "-11px -12px", border: "none", background: "transparent", color: "inherit", font: "inherit", letterSpacing: "inherit", textTransform: "inherit", whiteSpace: "nowrap", cursor: "pointer" }}>
-      {children}
-      {on ? (dir === "desc" ? <ChevronDown size={13} /> : <ChevronUp size={13} />) : <ArrowUpDown size={12} style={{ opacity: .4 }} />}
-    </button>
-  );
-}
-const ariaSort = (on, dir) => (on ? (dir === "desc" ? "descending" : "ascending") : undefined);
-
-// The heading of a table column. It lives outside App: made again on each render, its button would lose the keyboard.
-const TableSort = createContext(null);
-function Th({ k, children, align = "left" }) {
-  const { t, sort, setSort } = useContext(TableSort);
-  return (
-    <th aria-sort={ariaSort(k && sort.key === k, sort.dir)}
-      style={{
-        padding: "11px 12px", textAlign: align, fontSize: 12, fontWeight: 800, color: t.header,
-        userSelect: "none", position: "sticky", top: 0,
-        background: t.hover, whiteSpace: "nowrap"
-      }}>
-      <SortHead on={sort.key === k} dir={sort.dir} align={align}
-        onSort={k && (() => setSort({ key: k, dir: sort.key === k && sort.dir === "desc" ? "asc" : "desc" }))}>{children}</SortHead>
-    </th>
-  );
-}
-
 function LoginLabel({ t, id, children }) {
   return <label htmlFor={id} style={{ fontSize: 12.5, fontWeight: 600, color: t.sub }}>{children}</label>;
 }
@@ -774,7 +641,6 @@ export default function App() {
   const [dark, setDark] = useState(savedDark);
   const turnTheme = (e) => switchTheme(e.currentTarget, () => { setDark(!dark); applyTheme(!dark); saveTheme(!dark); });
   const t = themeOf(dark);
-  setRagTheme(dark);
   const place = usePlace(), { tab, work } = place; // work: the open system
   const [correction, setCorrection] = useState(false);
   const [sidebar, setSidebar] = useState(false);
@@ -855,18 +721,11 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
-  // Window scroll: show back-to-top, and load more employee rows near the bottom.
-  useEffect(() => {
-    const onScroll = () => {
-      setShowTop(window.scrollY > 400);
-      const nearBottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 250;
-      if (nearBottom && tab === "emp") {
-        setVisibleCount((c) => Math.min(c + STEP, sortedLenRef.current));
-      }
-    };
+  useEffect(() => { // back-to-top
+    const onScroll = () => setShowTop(window.scrollY > 400);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [tab]);
+  }, []);
 
   // A press anywhere outside the header menus closes them.
   useEffect(() => {
@@ -922,12 +781,9 @@ export default function App() {
 
   // filters
   const [fDept, setFDept] = useState([]);
-  const [openDept, setOpenDept] = useState(null); // Department Score: row showing its rolled-out systems
-  const [openDoer, setOpenDoer] = useState(null); // Employee Performance: row showing the work sheet by sheet
   const [groupsOpen, setGroupsOpen] = useState({ score: true, fms: tab.startsWith("fms-"), bot: tab.startsWith("bot-"), users: tab.startsWith("a-") }); // side menu: which groups are unfolded
   const [fmsQuestion, setFmsQuestion] = useState(null); // asked on the Ask FMS page, answered in the chat
   const [filtersOpen, setFiltersOpen] = useState(false); // phones only: the filters wait behind one button
-  const [allSystemsOpen, setAllSystemsOpen] = useState(false); // Department Score: every department's systems together
   const [fStatus, setFStatus] = useState([]);
   const [fScore, setFScore] = useState(""); // "" = All Scores, otherwise a SCORE_BANDS id, or "custom"
   const [scoreMin, setScoreMin] = useState(""); // custom range: typed by the user, "" = no limit
@@ -936,14 +792,9 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [homeSearch, setHomeSearch] = useState(""); // Home: finds pages and systems, not people
   const [slideIn] = useState(tab === "home"); // the menu slides in once, when the dashboard starts on Home
-  const [sort, setSort] = useState({ key: "score", dir: "desc" });
-  const [visibleCount, setVisibleCount] = useState(25);
-  const STEP = 25;
-  const scrollRef = useRef(null);
-  const sortedLenRef = useRef(0);
+  const [sort, setSort] = useState({ key: "score", dir: "desc" }), [quick, setQuick] = useState("all"); // Employee Performance: order and quick filter
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
-  const [selMonth, setSelMonth] = useState(null);
   const [selYear, setSelYear] = useState(null);
   const [scoringView, setScoringView] = useState("doer"); // Monthly tab dropdown
   const [scoreSort, setScoreSort] = useState({ key: "yearly", dir: "desc" }); // Score Summary column sort
@@ -1013,8 +864,8 @@ export default function App() {
   // Per-person aggregation (rows are daily records) for table + leaderboard
   const empAgg = useMemo(() => {
     const list = aggregateEmployees(filtered);
-    setRagRange(list.map((e) => e.score)); // calibrate RAG colors to actual range
-    return list;
+    setScoreRange(list.map((e) => e.score));
+    return list.map((e) => ({ ...e, lateShare: lateShare(e) }));
   }, [filtered]);
 
   // The dates of the opened doer's rows: the report then covers exactly the days of the table.
@@ -1028,38 +879,24 @@ export default function App() {
     }
     return { from: day(a), to: day(b) };
   };
-  const doerDates = useMemo(() => (openDoer ? datesOfDoer(openDoer) : {}), [filtered, openDoer]);
   const [doerCase, setDoerCase] = useState(null); // Leaderboard: the doer whose score or pending tasks are open
   const openCase = (row, tab) => setDoerCase({ row, tab, ...datesOfDoer(row.name) });
-  const caseName = (r) => <button type="button" className="lk-doer lk-case-name" onClick={() => openCase(r, "tasks")} title={`Pending tasks of ${r.name}`}>{r.name}</button>;
-  const caseWhy = (r) => <button type="button" className="lk-case-why lk-hover" onClick={() => openCase(r, "why")} title="Why this score?" aria-label={`Why is the score of ${r.name} ${r.score}?`}><CircleHelp size={18} aria-hidden="true" /></button>;
-
   const sorted = useMemo(() => {
-    const arr = [...empAgg].sort((a, b) => {
+    const arr = empAgg.filter(quickTest[quick]).sort((a, b) => {
       const av = a[sort.key], bv = b[sort.key];
-      if (sort.key === "score") return byScore(av, bv, sort.dir) || a.name.localeCompare(b.name);
+      if (sort.key === "score" || sort.key === "lateShare") return byScore(av, bv, sort.dir) || a.name.localeCompare(b.name);
       if (typeof av === "string") return sort.dir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
       return sort.dir === "asc" ? av - bv : bv - av;
     });
     return arr;
-  }, [empAgg, sort]);
-
-  useEffect(() => { setVisibleCount(25); if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [fDept, fStatus, fScore, search, sort, dateRange]);
+  }, [empAgg, sort, quick]);
 
   const MONTHLY = useMemo(() => monthlyFrom(filtered), [filtered]);
   const YEARLY = useMemo(() => yearlyFrom(filtered), [filtered]);
 
-  // Default the period selectors to the most recent available period.
-  const activeMonthKey = selMonth || (MONTHLY.length ? MONTHLY[MONTHLY.length - 1].key : null);
+  // The chosen year, or the latest one.
   const activeYear = selYear || (YEARLY.length ? YEARLY[YEARLY.length - 1].year : null);
 
-  // Match a row to a "YYYY-M" month key using its real "Month & Year" field first.
-  const rowMonthKey = (r) => {
-    const my = String(r.monthYear || "").match(/^(\d{1,2})\/(\d{4})$/);
-    if (my) return `${+my[2]}-${+my[1] - 1}`;
-    if (r.date instanceof Date && !isNaN(r.date)) return `${r.date.getFullYear()}-${r.date.getMonth()}`;
-    return null;
-  };
   // Resolve a row's year from its real "Year" field first.
   const rowYear = (r) => {
     let y = parseInt(String(r.year || "").trim(), 10);
@@ -1069,11 +906,6 @@ export default function App() {
     if (r.date instanceof Date && !isNaN(r.date)) return String(r.date.getFullYear());
     return null;
   };
-
-  const monthEmployees = useMemo(() => {
-    if (!activeMonthKey) return [];
-    return employeesFrom(filtered.filter((r) => rowMonthKey(r) === activeMonthKey));
-  }, [filtered, activeMonthKey]);
 
   const yearEmployees = useMemo(() => {
     if (!activeYear) return [];
@@ -1149,7 +981,6 @@ export default function App() {
   const scored = ranked.filter((r) => r.score != null), top10 = scored.slice(0, 10); // without planned work nobody is a top or bottom performer
   const [newLeader, leaderSeen] = useNewLeader(ranked, rows, !(fDept.length || fStatus.length || fScore || search || dateRange.start));
   const bottom10 = scored.slice(-10).reverse();
-  const maxPending = Math.max(...empAgg.map((r) => r.pending), 1);
 
   // AI insights
   const insights = useMemo(() => {
@@ -1178,15 +1009,6 @@ export default function App() {
   }, [rows, lastUpdated, hour]);
   const toCheck = (notices || []).filter((x) => x.level === "error" || x.level === "warn").length;
   const showPerson = (name) => { setNotifOpen(false); setSearch(name); if (tab !== "emp") place.go({ tab: "emp" }); };
-
-  const visibleRows = sorted.slice(0, visibleCount);
-  useEffect(() => { sortedLenRef.current = sorted.length; }, [sorted.length]);
-  const onTableScroll = (e) => {
-    const el = e.currentTarget;
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 120 && visibleCount < sorted.length) {
-      setVisibleCount((c) => Math.min(c + STEP, sorted.length));
-    }
-  };
 
   const see = user?.see || NO_SCORES, systemsOn = user?.systems || [];
   const mayGroup = { score: see.scope !== "none", fms: see.scope === "all" || systemsOn.some((s) => s.id !== "bot"), bot: isAdmin || systemsOn.some((s) => s.id === "bot") };
@@ -1368,74 +1190,10 @@ export default function App() {
 
   if (loading && tab !== "home") return <LoadingPage t={t} />;
 
-  // Renders an Employee-Performance-style table for a given list (period-scoped).
-  const empDetailTable = (list) => (
-    <div className="lk-scroll" style={{ overflowX: "auto" }}>
-      <table className="lk-named lk-persons" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-        <thead><tr>
-          {["Rank", "Employee", "Department", "Score", "Planned", "Actual", "On-Time", "Late", "Pending", "Status"].map((h, i) => (
-            <th key={h} style={{
-              padding: "11px 12px", textAlign: i >= 3 && i <= 8 ? "right" : "left",
-              fontSize: 12, fontWeight: 600, color: t.header, position: "sticky", top: 0,
-              background: t.hover, whiteSpace: "nowrap"
-            }}>{h}</th>
-          ))}
-        </tr></thead>
-        <SlideRows order={list.map((r) => r.id).join("|")}>
-          {list.length === 0 && (
-            <tr><td colSpan={10} style={{ padding: "24px", textAlign: "center", color: t.sub }}>No employee data for this period.</td></tr>
-          )}
-          {list.map((r, i) => (
-            <tr key={r.id} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
-              onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
-              onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-              <td className="rank-cell">{r.score == null ? "–" : i + 1}</td>
-              <td className="name-cell" title={r.name}><DoerName name={r.name} /><small className="lk-dept-sub">{r.dept}</small></td>
-              <td style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
-              <td style={{
-                padding: "11px 12px", textAlign: "right", fontWeight: 600,
-                background: scoreBg(r.score), color: scoreColor(r.score)
-              }}><Score value={r.score} /></td>
-              <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(r.planned)}</td>
-              <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(r.actual)}</td>
-              <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(r.onTime)}</td>
-              <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(r.late)}</td>
-              <td style={{ padding: "11px 12px", textAlign: "right", background: pendingBg(r.pending, Math.max(...list.map(x => x.pending), 1)) }}>{fmt(r.pending)}</td>
-              <td style={{ padding: "11px 12px" }}>
-                <span style={{
-                  padding: "3px 9px", borderRadius: 20, fontSize: 11.5, fontWeight: 600,
-                  background: r.active === "Active" ? `${t.success}22` : `${t.sub}22`,
-                  color: r.active === "Active" ? t.success : t.sub
-                }}>{r.active}</span>
-              </td>
-            </tr>
-          ))}
-        </SlideRows>
-      </table>
-    </div>
-  );
-
-  // Pill-style period selector buttons.
-  const periodPicker = (options, activeKey, onPick, labelOf, keyOf) => (
-    <div className="lk-period-picker" style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-      {options.map((o) => {
-        const k = keyOf(o), on = String(k) === String(activeKey);
-        return (
-          <button key={k} onClick={() => onPick(k)} style={{
-            padding: "6px 13px", borderRadius: 20,
-            border: `1px solid ${on ? t.primary : t.border}`, cursor: "pointer", fontSize: 12.5,
-            fontWeight: on ? 600 : 500, background: on ? `${t.primary}14` : t.card,
-            color: on ? t.primary : t.text, whiteSpace: "nowrap"
-          }}>{labelOf(o)}</button>
-        );
-      })}
-    </div>
-  );
-
   return (
-    <DataStamp.Provider value={rows}><TableSort.Provider value={{ t, sort, setSort }}>
+    <DataStamp.Provider value={rows}>
     <div className={mini ? "lk-mini" : undefined} style={{
-      minHeight: "100vh", width: "100%", maxWidth: "100vw", overflowX: "hidden",
+      minHeight: "100vh", width: "100%", maxWidth: "100vw", overflowX: "clip",
       background: t.bg,
       color: t.text,
       fontFamily: "'Inter','Google Sans','Segoe UI',Roboto,system-ui,sans-serif",
@@ -1444,7 +1202,7 @@ export default function App() {
       <style>{`
         
         *{box-sizing:border-box}
-        html,body,#root{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden}
+        html,body,#root{margin:0;padding:0;width:100%;max-width:100%;overflow-x:clip}
         input,button{font-family:inherit}
         button{transition:background .2s ease,color .2s ease,transform .12s ease,box-shadow .2s ease,opacity .2s ease}
         button:active{transform:scale(.97)}
@@ -1482,7 +1240,8 @@ export default function App() {
         .lk-chart-grid > *, .lk-ai-grid > *{min-width:0}
         .lk-period-picker{max-width:100%;overflow-x:auto;flex-wrap:nowrap!important;padding-bottom:3px;scrollbar-width:none}
         .lk-period-picker::-webkit-scrollbar{display:none}
-        /* NEW: table density toggle */
+        .lk-filters>button,.lk-filters>select,.lk-multiselect>button,.lk-date-button{min-height:44px;font-size:14px!important}
+        /* table density */
         .lk-density-compact table td, .lk-density-compact table th{padding-top:5px!important;padding-bottom:5px!important;font-size:12px!important}
         .lk-density-compact .lk-row td{padding-top:5px!important;padding-bottom:5px!important}
 
@@ -2037,37 +1796,7 @@ ${motionCss(t)}`}</style>
             padding: "18px 24px 28px", display: "flex", flexDirection: "column", gap: 20,
             position: "relative"
           }}>
-          {withScores && <>
-          {/* KPI GRID */}
-          <CardDeck title="Overview" hint="Tap to see all 8 numbers">
-            <KpiCard t={t} icon={Users} label="Total Employees" color="blue" value={fmt(kpis.total)} />
-            <KpiCard t={t} icon={UserCheck} label="Active Employees" color="green" value={fmt(kpis.active)} />
-            <KpiCard t={t} icon={UserX} label="Inactive Employees" color="red" value={fmt(kpis.inactive)} />
-            <KpiCard t={t} icon={Activity} label="Total Activities" color="purple" value={fmt(kpis.planned)} />
-            <KpiCard t={t} icon={CheckCircle2} label="Completed Activities" color="teal" value={fmt(kpis.actual)} />
-            <KpiCard t={t} icon={Clock} label="Pending Activities" color="orange" value={fmt(kpis.pending)} />
-            <KpiCard t={t} icon={Award} label="Average Score" value={kpis.avg}
-              valueColor={scoreColor(parseFloat(kpis.avg))} ragLabel={ragBand(parseFloat(kpis.avg)).label} />
-            <KpiCard t={t} icon={TrendingUp} label="Completion Rate" color="indigo" value={`${kpis.completion}%`} />
-          </CardDeck>
-          <CorrectionCard onOpen={openCorrection} />
-
-          {/* AI INSIGHTS */}
-          <Panel t={t} title={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><Sparkles size={16} color={t.primary} /> AI Analytics</span>}>
-            <div className="lk-ai-grid" style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))" }}>
-              {insights.map((ins, i) => (
-                <div key={i} style={{
-                  display: "flex", gap: 10, padding: "12px 14px", borderRadius: 10,
-                  background: ins.type === "good" ? `${t.success}14` : `${t.warning}1F`,
-                  borderLeft: `3px solid ${ins.type === "good" ? t.success : t.warning}`
-                }}>
-                  <Sparkles size={16} color={ins.type === "good" ? t.success : t.warning} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <span style={{ fontSize: 13, lineHeight: 1.45 }}>{ins.text}</span>
-                </div>
-              ))}
-            </div>
-          </Panel>
-          </>}
+          {withScores && <Totals kpis={kpis} onPeople={tab === "emp" ? undefined : () => place.go({ tab: "emp" })} />}
 
           {/* TAB CONTENT */}
           <Page key={isBot ? "bot" : tab}>
@@ -2090,523 +1819,22 @@ ${motionCss(t)}`}</style>
           </Suspense>}
           {isFms && <Suspense fallback={<Bones label="Opening the FMS page…" />}>
             <FmsPages tab={tab} t={t} api={api} isAdmin={isAdmin} exportRef={fmsExport} onLogin={() => loginEnded()} go={(id) => place.go({ tab: id })} onAsk={(text) => setFmsQuestion({ text })}
-              ui={{ Panel, KpiCard, tone: { Good: RAG.green, Watch: RAG.amber, Poor: RAG.red } }} />
+              ui={{ Panel, KpiCard, tone: TONES }} />
           </Suspense>}
-          {tab === "dept" && (
-            <>
-              <Panel t={t} title="Department Performance Ranking" style={{ padding: 0 }} action={
-                <button className="lk-hover" onClick={() => setAllSystemsOpen(!allSystemsOpen)} aria-expanded={allSystemsOpen}
-                  title={allSystemsOpen ? "Hide all systems" : "Show the systems of all departments"}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 20, cursor: "pointer",
-                    border: `1px solid ${allSystemsOpen ? t.primary : t.border}`, background: allSystemsOpen ? `${t.primary}1A` : t.card,
-                    color: t.primary, fontSize: 13, fontWeight: 600, fontFamily: "inherit"
-                  }}>
-                  <Layers size={16} /> All systems
-                  <ChevronDown size={15} style={{ transform: allSystemsOpen ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
-                </button>
-              }>
-                <Expand open={allSystemsOpen}>
-                  <div style={{ marginBottom: 18, border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
-                    <DepartmentSystems all api={api} t={t} scoreCell={(s) => ({ background: scoreBg(s), color: scoreColor(s) })} />
-                  </div>
-                </Expand>
-                <div className="lk-scroll" style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                    <thead><tr>
-                      <Th>Rank</Th><Th>Department</Th><Th align="right">Records</Th>
-                      <Th align="right">Score</Th><Th align="right">Pending</Th>
-                      <Th align="right">Completion %</Th><Th align="right">On-Time %</Th><Th align="right">Late %</Th>
-                    </tr></thead>
-                    <SlideRows order={deptAgg.map((d) => d.dept).join("|")}>
-                      {deptAgg.map((d, i) => (
-                        <Fragment key={d.dept}>
-                        <tr style={{ borderTop: `1px solid ${t.border}`, cursor: "pointer" }}
-                          tabIndex={0} aria-expanded={openDept === d.dept} title="Show rolled-out systems"
-                          onClick={() => setOpenDept(openDept === d.dept ? null : d.dept)}
-                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenDept(openDept === d.dept ? null : d.dept); } }}>
-                          <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{d.avg == null ? "–" : i + 1}</td>
-                          <td className="name-cell" title={d.dept}><span aria-hidden="true" style={{ display: "inline-block", marginRight: 6, color: t.sub, fontSize: 11, transition: "transform var(--lk-base) var(--lk-move)", transform: openDept === d.dept ? "rotate(90deg)" : "none" }}>▶</span>{d.dept}</td>
-                          <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(d.count)}</td>
-                          <td style={{
-                            padding: "11px 12px", textAlign: "right", fontWeight: 600,
-                            background: scoreBg(d.avg), color: scoreColor(d.avg)
-                          }}><Score value={d.avg} /></td>
-                          <td style={{
-                            padding: "11px 12px", textAlign: "right",
-                            background: pendingBg(d.pending, Math.max(...deptAgg.map(x => x.pending), 1))
-                          }}>{fmt(d.pending)}</td>
-                          <td style={{ padding: "11px 12px", textAlign: "right" }}>{d.completion}%</td>
-                          <td style={{ padding: "11px 12px", textAlign: "right", color: t.success }}>{d.onTimePct}%</td>
-                          <td style={{ padding: "11px 12px", textAlign: "right", color: t.danger }}>{d.latePct}%</td>
-                        </tr>
-                        <Expand open={openDept === d.dept} wrap={(box) => <tr><td className="lk-unfold-cell" colSpan={8}>{box}</td></tr>}>
-                          <DepartmentSystems dept={d.dept} api={api} t={t} scoreCell={(s) => ({ background: scoreBg(s), color: scoreColor(s) })} />
-                        </Expand>
-                        </Fragment>
-                      ))}
-                    </SlideRows>
-                  </table>
-                </div>
-              </Panel>
+          {tab === "dept" && <DepartmentPage depts={deptAgg} people={empAgg} api={api} openCase={openCase} />}
+          {(tab === "deptTop" || tab === "deptLow") && <ScorerPage key={tab} top={tab === "deptTop"} list={tab === "deptTop" ? deptTopList : deptLowList} openCase={openCase} />}
+          {tab === "doers" && <Doers doers={doers} error={doersError} onRetry={loadDoers} busy={statusBusy} onSet={setEmployeeStatus} />}
 
-              <div className="lk-chart-grid" style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))" }}>
-                <Panel t={t} title="Department Comparison">
-                  <ResponsiveContainer width="100%" height={300}>
-                    <BarChart data={deptAgg} layout="vertical" margin={{ left: 10 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke={t.border} horizontal={false} />
-                      <XAxis type="number" stroke={t.sub} fontSize={11} />
-                      <YAxis type="category" dataKey="dept" stroke={t.sub} fontSize={10.5} width={92} />
-                      <Tooltip contentStyle={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, color: t.text }} />
-                      <Bar dataKey="avg" radius={[0, 5, 5, 0]} name="Avg Score" {...chartMotion()}>
-                        {deptAgg.map((d, i) => <Cell key={i} fill={scoreColor(d.avg)} />)}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </Panel>
-                <Panel t={t} title="Completion Rate by Department">
-                  <ResponsiveContainer width="100%" height={300}>
-                    <AreaChart data={deptAgg}>
-                      <defs>
-                        <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor={t.primary} stopOpacity={0.35} />
-                          <stop offset="100%" stopColor={t.primary} stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke={t.border} />
-                      <XAxis dataKey="dept" stroke={t.sub} fontSize={9.5} angle={-30} textAnchor="end" height={70} interval={0} />
-                      <YAxis stroke={t.sub} fontSize={11} />
-                      <Tooltip contentStyle={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, color: t.text }} />
-                      <Area type="monotone" dataKey="completion" stroke={t.primary} strokeWidth={2} fill="url(#g1)" name="Completion %" {...chartMotion()} />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </Panel>
-              </div>
-            </>
-          )}
-
-          {(tab === "deptTop" || tab === "deptLow") && (() => {
-            const isTop = tab === "deptTop";
-            const list = isTop ? deptTopList : deptLowList;
-            const accent = isTop ? t.success : t.danger;
-            const Ic = isTop ? TrendingUp : TrendingDown;
-            const td = { padding: "11px 12px", textAlign: "right" };
-            return (
-              <Panel t={t} style={{ padding: 0 }} title={
-                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Ic size={16} color={accent} />
-                  {isTop ? "Highest Scorer per Department" : "Lowest Scorer per Department"}
-                  <span style={{ fontSize: 12, fontWeight: 400, color: t.sub }}>· {list.length} departments · use Export to save as Excel / PDF</span>
-                </span>
-              }>
-                <div className="lk-scroll" style={{ overflowX: "auto" }}>
-                  <table className="lk-named lk-persons" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                    <thead><tr>
-                      <Th>Rank</Th><Th>Name</Th><Th>Department</Th>
-                      <Th align="right">Score</Th><Th align="right">Planned</Th><Th align="right">Actual</Th>
-                      <Th align="right">On-Time</Th><Th align="right">Late</Th><Th align="right">Pending</Th>
-                    </tr></thead>
-                    <SlideRows order={list.map((r) => r.dept).join("|")}>
-                      {list.map((r, i) => (
-                        <tr key={r.dept} style={{ borderTop: `1px solid ${t.border}` }}>
-                          <td style={{ padding: "11px 12px", fontWeight: 600, color: t.sub }}>{i + 1}.</td>
-                          <td style={{ padding: "11px 12px", fontWeight: 600, whiteSpace: "nowrap" }}><DoerName name={r.name} link={r.link} /><small className="lk-dept-sub">{r.dept}</small></td>
-                          <td className="name-cell" title={r.dept} style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
-                          <td style={{ ...td, fontWeight: 700, background: scoreBg(r.score), color: scoreColor(r.score) }}><Score key={r.name} count value={r.score} /></td>
-                          <td style={td}>{fmt(r.planned)}</td>
-                          <td style={td}>{fmt(r.actual)}</td>
-                          <td style={{ ...td, color: t.success }}>{fmt(r.onTime)}</td>
-                          <td style={{ ...td, color: t.danger }}>{fmt(r.late)}</td>
-                          <td style={td}>{fmt(r.pending)}</td>
-                        </tr>
-                      ))}
-                      {!list.length && (
-                        <tr><td colSpan={9} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for the current filters.</td></tr>
-                      )}
-                    </SlideRows>
-                  </table>
-                </div>
-              </Panel>
-            );
-          })()}
-
-          {tab === "doers" && <Doers t={t} Panel={Panel} isAdmin={isAdmin} onLogin={() => loginEnded()} doers={doers} error={doersError} onRetry={loadDoers} busy={statusBusy} onSet={setEmployeeStatus} />}
-
-          {tab === "emp" && (
-            <Panel t={t} title={`Employee Performance · ${sorted.length} employees`} style={{ padding: 0 }}>
-              <div ref={scrollRef} className="lk-scroll" style={{ overflowX: "auto" }} onScroll={onTableScroll}>
-                <table className="lk-named lk-persons" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                  <thead><tr>
-                    <Th>Rank</Th><Th k="name">Employee</Th><Th k="dept">Department</Th>
-                    <Th k="score" align="right">Score</Th><Th k="planned" align="right">Planned</Th>
-                    <Th k="actual" align="right">Actual</Th><Th k="onTime" align="right">On-Time</Th>
-                    <Th k="late" align="right">Late</Th><Th k="pending" align="right">Pending</Th>
-                    <Th k="active">Status</Th>
-                  </tr></thead>
-                  <SlideRows order={visibleRows.map((r) => r.id).join("|")}>
-                    {visibleRows.length === 0 && (
-                      <tr><td colSpan={10} style={{ padding: "40px 24px", textAlign: "center", color: t.sub }}>
-                        <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>No employees match your filters</div>
-                        <div style={{ fontSize: 12.5 }}>Try clearing filters or widening the date range.</div>
-                      </td></tr>
-                    )}
-                    {visibleRows.map((r, i) => (
-                      <Fragment key={r.id}>
-                      <tr className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
-                        onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
-                        onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                        {/* rank: the report on this page; name: the doer's own Google Sheet */}
-                        <td style={{ padding: 0 }}>
-                          <button className="lk-hover" onClick={() => setOpenDoer(openDoer === r.name ? null : r.name)} aria-expanded={openDoer === r.name}
-                            aria-label={`Rank ${r.score == null ? "none" : i + 1}: show the work of ${r.name}`} title="Show the work sheet by sheet"
-                            style={{ width: "100%", minHeight: 40, padding: "10px 12px", border: "none", background: "transparent", color: t.primary, font: "inherit", fontWeight: 600, textAlign: "left", whiteSpace: "nowrap", cursor: "pointer" }}>
-                            <span aria-hidden="true" style={{ display: "inline-block", marginRight: 6, color: t.sub, fontSize: 11, transition: "transform var(--lk-base) var(--lk-move)", transform: openDoer === r.name ? "rotate(90deg)" : "none" }}>▶</span>{r.score == null ? "–" : i + 1}
-                          </button>
-                        </td>
-                        <td style={{ padding: "10px 12px", fontWeight: 600 }}><DoerName name={r.name} link={r.link} /><small className="lk-dept-sub">{r.dept}</small></td>
-                        <td style={{ padding: "10px 12px", color: t.sub }}>{r.dept}</td>
-                        <td style={{
-                          padding: "10px 12px", textAlign: "right", fontWeight: 600,
-                          background: scoreBg(r.score), color: scoreColor(r.score)
-                        }}><Score value={r.score} /></td>
-                        <td style={{ padding: "10px 12px", textAlign: "right" }}>{fmt(r.planned)}</td>
-                        <td style={{ padding: "10px 12px", textAlign: "right" }}>{fmt(r.actual)}</td>
-                        <td style={{ padding: "10px 12px", textAlign: "right" }}>{fmt(r.onTime)}</td>
-                        <td style={{ padding: "10px 12px", textAlign: "right" }}>{fmt(r.late)}</td>
-                        <td style={{ padding: "10px 12px", textAlign: "right", background: pendingBg(r.pending, maxPending) }}>{fmt(r.pending)}</td>
-                        <td style={{ padding: "10px 12px" }}>
-                          {(() => {
-                            const pill = {
-                              padding: "3px 9px", borderRadius: 20, fontSize: 11.5, fontWeight: 600,
-                              background: r.active === "Active" ? `${t.success}22` : `${t.sub}22`,
-                              color: r.active === "Active" ? t.success : t.sub
-                            };
-                            if (!isAdmin) return <span style={pill}>{r.active}</span>;
-                            const next = r.active === "Active" ? "Inactive" : "Active";
-                            return (
-                              <button type="button" className="lk-hover" disabled={!!statusBusy} onClick={() => setEmployeeStatus(r.name, next)}
-                                title={`Make ${next}`} aria-label={`${r.name} is ${r.active}. Make ${next}`}
-                                style={{ minHeight: 40, margin: "-10px -6px", padding: "0 6px", border: "none", borderRadius: 8, background: "transparent", font: "inherit", whiteSpace: "nowrap", cursor: statusBusy ? "wait" : "pointer" }}>
-                                <span style={{ ...pill, display: "inline-flex", alignItems: "center", gap: 3 }}>{statusBusy === r.name ? "Saving…" : r.active}<ChevronDown size={12} aria-hidden="true" /></span>
-                              </button>
-                            );
-                          })()}
-                        </td>
-                      </tr>
-                      <Expand open={openDoer === r.name} wrap={(box) => <tr><td className="lk-unfold-cell" colSpan={10}>{box}</td></tr>}>
-                        <DoerReport row={r} from={doerDates.from} to={doerDates.to} api={api} t={t} scoreCell={(s) => ({ background: scoreBg(s), color: scoreColor(s) })} />
-                      </Expand>
-                      </Fragment>
-                    ))}
-                  </SlideRows>
-                </table>
-                {visibleCount < sorted.length && (
-                  <div style={{ textAlign: "center", padding: "14px", fontSize: 12.5, color: t.sub }}>
-                    Loading more… ({visibleCount} of {sorted.length})
-                  </div>
-                )}
-              </div>
-              <div style={{
-                padding: "10px 18px", borderTop: `1px solid ${t.border}`,
-                fontSize: 12.5, color: t.sub
-              }}>
-                Showing {Math.min(visibleCount, sorted.length)} of {sorted.length} employees
-              </div>
-            </Panel>
-          )}
-
-          {tab === "monthly" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-              <Panel t={t} style={{ padding: 0 }}
-                title={<div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", width: "100%", justifyContent: "space-between" }}>
-                  <span>Scoring View</span>
-                  <select aria-label="Scoring view" value={scoringView} onChange={(e) => setScoringView(e.target.value)}
-                    style={{
-                      padding: "8px 14px", borderRadius: 10, border: `1px solid ${t.border}`,
-                      background: t.card, color: t.text, fontSize: 13, fontWeight: 600, cursor: "pointer", outline: "none"
-                    }}>
-                    <option value="doer">Doer Name Wise Score</option>
-                    <option value="dept">Department Wise Score</option>
-                    <option value="week">Weekly Score</option>
-                    <option value="month">Monthly Score</option>
-                    <option value="year">Yearly Score</option>
-                  </select>
-                </div>}>
-                <div className="lk-scroll" style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                    <thead><tr>
-                      {["Rank", scoringView === "doer" ? "Doer Name" : scoringView === "dept" ? "Department" : scoringView === "week" ? "Week" : scoringView === "month" ? "Month & Year" : "Year",
-                        "Score", "Planned", "Completed", "Pending", "Completion %"].map((h, i) => (
-                          <th key={h} style={{
-                            padding: "11px 12px", textAlign: i >= 2 ? "right" : "left",
-                            fontSize: 12, fontWeight: 600, color: t.header, position: "sticky", top: 0,
-                            background: t.hover, whiteSpace: "nowrap"
-                          }}>{h}</th>
-                        ))}
-                    </tr></thead>
-                    <SlideRows order={scoringData.map((g) => g.label).join("|")}>
-                      {scoringData.length === 0 && (
-                        <tr><td colSpan={7} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data for this view.</td></tr>
-                      )}
-                      {scoringData.map((g, i) => (
-                        <tr key={g.label} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
-                          onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
-                          onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                          <td className="rank-cell">{g.score == null ? "–" : i + 1}</td>
-                          <td className="name-cell" title={g.label}>{g.label}</td>
-                          <td style={{
-                            padding: "11px 12px", textAlign: "right", fontWeight: 600,
-                            background: scoreBg(g.score), color: scoreColor(g.score)
-                          }}><Score value={g.score} /></td>
-                          <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(g.planned)}</td>
-                          <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(g.actual)}</td>
-                          <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(g.pending)}</td>
-                          <td style={{ padding: "11px 12px", textAlign: "right" }}>{g.completion}%</td>
-                        </tr>
-                      ))}
-                    </SlideRows>
-                  </table>
-                </div>
-                <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
-                  {scoringData.length} groups · grouped by {scoringView === "doer" ? "doer name" : scoringView === "dept" ? "department" : scoringView === "week" ? "week" : scoringView === "month" ? "month & year" : "year"}
-                </div>
-              </Panel>
-
-              <Panel t={t} title={`Monthly Breakdown · ${MONTHLY.length} months`} style={{ padding: 0 }}>
-                <div className="lk-scroll" style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                    <thead><tr>
-                      <Th>Month</Th><Th align="right">Score</Th>
-                      <Th align="right">Activities Done</Th><Th align="right">Completion %</Th>
-                      <Th align="right">Trend</Th>
-                    </tr></thead>
-                    <SlideRows order={MONTHLY.map((m) => m.key).join("|")}>
-                      {MONTHLY.map((m, i) => {
-                        const prev = i > 0 ? MONTHLY[i - 1].score : m.score;
-                        const up = m.score >= prev, known = m.score != null && prev != null;
-                        return (
-                          <tr key={m.month} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
-                            onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
-                            onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                            <td className="name-cell" title={m.month}>{m.month}</td>
-                            <td style={{
-                              padding: "11px 12px", textAlign: "right", fontWeight: 600,
-                              background: scoreBg(m.score), color: scoreColor(m.score)
-                            }}><Score value={m.score} /></td>
-                            <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(m.activities)}</td>
-                            <td style={{ padding: "11px 12px", textAlign: "right" }}>{m.completion}%</td>
-                            <td style={{ padding: "11px 12px", textAlign: "right" }}>
-                              <span style={{
-                                display: "inline-flex", alignItems: "center", gap: 4,
-                                color: up ? t.success : t.danger, fontWeight: 600, fontSize: 12
-                              }}>
-                                {!known ? "–" : <>{up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                                {Math.abs(+(m.score - prev).toFixed(1))}</>}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </SlideRows>
-                  </table>
-                </div>
-                <div style={{
-                  padding: "10px 18px", borderTop: `1px solid ${t.border}`,
-                  fontSize: 12.5, color: t.sub
-                }}>
-                  {MONTHLY.length} months
-                </div>
-              </Panel>
-            </div>
-          )}
-
-          {tab === "yearly" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-              <Panel t={t} title={`Year-over-Year Summary · ${YEARLY.length} years`} style={{ padding: 0 }}>
-
-                <div className="lk-score-table-wrap">
-                  <table className="lk-score-table">
-                    <thead><tr>
-                      <Th>Year</Th><Th align="right">Score</Th>
-                      <Th align="right">Productivity %</Th><Th align="right">Activities Done</Th>
-                      <Th align="right">YoY Growth</Th>
-                    </tr></thead>
-                    <SlideRows order={YEARLY.map((y) => y.year).join("|")}>
-                      {YEARLY.map((y, i) => {
-                        const prev = i > 0 ? YEARLY[i - 1].activities : y.activities;
-                        const growth = prev ? +(((y.activities - prev) / prev) * 100).toFixed(1) : 0;
-                        const up = growth >= 0;
-                        return (
-                          <tr key={y.year} className="lk-row" style={{
-                            borderTop: `1px solid ${t.border}`,
-                            cursor: "pointer", background: String(y.year) === String(activeYear) ? `${t.primary}0D` : "transparent"
-                          }}
-                            onClick={() => setSelYear(y.year)}
-                            onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
-                            onMouseLeave={(e) => e.currentTarget.style.background = String(y.year) === String(activeYear) ? `${t.primary}0D` : "transparent"}>
-                            <td className="name-cell" title={y.year}><button type="button" aria-pressed={String(y.year) === String(activeYear)} style={{ padding: 0, border: "none", background: "transparent", color: "inherit", font: "inherit", cursor: "pointer" }}>{y.year}</button></td>
-                            <td style={{
-                              padding: "11px 12px", textAlign: "right", fontWeight: 600,
-                              background: scoreBg(y.score), color: scoreColor(y.score)
-                            }}><Score value={y.score} /></td>
-                            <td style={{ padding: "11px 12px", textAlign: "right" }}>{y.productivity}%</td>
-                            <td style={{ padding: "11px 12px", textAlign: "right" }}>{fmt(y.activities)}</td>
-                            <td style={{ padding: "11px 12px", textAlign: "right" }}>
-                              <span style={{
-                                display: "inline-flex", alignItems: "center", gap: 4,
-                                color: up ? t.success : t.danger, fontWeight: 600, fontSize: 12
-                              }}>
-                                {i === 0 ? "—" : <>{up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}{Math.abs(growth)}%</>}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </SlideRows>
-                  </table>
-                </div>
-                <div style={{
-                  padding: "10px 18px", borderTop: `1px solid ${t.border}`,
-                  fontSize: 12.5, color: t.sub
-                }}>
-                  {YEARLY.length} years · click a year to see its employees below
-                </div>
-              </Panel>
-
-              <Panel t={t} style={{ padding: 0 }}
-                title={<div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                  <span>Employee Performance · {activeYear || "—"}</span>
-                  <span style={{ fontSize: 12, color: t.sub, fontWeight: 400 }}>({yearEmployees.length} employees)</span>
-                </div>}
-                action={periodPicker(YEARLY, activeYear, setSelYear, (y) => y.year, (y) => y.year)}>
-                {empDetailTable(yearEmployees)}
-              </Panel>
-            </div>
-          )}
-
+          {tab === "emp" && <EmployeePage rows={sorted} total={empAgg.length} quick={quick} setQuick={setQuick} sort={{ key: sort.key, down: sort.dir === "desc" }} onSort={({ key, down }) => setSort({ key, dir: down ? "desc" : "asc" })}
+            datesOf={datesOfDoer} api={api} openCase={openCase} status={{ busy: statusBusy, onSet: isAdmin ? setEmployeeStatus : null }} />}
+          {tab === "monthly" && <MonthlyPage months={MONTHLY} groups={scoringData} view={scoringView} setView={setScoringView} t={t} />}
+          {tab === "yearly" && <YearlyPage years={YEARLY} year={activeYear} setYear={setSelYear} people={yearEmployees} t={t} />}
           {tab === "form" && <Frame key="form" src={FORM_URL} title="Employee Form" t={t} />}
 
           {tab === "survey" && <Frame key="survey" src={SURVEY_URL} title="Customer Survey" t={t} />}
-
-
-          {tab === "scores" && (
-            <Panel t={t} title={`Score Summary · ${scoreSummary.length} employees`} style={{ padding: 0 }}>
-              <div className="lk-scroll" style={{ overflowX: "auto" }}>
-                <table className="lk-named lk-persons" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                  <thead><tr>
-                    {[
-                      { label: "Rank", key: null, align: "left" },
-                      { label: "Name", key: "name", align: "left" },
-                      { label: "Department", key: "dept", align: "left" },
-                      { label: "Weekly Score", key: "weekly", align: "right" },
-                      { label: "Monthly Score", key: "monthly", align: "right" },
-                      { label: "Yearly Score", key: "yearly", align: "right" },
-                    ].map((col) => (
-                      <th key={col.label}
-                        aria-sort={ariaSort(col.key && scoreSort.key === col.key, scoreSort.dir)}
-                        style={{
-                          padding: "11px 12px", textAlign: col.align,
-                          fontSize: 12, fontWeight: 800, color: t.header, position: "sticky", top: 0,
-                          background: t.hover, whiteSpace: "nowrap", userSelect: "none"
-                        }}>
-                        <SortHead on={scoreSort.key === col.key} dir={scoreSort.dir} align={col.align}
-                          onSort={col.key && (() => setScoreSort((s) => ({ key: col.key, dir: s.key === col.key && s.dir === "desc" ? "asc" : "desc" })))}>
-                          <span>{col.label.replace(" Score", "")}{col.label.endsWith(" Score") && <span className="lk-long"> Score</span>}</span>
-                        </SortHead>
-                      </th>
-                    ))}
-                  </tr></thead>
-                  <SlideRows order={scoreSummarySorted.map((r) => r.name).join("|")}>
-                    {scoreSummarySorted.length === 0 && (
-                      <tr><td colSpan={6} style={{ padding: 24, textAlign: "center", color: t.sub }}>No data.</td></tr>
-                    )}
-                    {scoreSummarySorted.map((r, i) => (
-                      <tr key={r.name} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
-                        onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
-                        onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                        <td className="rank-cell">{r.yearly == null && r.monthly == null && r.weekly == null ? "–" : i + 1}</td>
-                        <td className="name-cell" title={r.name}><DoerName name={r.name} /><small className="lk-dept-sub">{r.dept}</small></td>
-                        <td style={{ padding: "11px 12px", color: t.sub }}>{r.dept}</td>
-                        <td style={{
-                          padding: "11px 12px", textAlign: "right", fontWeight: 600,
-                          background: r.weekly != null ? scoreBg(r.weekly) : "transparent",
-                          color: r.weekly != null ? scoreColor(r.weekly) : t.sub
-                        }}><Score value={r.weekly} /></td>
-                        <td style={{
-                          padding: "11px 12px", textAlign: "right", fontWeight: 600,
-                          background: r.monthly != null ? scoreBg(r.monthly) : "transparent",
-                          color: r.monthly != null ? scoreColor(r.monthly) : t.sub
-                        }}><Score value={r.monthly} /></td>
-                        <td style={{
-                          padding: "11px 12px", textAlign: "right", fontWeight: 600,
-                          background: r.yearly != null ? scoreBg(r.yearly) : "transparent",
-                          color: r.yearly != null ? scoreColor(r.yearly) : t.sub
-                        }}><Score value={r.yearly} /></td>
-                      </tr>
-                    ))}
-                  </SlideRows>
-                </table>
-              </div>
-              <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
-                Weekly = latest week · Monthly = latest month · Yearly = latest year (per employee)
-              </div>
-            </Panel>
-          )}
-
-          {tab === "board" && (
-            <div className="lk-chart-grid" style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))" }}>
-              <Panel t={t} title={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><Trophy size={16} color={t.success} /> Top 10 Performers</span>} style={{ padding: 0 }}>
-                <SlideRows as="div" order={top10.map((r) => r.id).join("|")}>
-                {top10.map((r, i) => (
-                  <div key={r.id} style={{
-                    display: "flex", alignItems: "center", gap: 12, padding: "11px 18px",
-                    borderTop: i ? `1px solid ${t.border}` : "none"
-                  }}>
-                    <span style={{ position: "relative",
-                      width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center",
-                      fontSize: 12, fontWeight: 700, color: i < 3 ? "#202124" : t.onPrimary,
-                      background: i === 0 ? "#FBBC04" : i === 1 ? "#9AA0A6" : i === 2 ? "#CD7F32" : t.primary
-                    }}>{i + 1}{i === 0 && <Confetti go={newLeader === r.id} onDone={leaderSeen} colors={[t.primary, t.success, t.warning, t.danger]} />}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>{caseName(r)}</div>
-                      <div style={{ fontSize: 11.5, color: t.sub }}>{r.dept}</div>
-                    </div>
-                    {caseWhy(r)}
-                    <span style={{
-                      minWidth: 68, boxSizing: "border-box", textAlign: "center", padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
-                      background: scoreBg(r.score), color: scoreColor(r.score)
-                    }}><Score value={r.score} /></span>
-                  </div>
-                ))}
-                </SlideRows>
-              </Panel>
-              <Panel t={t} title={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><TrendingDown size={16} color={t.danger} /> Bottom 10 Performers</span>} style={{ padding: 0 }}>
-                <SlideRows as="div" order={bottom10.map((r) => r.id).join("|")}>
-                {bottom10.map((r, i) => (
-                  <div key={r.id} style={{
-                    display: "flex", alignItems: "center", gap: 12, padding: "11px 18px",
-                    borderTop: i ? `1px solid ${t.border}` : "none"
-                  }}>
-                    <span style={{
-                      width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center",
-                      fontSize: 12, fontWeight: 700, color: t.onPrimary, background: t.danger
-                    }}>{i + 1}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>{caseName(r)}</div>
-                      <div style={{ fontSize: 11.5, color: t.sub }}>{r.dept}</div>
-                    </div>
-                    {caseWhy(r)}
-                    <span style={{
-                      minWidth: 68, boxSizing: "border-box", textAlign: "center", padding: "3px 10px", borderRadius: 20, fontWeight: 700, fontSize: 13,
-                      background: scoreBg(r.score), color: scoreColor(r.score)
-                    }}><Score value={r.score} /></span>
-                  </div>
-                ))}
-                </SlideRows>
-              </Panel>
-            </div>
-          )}
-          <DoerCase open={tab === "board" || tab === "home" ? doerCase : null} setOpen={setDoerCase} api={api} t={t} tone={(v) => ({ background: scoreBg(v), color: scoreColor(v) })} />
+          {tab === "scores" && <SummaryPage rows={scoreSummarySorted} sort={{ key: scoreSort.key, down: scoreSort.dir === "desc" }} onSort={({ key, down }) => setScoreSort({ key, dir: down ? "desc" : "asc" })} months={MONTHLY} t={t} />}
+          {tab === "board" && <BoardPage top={top10} bottom={bottom10} openCase={openCase} leader={newLeader} leaderSeen={leaderSeen} t={t} />}
+          <DoerCase key={tab} open={doerCase} setOpen={setDoerCase} api={api} />
           {tab === "connectors" && isAdmin && <Connectors t={t} Panel={Panel} api={api} onSync={startSync} syncing={!!sync?.running} syncedAt={sync?.running ? "" : sync?.last?.finishedAt} formUrl={FORM_URL} surveyUrl={SURVEY_URL} onFms={() => place.go({ tab: FMS_PAGES[0][0] })} onErp={() => place.go({ tab: "erp" })} />}
           {tab === "erp" && isAdmin && <Erp t={t} Panel={Panel} KpiCard={KpiCard} api={api} exportRef={erpExport} />}
           {tab.startsWith("a-") && isAdmin && <Suspense fallback={<Bones label="Opening the Admin Panel…" />}>
@@ -2615,6 +1843,8 @@ ${motionCss(t)}`}</style>
           </Suspense>}
           </>}
           </Page>
+          {withScores && <Card title="AI Analytics"><ul className="sc-tips">{insights.map((x, i) => <li key={i} className={x.type}><Sparkles size={17} aria-hidden="true" /><span>{x.text}</span></li>)}</ul></Card>}
+          {withScores && <CorrectionCard onOpen={openCorrection} />}
           {user.token && <CorrectionPage key={user.token} t={t} apiUrl={API_URL} token={user.token} open={correction} onClose={() => setCorrection(false)} onExpired={() => loginEnded()} />}
           {/* AI assistant: sits above the back-to-top button */}
           {see.scope === "all" && <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.fullName} user={user.username} raised={showTop} question={fmsQuestion}
@@ -2638,6 +1868,6 @@ ${motionCss(t)}`}</style>
         </main>
       </div>
     </div>
-    </TableSort.Provider></DataStamp.Provider>
+    </DataStamp.Provider>
   );
 }

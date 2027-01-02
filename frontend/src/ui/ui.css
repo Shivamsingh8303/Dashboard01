@@ -34,7 +34,7 @@ html.ui-still{overflow:hidden}
 
 .ui-table{overflow:hidden}
 .ui-table-scroll{overflow-x:auto;outline-offset:-3px!important}
-.ui-table table{width:100%;border-collapse:collapse;font-size:14px}
+.ui-table table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
 .ui-table th{height:46px;padding:0 14px;background:var(--ui-hero);color:var(--ui-on-hero);font-size:13px;font-weight:600;text-align:left;white-space:nowrap}
 .ui-table th button{display:inline-flex;gap:5px;align-items:center;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .ui-table th svg{opacity:0;transition:opacity .2s ease}.ui-table th button:is(.on,:hover,:focus-visible) svg{opacity:1}
@@ -43,6 +43,8 @@ html.ui-still{overflow:hidden}
 .ui-table tbody tr{background:var(--ui-card);transition:background .15s ease}
 .ui-table tr.pick{cursor:pointer}.ui-table tbody tr.on{background:var(--ui-selected)}
 .ui-row-btn{display:inline-flex;gap:10px;align-items:center;min-height:44px;padding:0;border:0;border-radius:8px;background:none;color:inherit;font:600 14px/1.3 inherit;font-family:inherit;text-align:left;cursor:pointer}
+.ui-table.keep :is(th,td):first-child{position:sticky;left:0;z-index:1}.ui-table.keep tbody td:first-child{background:inherit}
+.lk-density-compact .ui-table td{height:42px;padding-top:0;padding-bottom:0;font-size:13px}.lk-density-compact .ui-table .sc-face{width:26px;height:26px;font-size:11.5px}
 .ui-pages{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--ui-line);color:var(--ui-muted);font-size:13px}
 .ui-pages span{margin-right:auto}
 
@@ -69,7 +71,12 @@ html.ui-still{overflow:hidden}
 .ui-panel-body{flex:1;overflow-y:auto;padding:4px 24px 24px}
 .ui-panel footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:16px 24px;border-top:1px solid var(--ui-line)}
 .ui-panel.small .ui-panel-in{inset:50% auto auto 50%;translate:-50% -50%;width:min(460px,calc(100% - 28px));max-height:calc(100dvh - 40px);border-radius:18px;animation-name:uiUp}
+.ui-panel.wide .ui-panel-in{width:min(1040px,100%)}
 .ui-panel.closing .ui-panel-in{animation:uiSideOut .16s ease-in both}.ui-panel.small.closing .ui-panel-in,.ui-panel.closing::backdrop{animation:lkFadeOut .16s ease-in both}
+.ui-link{display:inline-block;padding:6px 0;color:var(--ui-accent);font-weight:500;text-decoration:none}.ui-link.bold{font-weight:600}.ui-link:focus-visible{outline:3px solid var(--ui-accent);outline-offset:2px;border-radius:4px}
+.ui-wrap{width:max-content;max-width:min(42vw,300px);font-weight:600;overflow-wrap:anywhere}.ui-table td{white-space:nowrap}.ui-wrap,.ui-table .sc-name{white-space:normal}.ui-table td.bad{color:var(--ui-bad)}.ui-table tr.total{background:var(--ui-soft);font-weight:700}
+.ui-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.ui-tools .ui-search{flex:1 1 220px;max-width:380px}
+.ui-select{min-height:44px;max-width:100%;padding:0 14px;border:1px solid var(--ui-line);border-radius:24px;background:var(--ui-card);color:var(--ui-text);font:500 14px inherit;font-family:inherit;cursor:pointer}.ui-select:focus-visible{outline:3px solid var(--ui-accent);outline-offset:2px}
 .ui-save{position:sticky;bottom:16px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 18px;border-radius:16px;background:var(--ui-hero);color:var(--ui-on-hero);font-size:14px;font-weight:600}.ui-save span{flex:1 1 160px}
 .ui-state{display:grid;gap:8px;justify-items:center;padding:48px 20px;text-align:center;color:var(--ui-muted)}.ui-state strong{color:var(--ui-text);font-size:17px}.ui-state p{margin:0;font-size:14px;line-height:1.5}.ui-state.bad>svg{color:var(--ui-bad)}.ui-state .ui-btn{margin-top:8px}
 .ui-skeleton{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
@@ -87,6 +94,8 @@ html.ui-still{overflow:hidden}
   .ui-icon-btn.line:hover svg{transform:translateX(-3px)}.ui-number.lift:hover{transform:translateY(-4px);border-color:var(--ui-accent)}
 }
 @media(max-width:640px){
+  .ui-desk{display:none}
+  .ui-table td{padding:6px 10px}.ui-table th{padding:0 10px}.ui-panel header{padding:16px 10px 12px 16px}.ui-panel-body{padding:4px 16px 24px}
   .ui-head .ui-head-copy h1{font-size:25px!important}.ui-head-copy{gap:12px}.ui-head-copy p{font-size:14px}.ui-head-side{width:100%}
   .ui-section{padding:16px}.ui-search input,.ui-field :is(input,select,textarea){font-size:16px}
   .ui-save .ui-btn,.ui-panel footer .ui-btn{flex:1 1 auto}

@@ -99,10 +99,10 @@ function Dashboard() {
   </>;
 }
 function Tiles({ data }) {
-  const { t, ui, view } = useContext(Fms), all = total(rowsOf(data, "system", { dept: view.dept })), l = all.line, n = (x) => x.toLocaleString("en-IN"), tone = ui.tone[level(all.score)];
+  const { t, ui, view } = useContext(Fms), all = total(rowsOf(data, "system", { dept: view.dept })), l = all.line, n = (x) => x.toLocaleString("en-IN");
   return (
     <div className="lk-kpis" style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill,minmax(170px,1fr))" }}>
-      <ui.KpiCard t={t} icon={Gauge} label="Score (0 is the best)" value={two(all.score)} valueColor={tone?.fg} />
+      <ui.KpiCard t={t} icon={Gauge} label="Score (0 is the best)" value={two(all.score)} note={level(all.score)} />
       <ui.KpiCard t={t} icon={ListChecks} label="Planned" color="purple" value={n(l[0])} />
       <ui.KpiCard t={t} icon={CheckCircle2} label="On time" color="green" value={n(l[1])} />
       <ui.KpiCard t={t} icon={Clock} label="Late" color="orange" value={n(l[2])} />
@@ -219,7 +219,7 @@ function Systems() {
         <Note style={{ marginBottom: 12 }}>{list.filter((s) => stateOf(s) === "Read").length} of {list.length} sheets are read. Press a system to see its stages: what, who, how and when, as written in the sheet.</Note>
         <Table main label="Systems" limit={100} rows={rows} empty="No systems match this filter." detail={(s) => <Stages s={s} />} cols={[
           nameCol("System"), { key: "dept", label: "Department" }, { key: "format", label: "Format", show: (s) => s.format || "–" },
-          { key: "state", label: "Sheet", value: stateOf, show: (s) => { const x = stateOf(s); return <span style={{ color: x === "Read" ? tone.Good.fg : x === "Can't be read" || x === "No numbers" ? tone.Poor.fg : t.sub, fontWeight: 600 }}>{x}</span>; } },
+          { key: "state", label: "Sheet", value: stateOf, show: (s) => { const x = stateOf(s); return <span style={{ color: x === "Read" ? tone.Good.ink : x === "Can't be read" || x === "No numbers" ? tone.Poor.ink : t.sub, fontWeight: 600 }}>{x}</span>; } },
           { key: "stages", label: "Stages", num: true, value: (s) => s.stages.filter((x) => x.counted).length, show: (s) => s.stages.filter((x) => x.counted).length || "–" }, { key: "people", label: "Doers", num: true, value: (s) => s.doers.filter(Boolean).length, show: (s) => s.doers.filter(Boolean).length || "–" },
           { key: "pc", label: "PC", show: (s) => s.pc || "–" }, { key: "hod", label: "HOD", show: (s) => s.hod || "–" }, { key: "owner", label: "Owner", show: (s) => s.owner || "–" },
           { key: "url", label: "Link", show: (s) => (s.url ? <ExtLink t={t} href={s.url}>Open</ExtLink> : "–") },
@@ -335,7 +335,7 @@ function Weekly() {
       const rows = (by) => rowsOf(data, by, { dept: view.dept }).filter((r) => r.line[0]).sort(lowest), depts = rows("dept"), all = total(rows("system")), l = all.line, doers = rows("doer").filter((r) => r.doer && r.line[0] >= MIN_JOBS);
       return <>
         <Panel t={t} title={`Week ${day(data.start)} to ${day(data.end)}${view.dept ? ` · ${view.dept}` : ""}`}>
-          {l[0] ? <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7 }}>Score <b style={{ color: ui.tone[level(all.score)].fg }}>{two(all.score)}</b>{all.change != null && <> ({all.change >= 0 ? "+" : ""}{all.change.toFixed(2)} against the week before)</>}. Of {plural(l[0], "planned job")}, {l[1].toLocaleString("en-IN")} were done on time, {l[2].toLocaleString("en-IN")} late, and {l[3].toLocaleString("en-IN")} were not done by the end of the week.</p> : <p style={{ margin: 0 }}>No FMS jobs were planned in this week.</p>}
+          {l[0] ? <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7 }}>Score <b style={{ color: ui.tone[level(all.score)].ink }}>{two(all.score)}</b>{all.change != null && <> ({all.change >= 0 ? "+" : ""}{all.change.toFixed(2)} against the week before)</>}. Of {plural(l[0], "planned job")}, {l[1].toLocaleString("en-IN")} were done on time, {l[2].toLocaleString("en-IN")} late, and {l[3].toLocaleString("en-IN")} were not done by the end of the week.</p> : <p style={{ margin: 0 }}>No FMS jobs were planned in this week.</p>}
           <Note style={{ marginTop: 8 }}>Counted as the week stood at its end: a job done after Sunday stays pending here. "Export Report" on top saves the departments as PDF or Excel.</Note>
         </Panel>
         <Panel t={t} title="Departments"><Table main label={`Weekly report ${day(data.start)} to ${day(data.end)}`} rows={depts} empty="No jobs." cols={[nameCol("Department"), ...cols(dept)]} /></Panel>
@@ -459,11 +459,11 @@ function Check() {
     <Bar period={false} depts={deptsOf(call.data)}><Pick label="Result" value={only} onPick={setOnly} options={[["", "All"], ["Same", "Same"], ["Differs", "Differs"], ["No own score", "No own score"]]} /></Bar>
     <Wait call={call}>{(data) => {
       const list = data.info.filter((s) => s.has && inDept(data, s, view.dept)).map((s) => ({ ...s, key: s.id })), count = (r) => list.filter((s) => result(s) === r).length, rows = list.filter((s) => !only || result(s) === only).sort((a, b) => "DNS".indexOf(result(a)[0]) - "DNS".indexOf(result(b)[0]) || a.name.localeCompare(b.name));
-      const pair = (k, label) => ({ key: k, label, num: true, value: (s) => (s.check ? s.check.own[k] : null), show: (s) => { const a = s.check?.own[k], b = s.check?.mine[k]; return !s.check ? "–" : a === b ? a.toLocaleString("en-IN") : <span style={{ color: tone.Poor.fg, fontWeight: 600 }}>{a.toLocaleString("en-IN")} / {b.toLocaleString("en-IN")}</span>; } });
+      const pair = (k, label) => ({ key: k, label, num: true, value: (s) => (s.check ? s.check.own[k] : null), show: (s) => { const a = s.check?.own[k], b = s.check?.mine[k]; return !s.check ? "–" : a === b ? a.toLocaleString("en-IN") : <span style={{ color: tone.Poor.ink, fontWeight: 600 }}>{a.toLocaleString("en-IN")} / {b.toLocaleString("en-IN")}</span>; } });
       return <Panel t={t} title="Do the sheets' own scores say the same?">
         <Note style={{ marginBottom: 12 }}>The score tab in the sheet itself against the count of this dashboard, for the same days. <b>{count("Same")} the same, {count("Differs")} differ, {count("No own score")} without an own score.</b> Where two numbers stand together, the first is the sheet's and the second is ours. Nothing is changed in the sheet.</Note>
         <Table main limit={100} label="Accuracy check" rows={rows} empty="No system in this list." cols={[
-          nameCol("System"), { key: "result", label: "Result", value: result, show: (s) => { const r = result(s); return <span style={{ color: r === "Same" ? tone.Good.fg : r === "Differs" ? tone.Poor.fg : t.sub, fontWeight: 700 }}>{r === "Same" ? "✓ Same" : r === "Differs" ? "✗ Differs" : r}</span>; } },
+          nameCol("System"), { key: "result", label: "Result", value: result, show: (s) => { const r = result(s); return <span style={{ color: r === "Same" ? tone.Good.ink : r === "Differs" ? tone.Poor.ink : t.sub, fontWeight: 700 }}>{r === "Same" ? "✓ Same" : r === "Differs" ? "✗ Differs" : r}</span>; } },
           { key: "own", label: "Sheet's score", num: true, value: (s) => (s.check ? ownScore(s.check.own) : null), show: (s) => two(s.check ? ownScore(s.check.own) : null) }, { key: "mine", label: "Our score", num: true, value: (s) => (s.check ? ownScore(s.check.mine) : null), show: (s) => two(s.check ? ownScore(s.check.mine) : null) }, { key: "ranking", label: "Ranking in the list", num: true, tip: "System Creation FMS, System Details", value: (s) => (s.ranking === "" || s.ranking == null ? null : Number(s.ranking)), show: (s) => s.ranking || "–" },
           pair("planned", "Planned"), pair("done", "Done"), pair("onTime", "On time"), { key: "days", label: "Days in the sheet", value: (s) => s.check?.start, show: (s) => (s.check ? `${day(s.check.start)} to ${day(s.check.end)}` : "–") }, { key: "dept", label: "Department" }, { key: "url", label: "Link", show: (s) => <ExtLink t={t} href={s.url}>Open</ExtLink> },
         ]} />

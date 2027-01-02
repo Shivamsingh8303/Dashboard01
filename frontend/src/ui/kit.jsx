@@ -38,12 +38,13 @@ export function NumberCard({ label, value, note, tone = "", share, onClick }) {
 export const Card = ({ title, side, children, className = "" }) => <section className={`ui-card ui-section ${className}`}>{title && <header><h2>{title}</h2>{side}</header>}{children}</section>;
 
 // columns: { key, label, align: "right", value: (row) => what it is sorted by, show: (row) => what is drawn, fixed: true = cannot be sorted }
-// Rows without a value stay at the end in both directions.
-export function DataTable({ label, columns, rows, rowKey = "id", start, selected, onSelect, size = 50, empty = "Nothing to show" }) {
-  const [sort, setSort] = useState(start || null), [page, setPage] = useState(0);
+// own: true = the first cell brings its own button. `show` also gets the place of the row. Rows without a value stay at the end in both directions.
+// sort and onSort: the page keeps the order itself, and the rows come in that order already. keep: the first column stays in view.
+export function DataTable({ label, columns, rows, rowKey = "id", start, sort: given, onSort, selected, onSelect, size = 50, empty = "Nothing to show", keep }) {
+  const [inner, setInner] = useState(start || null), [page, setPage] = useState(0), sort = onSort ? given : inner, setSort = onSort || setInner;
   const valueOf = (c, r) => (c.value ? c.value(r) : r[c.key]), idOf = (r) => (typeof rowKey === "function" ? rowKey(r) : r[rowKey]);
   const sorted = useMemo(() => {
-    const c = sort && columns.find((x) => x.key === sort.key);
+    const c = !onSort && sort && columns.find((x) => x.key === sort.key);
     if (!c) return rows;
     const none = (v) => v == null || v === "" || Number.isNaN(v);
     return [...rows].sort((x, y) => {
@@ -55,19 +56,19 @@ export function DataTable({ label, columns, rows, rowKey = "id", start, selected
   const last = Math.max(0, Math.ceil(sorted.length / size) - 1), at = Math.min(page, last), shown = sorted.slice(at * size, at * size + size);
   if (!rows.length) return <EmptyState title={empty} />;
   return (
-    <div className="ui-card ui-table">
+    <div className={`ui-card ui-table${keep ? " keep" : ""}`}>
       <div className="ui-table-scroll" tabIndex={0} role="region" aria-label={label}>
         <table>
           <thead><tr>{columns.map((c) => {
             const on = sort?.key === c.key, I = on && !sort.down ? ArrowUp : ArrowDown;
-            return <th key={c.key} scope="col" className={c.align} aria-sort={on ? (sort.down ? "descending" : "ascending") : undefined}>
+            return <th key={c.key} scope="col" className={`${c.align || ""} ${c.className || ""}`} aria-sort={on ? (sort.down ? "descending" : "ascending") : undefined}>
               {c.fixed ? c.label : <button type="button" className={on ? "on" : ""} onClick={() => { setSort({ key: c.key, down: on ? !sort.down : c.align === "right" }); setPage(0); }}>{c.label}<I size={14} aria-hidden="true" /></button>}</th>;
           })}</tr></thead>
-          <SlideRows order={shown.map(idOf).join("|")}>{shown.map((r) => {
+          <SlideRows order={shown.map(idOf).join("|")}>{shown.map((r, n) => {
             const id = idOf(r), on = selected != null && selected === id;
             return <tr key={id} data-slide={id} className={`${on ? "on" : ""}${onSelect ? " pick" : ""}`} onClick={onSelect && (() => onSelect(r))}>{columns.map((c, i) => {
-              const inside = c.show ? c.show(r) : valueOf(c, r) ?? "–";
-              return <td key={c.key} className={c.align}>{!i && onSelect ? <button type="button" className="ui-row-btn" aria-pressed={on} onClick={(e) => { e.stopPropagation(); onSelect(r); }}>{inside}</button> : inside}</td>;
+              const inside = c.show ? c.show(r, at * size + n) : valueOf(c, r) ?? "–";
+              return <td key={c.key} className={`${c.align || ""} ${c.className || ""}`}>{!i && onSelect && !c.own ? <button type="button" className="ui-row-btn" aria-pressed={on} onClick={(e) => { e.stopPropagation(); onSelect(r); }}>{inside}</button> : inside}</td>;
             })}</tr>;
           })}</SlideRows>
         </table>
@@ -87,11 +88,11 @@ export function Field({ label, hint, error, children }) { // children: (props fo
 }
 
 // A panel from the side, or a small window in the middle. The browser keeps the keyboard inside and closes it with Esc.
-export function SidePanel({ title, text, onClose, foot, small, children }) {
+export function SidePanel({ title, text, onClose, foot, small, wide, children }) {
   const box = useRef(null), head = useId(), [closing, setClosing] = useState(false), close = () => { setClosing(true); setTimeout(onClose, calm() ? 0 : SPEED.fast); };
   useEffect(() => { const d = box.current, was = document.activeElement; d.showModal(); document.documentElement.classList.add("ui-still"); return () => { d.close(); document.documentElement.classList.remove("ui-still"); was?.focus?.(); }; }, []);
   return (
-    <dialog ref={box} className={`ui-panel${small ? " small" : ""}${closing ? " closing" : ""}`} aria-labelledby={head} onMouseDown={(e) => { if (e.target === box.current) close(); }}
+    <dialog ref={box} className={`ui-panel${small ? " small" : ""}${wide ? " wide" : ""}${closing ? " closing" : ""}`} aria-labelledby={head} onMouseDown={(e) => { if (e.target === box.current) close(); }}
       onCancel={(e) => { if (e.target !== box.current) return; e.preventDefault(); close(); }}>
       <div className="ui-panel-in">
         <header><div><h2 id={head}>{title}</h2>{text && <p>{text}</p>}</div><IconButton label="Close" icon={X} onClick={close} /></header>

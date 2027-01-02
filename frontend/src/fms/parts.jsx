@@ -174,7 +174,7 @@ export function Change({ v }) {
   const { t, ui } = useContext(Fms);
   if (v == null) return <span style={{ color: t.sub }}>–</span>;
   const same = Math.abs(v) < 0.005;
-  return <span style={{ color: same ? t.sub : ui.tone[v > 0 ? "Good" : "Poor"].fg, fontWeight: 600 }}>{same ? "0.00" : `${v > 0 ? "▲ +" : "▼ "}${v.toFixed(2)}`}</span>;
+  return <span style={{ color: same ? t.sub : ui.tone[v > 0 ? "Good" : "Poor"].ink, fontWeight: 600 }}>{same ? "0.00" : `${v > 0 ? "▲ +" : "▼ "}${v.toFixed(2)}`}</span>;
 }
 export const worstCol = { key: "worst", label: "Most delayed open job", value: (r) => r.worst?.days ?? null, show: (r) => (r.worst ? <><RowLink w={r.worst} /> <span style={{ opacity: 0.75 }}>{r.worst.stage?.name?.slice(0, 40)}</span></> : "–") };
 export function RowLink({ w }) {
