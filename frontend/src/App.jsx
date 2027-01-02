@@ -486,7 +486,7 @@ function DateRangePicker({ t, range, setRange, min, max }) {
 
   return (
     <div ref={ref} className="lk-date-picker" style={{ position: "relative" }}>
-      <button className="lk-date-button lk-hover" onClick={() => setOpen(!open)} style={{
+      <button className="lk-date-button lk-hover" aria-label={`Dates: ${label}`} aria-expanded={open} onClick={() => setOpen(!open)} style={{
         display: "flex", alignItems: "center", gap: 8, padding: "9px 14px", borderRadius: 22,
         border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 13,
         fontWeight: 500, cursor: "pointer", whiteSpace: "nowrap"
@@ -496,7 +496,7 @@ function DateRangePicker({ t, range, setRange, min, max }) {
       </button>
       <Reveal open={open}>
         <div className="lk-daterange-pop" style={{
-          position: "absolute", top: "calc(100% + 8px)", right: 0, zIndex: 70,
+          position: "absolute", top: "calc(100% + 8px)", right: 0, zIndex: 70, color: t.text,
           background: t.card, border: `1px solid ${t.border}`, borderRadius: 12,
           boxShadow: "0 12px 40px rgba(60,64,67,.25)", padding: 12,
           display: "flex", gap: 12, flexWrap: "nowrap", alignItems: "flex-start"
@@ -2145,8 +2145,9 @@ ${motionCss(t)}`}</style>
           </div></Panel>}
           {allowed && <>
           {tab === "home" && <Home key={user.username} user={user} see={see} dark={dark} hasScores={mayGroup.score} loading={!rows.length && (refreshing || (!lastUpdated && !dataError))} error={dataError && !rows.length && !refreshing} onRetry={() => refreshData(true)}
-            kpis={kpis} people={empAgg} all={allEmployees} depts={fDept} setDepts={setFDept} options={deptOptions} moreFilters={!!(fStatus.length || fScore || search || dateRange.start)}
-            clearFilters={() => { setFStatus([]); setFScore(""); setScoreMin(""); setScoreMax(""); setSearch(""); setDateRange({ start: null, end: null }); }}
+            kpis={kpis} people={empAgg} all={allEmployees} depts={fDept} setDepts={setFDept} options={deptOptions} moreFilters={!!(fStatus.length || fScore || search)} dated={!!dateRange.start}
+            dates={<DateRangePicker t={t} range={dateRange} setRange={setDateRange} min={dataDateRange.min} max={dataDateRange.max} />}
+            clearFilters={() => { setFStatus([]); setFScore(""); setScoreMin(""); setScoreMax(""); setSearch(""); }}
             syncText={`${lastSyncText}${lastUpdated ? ` · page updated ${timeAgo(lastUpdated)}` : ""}`} pages={homePages} q={homeSearch} setQ={setHomeSearch} links={homeLinks} onPerson={(row) => openCase(row, "tasks")} api={api} openSystem={(s) => place.go({ tab: "systems", work: s })} />}
           {tab === "systems" && (work
             ? <WorkPage t={t} api={api} system={work} onBack={place.back} onExpired={() => loginEnded()} />
