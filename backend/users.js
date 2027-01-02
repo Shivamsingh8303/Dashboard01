@@ -1,6 +1,8 @@
 import { hashPassword, samePassword } from "./password.js";
+import { isActive, isAdmin, isOwner, mayChangeAccess, mayChangeDetails, mayGiveRole, roleId } from "./access/rules.js";
+import { refuse } from "./access/store.js";
 
-// User management. Every route here needs the login token of an active Admin.
+// User management. Every route here needs the login token of an active Owner or Admin.
 
 const tokenOf = (req) => /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || "")?.[1] || "";
 const text = (v) => String(v ?? "").trim(); // never let an object reach a MongoDB filter
@@ -10,7 +12,7 @@ export const adminOnly = (store) => async (req, res, next) => {
   try {
     const token = tokenOf(req), user = token && await store.user(token);
     if (!user) return res.status(401).json({ ok: false, error: "Your login has ended. Please log in again." });
-    if (text(user.role).toLowerCase() !== "admin") return res.status(403).json({ ok: false, error: "Only an Admin can do this." });
+    if (!isAdmin(user)) return res.status(403).json({ ok: false, error: "Only an Admin can do this." });
     req.admin = user; req.token = token;
   } catch (e) {
     console.error("[users] login check:", e.message);
@@ -64,7 +66,7 @@ export function registerLogin(app, getUsers, store, guard = createGuard()) {
       if (guard.blocked(name, ip)) return res.status(429).json({ ok: false, error: "Too many wrong passwords. Try again in 15 minutes, or ask the Admin for a new password." });
       guard.fail(name, ip); // counted before the check, so many tries at the same moment count too
       const user = id && await getUsers().findOne({ $or: [{ username: id }, { email: id }] });
-      if (!await samePassword(req.body?.password, user?.password)) return res.json({ ok: false, error: "Wrong username or password." });
+      if (!await samePassword(req.body?.password, user?.password) || user.deleted === true) return res.json({ ok: false, error: "Wrong username or password." });
       guard.ok(name, ip);
       if (text(user.status).toLowerCase() === "blocked") return res.json({ ok: false, error: "Account is blocked." });
       await getUsers().updateOne({ username: user.username }, { $set: { lastLogin: new Date().toISOString() } });
@@ -75,46 +77,102 @@ export function registerLogin(app, getUsers, store, guard = createGuard()) {
       res.json({ ok: false, error: "The login could not be checked. Try again." });
     }
   });
+  // Ends this login on the server too, not only in the browser.
+  app.post("/logoutUser", async (req, res) => {
+    try { const token = tokenOf(req); if (token) await store.end(token); res.json({ ok: true }); }
+    catch (e) { console.error("[users] logout:", e.message); res.json({ ok: false, error: "The login could not be ended." }); }
+  });
 }
 
-export default function registerUserRoutes(app, getUsers, store) {
+export default function registerUserRoutes(app, getUsers, store, access) {
   const guard = adminOnly(store);
   const route = (path, run) => app.post(path, guard, async (req, res) => {
     try { res.json({ ok: true, ...(await run(req.body || {}, req)) }); }
-    catch (e) { res.json({ ok: false, error: e.message }); }
+    catch (e) { res.status(e.status || 200).json({ ok: false, error: e.message }); }
   });
-  const found = (n) => { if (!n) throw new Error("User not found."); };
+  const change = (path, run) => route(path, (b, req) => access.oneByOne(() => run(b, req)));
+  const all = async () => (await getUsers().find({}).toArray());
+  async function target(b) {
+    const u = await access.find(text(b.username));
+    if (!u) throw new Error("User not found.");
+    return u;
+  }
+  // Role, status and work: the rules for who may change them, and never without an active Owner.
+  async function checkAccess(actor, u, next = {}) {
+    if (!mayChangeAccess(actor, u)) throw refuse(actor.username === u.username ? "You cannot change your own role, status or access." : "Only the Owner can change an Admin or an Owner.");
+    const after = { ...u, ...next };
+    if (isOwner(u) && isActive(u) && !(isOwner(after) && isActive(after)) && !(await all()).some((x) => x.username !== u.username && isOwner(x) && isActive(x))) throw refuse("This is the last active Owner. Make somebody else Owner first.");
+  }
+  async function roleName(actor, name) {
+    const r = await access.role(name);
+    if (!r) throw new Error("This role does not exist.");
+    if (!mayGiveRole(actor, r.name)) throw refuse("Only the Owner can make somebody an Admin or an Owner.");
+    return r.name;
+  }
+  const statusOf = (v) => { const s = ["Active", "Blocked"].find((x) => x.toLowerCase() === text(v).toLowerCase()); if (!s) throw new Error("The status must be Active or Blocked."); return s; };
+  // A user ID or email leads to one person only, because both can be used to log in.
+  async function checkFree(ids, except) {
+    const taken = new Map();
+    for (const u of await all()) if (u.username !== except) for (const v of [u.username, u.email]) if (text(v)) taken.set(text(v).toLowerCase(), u);
+    for (const [what, v] of ids) {
+      const other = v && taken.get(v.toLowerCase());
+      if (other) throw new Error(other.deleted ? `This ${what} belongs to a deleted user. Choose another one.` : what === "username" ? "Username already exists." : `This ${what} is already used by another user.`);
+    }
+  }
 
-  route("/listUsers", async () => ({ users: (await getUsers().find({}).toArray()).map(safeUser) }));
+  route("/listUsers", async (b, req) => ({
+    users: (await all()).filter((u) => u.deleted !== true).map((u) => ({ ...safeUser(u), mayChange: mayChangeAccess(req.admin, u), mayEdit: mayChangeDetails(req.admin, u) })),
+    roles: (await access.roles()).map((r) => r.name).filter((n) => mayGiveRole(req.admin, n)),
+  }));
 
-  route("/createUser", async (b) => {
-    const username = text(b.username);
+  change("/createUser", async (b, req) => {
+    const username = text(b.username), email = text(b.email);
     if (!username) throw new Error("Username is required.");
     if (!text(b.password)) throw new Error("Password is required for a new user.");
-    if (await getUsers().findOne({ username })) throw new Error("Username already exists.");
+    const role = await roleName(req.admin, text(b.role) || "Employee"), status = statusOf(text(b.status) || "Active");
+    await checkFree([["username", username], ["email", email]]);
     await getUsers().insertOne({
-      fullName: text(b.fullName), email: text(b.email), mobile: text(b.mobile), username,
-      password: await hashPassword(b.password), role: text(b.role) || "Employee", status: text(b.status) || "Active", canWork: b.canWork === true,
+      fullName: text(b.fullName), email, mobile: text(b.mobile), username,
+      password: await hashPassword(b.password), role, status, canWork: b.canWork === true,
       createdDate: new Date().toISOString(), lastLogin: "",
     });
+    await access.record(req.admin.username, "user created", username, [{ field: "role", from: "", to: role }, { field: "status", from: "", to: status }, ...(b.canWork === true ? [{ field: "can work", from: "no", to: "yes" }] : [])]);
   });
 
-  route("/updateUser", async (b, req) => {
-    const username = text(b.username), set = {};
-    for (const k of ["fullName", "email", "mobile", "role", "status"]) if (b[k] !== undefined) set[k] = text(b[k]);
-    if (b.canWork !== undefined) set.canWork = b.canWork === true;
-    if (b.password) set.password = await hashPassword(b.password); // only overwrite if provided
-    found((await getUsers().updateOne({ username }, { $set: set })).matchedCount);
-    if (set.password) await store.logout(username, req.token); // whoever knew the old password is logged out
+  change("/updateUser", async (b, req) => {
+    const u = await target(b), set = {}, notes = [];
+    for (const k of ["fullName", "email", "mobile"]) if (b[k] !== undefined && text(b[k]) !== text(u[k])) set[k] = text(b[k]);
+    const rights = {};
+    if (b.role !== undefined && roleId(b.role) !== roleId(u.role || "Employee")) rights.role = text(b.role);
+    if (b.status !== undefined && text(b.status).toLowerCase() !== text(u.status || "Active").toLowerCase()) rights.status = statusOf(b.status);
+    if (b.canWork !== undefined && (b.canWork === true) !== (u.canWork === true)) rights.canWork = b.canWork === true;
+    if (!mayChangeDetails(req.admin, u)) throw refuse("Only the Owner can change an Admin or an Owner.");
+    if (Object.keys(rights).length) { await checkAccess(req.admin, u, rights); if (rights.role) rights.role = await roleName(req.admin, rights.role); }
+    if (set.email) await checkFree([["email", set.email]], u.username);
+    Object.assign(set, rights);
+    for (const [k, v] of Object.entries(set)) notes.push({ field: k, from: u[k] ?? "", to: v });
+    if (b.password) { set.password = await hashPassword(b.password); notes.push({ field: "password", from: "", to: "changed" }); } // only overwrite if provided
+    if (!notes.length) return;
+    await getUsers().updateOne({ username: u.username }, { $set: set });
+    if (set.password || rights.status === "Blocked") await store.logout(u.username, req.token); // whoever knew the old password is logged out
+    await access.record(req.admin.username, "user changed", u.username, notes);
   });
 
-  route("/setUserStatus", async (b) => {
-    found((await getUsers().updateOne({ username: text(b.username) }, { $set: { status: text(b.status) } })).matchedCount);
+  change("/setUserStatus", async (b, req) => {
+    const u = await target(b), status = statusOf(b.status);
+    await checkAccess(req.admin, u, { status });
+    await getUsers().updateOne({ username: u.username }, { $set: { status } });
+    if (status === "Blocked") await store.logout(u.username);
+    await access.record(req.admin.username, status === "Blocked" ? "user blocked" : "user activated", u.username, [{ field: "status", from: u.status || "Active", to: status }]);
   });
 
-  route("/deleteUser", async (b) => {
-    const username = text(b.username);
-    found((await getUsers().deleteOne({ username })).deletedCount);
-    await store.logout(username);
+  // The user stays in the database, so the Activity Log still makes sense, but can never log in.
+  change("/deleteUser", async (b, req) => {
+    const u = await target(b);
+    await checkAccess(req.admin, u, { deleted: true });
+    if (text(b.confirm) !== u.username) throw new Error("Type the user ID to delete this user.");
+    await getUsers().updateOne({ username: u.username }, { $set: { deleted: true, status: "Deleted", deletedAt: new Date().toISOString(), deletedBy: req.admin.username } });
+    await store.logout(u.username);
+    await access.record(req.admin.username, "user deleted", u.username, [{ field: "status", from: u.status || "Active", to: "Deleted" }]);
   });
 }

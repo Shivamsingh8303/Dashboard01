@@ -5,33 +5,18 @@ import registerUserRoutes, { addressOf, adminOnly, createGuard, registerLogin } 
 import registerEmployeeEmailRoutes from "../employeeEmails.js";
 import { hashOldPasswords, hashPassword, isHashed, samePassword } from "../password.js";
 import { createCorrectionStore } from "../correction/store.js";
+import { createAccess } from "../access/store.js";
+import { fakeDb } from "./access.fake.js";
 
-// Just enough of MongoDB for the users and the logins.
-function fakeDb(seed) {
-  const cols = {};
-  const ok = (doc, q) => Object.entries(q).every(([k, v]) => (k === "$or" ? v.some((x) => ok(doc, x)) : v?.$ne !== undefined ? doc[k] !== v.$ne : v?.$gt !== undefined ? doc[k] > v.$gt : doc[k] === v));
-  const collection = (name) => {
-    const list = (cols[name] ||= []);
-    return {
-      list, createIndex: async () => {}, find: () => ({ toArray: async () => list }), findOne: async (q) => list.find((d) => ok(d, q)) || null,
-      insertOne: async (d) => { list.push(d); },
-      updateOne: async (q, { $set }) => { const d = list.find((x) => ok(x, q)); if (d) Object.assign(d, $set); return { matchedCount: d ? 1 : 0 }; },
-      deleteOne: async (q) => { const i = list.findIndex((d) => ok(d, q)); if (i >= 0) list.splice(i, 1); return { deletedCount: i >= 0 ? 1 : 0 }; },
-      deleteMany: async (q) => { for (let i = list.length; i--;) if (ok(list[i], q)) list.splice(i, 1); },
-    };
-  };
-  collection("users").list.push(...seed);
-  return { collection };
-}
 
 async function setup(t, guard) {
-  const db = fakeDb([
+  const db = fakeDb({ users: [
     { username: "boss", password: "secret-1", role: "Admin", status: "Active", fullName: "Boss" },
     { username: "asha", password: "secret-2", role: "Employee", status: "Active", fullName: "Asha" },
-  ]);
+  ] });
   const store = createCorrectionStore(() => db, "users", () => ""), app = express();
   app.use(express.json());
-  registerUserRoutes(app, () => db.collection("users"), store);
+  registerUserRoutes(app, () => db.collection("users"), store, createAccess(() => db));
   registerLogin(app, () => db.collection("users"), store, guard);
   registerEmployeeEmailRoutes(app, () => { throw new Error("reached the database"); }, adminOnly(store));
   app.post("/syncSheet", adminOnly(store), (req, res) => res.json({ ok: true, by: req.admin.username }));
@@ -65,7 +50,7 @@ test("an Admin can do everything, and no password is sent out", async (t) => {
   await call("/updateUser", admin, { username: "ravi", fullName: "Ravi K" });
   assert.equal(users[2].fullName, "Ravi K"); assert.ok(isHashed(users[2].password)); assert.ok(await samePassword("p-123", users[2].password)); assert.equal(users[2].role, "Employee");
   await call("/setUserStatus", admin, { username: "ravi", status: "Blocked" }); assert.equal(users[2].status, "Blocked");
-  assert.equal((await call("/deleteUser", admin, { username: "ravi" }))[1].ok, true); assert.equal(users.length, 2);
+  assert.equal((await call("/deleteUser", admin, { username: "ravi", confirm: "ravi" }))[1].ok, true); assert.equal(users[2].deleted, true);
   assert.equal((await call("/syncSheet", admin, { username: "asha" }))[1].by, "boss");
 });
 
@@ -83,7 +68,7 @@ test("a new password ends the other logins of that person, not the one that chan
   await call("/updateUser", mine, { username: "boss", password: "new-secret" });
   assert.equal((await call("/listUsers", mine))[0], 200); assert.equal((await call("/listUsers", other))[0], 401);
   assert.equal((await store.user(asha)).username, "asha");
-  await call("/deleteUser", mine, { username: "asha" }); assert.equal(await store.user(asha), null);
+  await call("/deleteUser", mine, { username: "asha", confirm: "asha" }); assert.equal(await store.user(asha), null);
 });
 
 test("an object in place of a username matches nobody", async (t) => {

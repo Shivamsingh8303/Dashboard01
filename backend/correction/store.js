@@ -1,6 +1,7 @@
 // What the Correction page keeps in MongoDB: logins, attachments, the activity log and saved-form tokens.
 import crypto from "node:crypto";
 import { GridFSBucket } from "mongodb";
+import { isActive } from "../access/rules.js";
 
 const hash = (t) => crypto.createHash("sha256").update(String(t)).digest("hex");
 const HOURS = 3600;
@@ -22,10 +23,11 @@ export function createCorrectionStore(getDb, usersCol, baseUrl) {
     },
     async user(token) {
       const s = await db().collection("correctionSessions").findOne({ _id: hash(token), at: { $gt: new Date(Date.now() - 12 * HOURS * 1000) } });
-      const u = s && await db().collection(usersCol).findOne({ username: s.username }, { projection: { username: 1, status: 1, role: 1, canWork: 1 } });
-      return u && String(u.status).toLowerCase() !== "blocked" ? { username: u.username, role: u.role, canWork: u.canWork === true } : null;
+      const u = s && await db().collection(usersCol).findOne({ username: s.username }, { projection: { username: 1, status: 1, role: 1, canWork: 1, dept: 1, deleted: 1 } });
+      return isActive(u) ? { username: u.username, role: u.role, dept: u.dept || "", canWork: u.canWork === true } : null;
     },
     logout: (username, exceptToken = "") => db().collection("correctionSessions").deleteMany({ username, _id: { $ne: hash(exceptToken) } }),
+    end: (token) => db().collection("correctionSessions").deleteOne({ _id: hash(token) }),
     log: (entry) => db().collection("correctionLog").insertOne(entry),
     token: (id) => db().collection("correctionTokens").findOne({ _id: id }),
     async rememberToken(id, done) { await indexes(); await db().collection("correctionTokens").insertOne({ _id: id, ...done, at: new Date() }); },

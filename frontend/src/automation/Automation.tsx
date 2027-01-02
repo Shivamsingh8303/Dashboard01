@@ -4,7 +4,7 @@ import { KeyRound, LogOut } from "lucide-react";
 import "@xyflow/react/dist/base.css";
 import "./automation.css";
 import type { Me } from "./shared/api.ts";
-import { api, ApiFailure, whenLoggedOut } from "./api.ts";
+import { api, ApiFailure, openSession, whenLoggedOut } from "./api.ts";
 import { PARTS, placeOf } from "./parts.js";
 import { BotAnalyticsPage } from "./pages/BotAnalytics.tsx";
 import { BotsPage } from "./pages/Bots.tsx";
@@ -80,6 +80,8 @@ const routes = [{
 
 type Theme = Record<"bg" | "card" | "border" | "primary" | "onPrimary" | "text" | "sub" | "hover", string>;
 type Props = {
+  /** The dashboard login. */
+  token: string;
   t: Theme; dark: boolean;
   /** The place in the dashboard: the part, and the path in it ("" is the first page of the part). */
   tab: string; path: string;
@@ -105,19 +107,20 @@ function coloursOf(t: Theme, dark: boolean): CSSProperties {
   } as CSSProperties;
 }
 
-/** Marketing Automation Bot: the pages of BSM Automation inside this dashboard. Its server and its login stay its own. */
-export default function Automation({ t, dark, tab, path, go, swap }: Props) {
+/** Marketing Automation Bot: the pages of BSM Automation inside this dashboard. Its server stays its own, the dashboard login opens it. */
+export default function Automation({ token, t, dark, tab, path, go, swap }: Props) {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [shared, setShared] = useState(false);
   const [problem, setProblem] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const load = useCallback(() => {
     setProblem("");
     setMe(undefined);
-    api<Me>("GET", "/me").then(setMe, (e) => { if (e instanceof ApiFailure && e.status === 401) setMe(null); else setProblem(messageOf(e)); });
-  }, []);
+    openSession(token).then((s) => { setShared(s.shared); return api<Me>("GET", "/me"); }).then(setMe, (e) => { if (e instanceof ApiFailure && e.status === 401 && !e.dashboard) setMe(null); else setProblem(messageOf(e)); });
+  }, [token]);
   useEffect(() => { whenLoggedOut(() => setMe(null)); load(); return () => whenLoggedOut(() => {}); }, [load]);
   const logOut = useCallback(() => { void api("POST", "/logout").catch(() => {}).finally(() => setMe(null)); }, []);
-  const session = useMemo(() => (me ? { me, logOut } : null), [me, logOut]);
+  const session = useMemo(() => (me ? { me, shared, logOut } : null), [me, shared, logOut]);
 
   // Pages that fill the screen (chats, canvas) need to know how much of it is taken above them.
   useLayoutEffect(() => {
@@ -135,7 +138,7 @@ export default function Automation({ t, dark, tab, path, go, swap }: Props) {
 
   return (
     <div className="lk-bot" ref={box} style={coloursOf(t, dark)}>
-      {problem ? <ErrorNote retry={load}>The bot's server does not answer, so nothing can be shown. {problem}</ErrorNote>
+      {problem ? <ErrorNote retry={load}>The bot could not be opened. {problem}</ErrorNote>
         : me === undefined ? <Waking />
         : !session ? <Login onLogin={setMe} />
         : <Session.Provider value={session}><Pages tab={tab} path={path} go={go} swap={swap} /></Session.Provider>}
@@ -176,7 +179,7 @@ function Pages({ tab, path, go, swap }: Pick<Props, "tab" | "path" | "go" | "swa
 }
 
 function Frame() {
-  const { me, logOut } = useSession();
+  const { me, shared, logOut } = useSession();
   const { pathname } = useLocation();
   const [changing, setChanging] = useState(false);
   const { part, page } = placeOf(pathname);
@@ -187,11 +190,11 @@ function Frame() {
     <>
       <nav className="bot-tabs" aria-label={part.label} ref={tabs}>
         {pages.map(([path, name]) => <Link key={path} to={path} aria-current={path === page ? "page" : undefined}>{name}</Link>)}
-        <div className="bot-account">
+        {!shared && <div className="bot-account">
           <span title="Logged in to the bot">{me.name}</span>
           <IconButton label="Change the password of the bot" onClick={() => setChanging(true)}><KeyRound size={17} /></IconButton>
           <IconButton label="Log out of the bot" onClick={logOut}><LogOut size={17} /></IconButton>
-        </div>
+        </div>}
       </nav>
       <Outlet />
       {changing && <PasswordDialog onClose={() => setChanging(false)} />}

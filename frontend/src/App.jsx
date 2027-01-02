@@ -944,6 +944,7 @@ export default function App() {
   const [scoringView, setScoringView] = useState("doer"); // Monthly tab dropdown
   const [scoreSort, setScoreSort] = useState({ key: "yearly", dir: "desc" }); // Score Summary column sort
   const [adminUsers, setAdminUsers] = useState([]);
+  const [adminRoles, setAdminRoles] = useState([]); // the roles that this Admin may give
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminMsg, setAdminMsg] = useState("");
   const adminCard = useRef(null);
@@ -951,7 +952,7 @@ export default function App() {
   const [adminForm, setAdminForm] = useState(null); // null = closed; {} = add; {...} = edit
   const openCorrection = () => { setCorrection(true); if (!user.token) setUser(null); }; // login first: it can change the task sheet
   loginToken = user?.token || ""; // before any effect below calls the server
-  const isAdmin = user && String(user.role || "").toLowerCase() === "admin";
+  const isAdmin = user && ["owner", "admin"].includes(String(user.role || "").toLowerCase()); // what may really be done is checked by the server
 
   // ---- Sheet -> MongoDB sync ("Sync Now", Admin only; runs on the server) ----
   const [sync, setSync] = useState(null);       // server sync status
@@ -1017,7 +1018,7 @@ export default function App() {
   const loadUsers = () => {
     setAdminBusy(true);
     api("listUsers").then((r) => {
-      if (r.ok) setAdminUsers(r.users || []);
+      if (r.ok) { setAdminUsers(r.users || []); setAdminRoles(r.roles || []); }
       else setAdminMsg(r.error || "Failed to load users");
       setAdminBusy(false);
     });
@@ -1047,9 +1048,11 @@ export default function App() {
     else { setAdminMsg(r.error || "Action failed"); setAdminBusy(false); }
   };
   const removeUser = async (u) => {
-    if (!window.confirm(`Delete user "${u.username}"? This removes them from the users collection.`)) return;
+    const typed = window.prompt(`${u.fullName || u.username} will not be able to log in any more.\n\nType the user ID "${u.username}" to delete this user:`);
+    if (typed === null) return;
+    if (typed.trim() !== u.username) { setAdminMsg(`Not deleted: the user ID you typed is not "${u.username}".`); return; }
     setAdminBusy(true);
-    const r = await api("deleteUser", { username: u.username });
+    const r = await api("deleteUser", { username: u.username, confirm: typed.trim() });
     if (r.ok) { setAdminMsg(`${u.username} deleted`); loadUsers(); }
     else { setAdminMsg(r.error || "Delete failed"); setAdminBusy(false); }
   };
@@ -1965,7 +1968,7 @@ ${motionCss(t)}`}</style>
                         {user.role}{user.dept ? ` · ${user.dept}` : ""}
                       </span>
                     </div>
-                    <button onClick={() => { setUser(user.guest ? null : GUEST); setUserMenu(false); }} style={{
+                    <button onClick={() => { if (!user.guest) api("logoutUser"); setUser(user.guest ? null : GUEST); setUserMenu(false); }} style={{
                       width: "100%",
                       display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", border: "none",
                       background: "transparent", cursor: "pointer", color: user.guest ? t.primary : t.danger, fontSize: 13.5, fontWeight: 500
@@ -2108,7 +2111,7 @@ ${motionCss(t)}`}</style>
             ? <WorkPage t={t} api={api} system={work} onBack={place.back} onExpired={() => setUser(null)} />
             : <AllSystems t={t} api={api} loggedIn={!!user.token} onLogin={() => setUser(null)} type={place.type} onType={(type) => (type ? place.go({ tab, type }) : place.back())} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); if (!user.token) setUser(null); }} />)}
           {isBot && isAdmin && <Suspense fallback={<Bones label="Opening Marketing Automation Bot…" />}>
-            <Automation t={t} dark={dark} tab={tab} path={place.type} go={place.go} swap={place.swap} />
+            <Automation token={user.token || ""} t={t} dark={dark} tab={tab} path={place.type} go={place.go} swap={place.swap} />
           </Suspense>}
           {isFms && <Suspense fallback={<Bones label="Opening the FMS page…" />}>
             <FmsPages tab={tab} t={t} api={api} isAdmin={isAdmin} exportRef={fmsExport} onLogin={() => setUser(null)} go={(id) => place.go({ tab: id })} onAsk={(text) => setFmsQuestion({ text })}
@@ -2708,30 +2711,30 @@ ${motionCss(t)}`}</style>
                                 <button onClick={() => { setAdminMsg(""); setAdminForm({
                                   fullName: u.fullName || "", email: u.email || "",
                                   mobile: u.mobile || "", username: u.username, password: "", role: u.role || "Employee",
-                                  status: u.status || "Active", canWork: !!u.canWork, _edit: true
-                                }); }} disabled={adminBusy} title="Edit"
+                                  status: u.status || "Active", canWork: !!u.canWork, _edit: true, _rights: u.mayChange
+                                }); }} disabled={adminBusy || !u.mayEdit} title={u.mayEdit ? "Edit" : "Only the Owner can change an Admin or an Owner"}
                                   style={{
                                     display: "flex", alignItems: "center", gap: 5, padding: "6px 11px", borderRadius: 8,
-                                    border: "none", cursor: adminBusy ? "wait" : "pointer", fontSize: 12, fontWeight: 600,
+                                    border: "none", cursor: adminBusy ? "wait" : u.mayEdit ? "pointer" : "not-allowed", fontSize: 12, fontWeight: 600, opacity: u.mayEdit ? 1 : 0.4,
                                     background: `${t.primary}18`, color: t.primary
                                   }}>
                                   <Settings size={13} /> Edit
                                 </button>
-                                <button onClick={() => blockUser(u)} disabled={adminBusy || self} title={active ? "Block" : "Activate"}
+                                <button onClick={() => blockUser(u)} disabled={adminBusy || !u.mayChange} title={active ? "Block" : "Activate"}
                                   style={{
                                     display: "flex", alignItems: "center", gap: 5, padding: "6px 11px", borderRadius: 8,
-                                    border: "none", cursor: (adminBusy || self) ? "not-allowed" : "pointer", fontSize: 12, fontWeight: 600,
-                                    opacity: self ? 0.4 : 1,
+                                    border: "none", cursor: (adminBusy || !u.mayChange) ? "not-allowed" : "pointer", fontSize: 12, fontWeight: 600,
+                                    opacity: u.mayChange ? 1 : 0.4,
                                     background: active ? `${t.warning}22` : `${t.success}22`,
                                     color: active ? t.warnText : t.success
                                   }}>
                                   {active ? <><Ban size={13} /> Block</> : <><Check size={13} /> Activate</>}
                                 </button>
-                                <button onClick={() => removeUser(u)} disabled={adminBusy || self} title="Delete"
+                                <button onClick={() => removeUser(u)} disabled={adminBusy || !u.mayChange} title="Delete"
                                   style={{
                                     display: "flex", alignItems: "center", gap: 5, padding: "6px 11px", borderRadius: 8,
-                                    border: "none", cursor: (adminBusy || self) ? "not-allowed" : "pointer", fontSize: 12, fontWeight: 600,
-                                    opacity: self ? 0.4 : 1, background: `${t.danger}18`, color: t.danger
+                                    border: "none", cursor: (adminBusy || !u.mayChange) ? "not-allowed" : "pointer", fontSize: 12, fontWeight: 600,
+                                    opacity: u.mayChange ? 1 : 0.4, background: `${t.danger}18`, color: t.danger
                                   }}>
                                   <Trash2 size={13} /> Delete
                                 </button>
@@ -2744,7 +2747,7 @@ ${motionCss(t)}`}</style>
                   </table>
                 </div>
                 <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
-                  Blocking a user prevents login · Deleting removes them from the users collection · You can't block or delete yourself
+                  Blocking or deleting works at once, also for somebody who is logged in · Only the Owner can change an Admin or an Owner · You can't change your own role or status
                 </div>
               </Panel>
 
@@ -2782,21 +2785,21 @@ ${motionCss(t)}`}</style>
                     <div className="lk-admin-selects" style={{ display: "flex", gap: 10, marginBottom: 16 }}>
                       <div style={{ flex: 1 }}>
                         <label style={{ fontSize: 12.5, fontWeight: 600, color: t.sub, display: "block", marginBottom: 5 }}>Role</label>
-                        <select value={adminForm.role} onChange={(e) => setAdminForm({ ...adminForm, role: e.target.value })}
+                        <select value={adminForm.role} disabled={adminForm._edit && !adminForm._rights} onChange={(e) => setAdminForm({ ...adminForm, role: e.target.value })}
                           style={{ width: "100%", padding: "10px 12px", borderRadius: 9, border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 14, outline: "none" }}>
-                          <option>Employee</option><option>Manager</option><option>Admin</option>
+                          {[...new Set([...adminRoles, adminForm.role])].map((r) => <option key={r}>{r}</option>)}
                         </select>
                       </div>
                       <div style={{ flex: 1 }}>
                         <label style={{ fontSize: 12.5, fontWeight: 600, color: t.sub, display: "block", marginBottom: 5 }}>Status</label>
-                        <select value={adminForm.status} onChange={(e) => setAdminForm({ ...adminForm, status: e.target.value })}
+                        <select value={adminForm.status} disabled={adminForm._edit && !adminForm._rights} onChange={(e) => setAdminForm({ ...adminForm, status: e.target.value })}
                           style={{ width: "100%", padding: "10px 12px", borderRadius: 9, border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 14, outline: "none" }}>
                           <option>Active</option><option>Blocked</option>
                         </select>
                       </div>
                     </div>
                     <label style={{ display: "flex", alignItems: "flex-start", gap: 9, marginBottom: 16, fontSize: 13, color: t.text, cursor: "pointer" }}>
-                      <input type="checkbox" checked={adminForm.role === "Admin" || !!adminForm.canWork} disabled={adminForm.role === "Admin"} onChange={(e) => setAdminForm({ ...adminForm, canWork: e.target.checked })} style={{ accentColor: t.primary, width: 17, height: 17, margin: "1px 0 0" }} />
+                      <input type="checkbox" checked={["Owner", "Admin"].includes(adminForm.role) || !!adminForm.canWork} disabled={["Owner", "Admin"].includes(adminForm.role) || (adminForm._edit && !adminForm._rights)} onChange={(e) => setAdminForm({ ...adminForm, canWork: e.target.checked })} style={{ accentColor: t.primary, width: 17, height: 17, margin: "1px 0 0" }} />
                       <span>Can work in systems<span style={{ display: "block", fontSize: 12, color: t.sub }}>May see and change the Checklist and FMS sheets</span></span>
                     </label>
                     <Expand open={!!adminMsg}>

@@ -4,6 +4,7 @@ import { google } from "googleapis";
 import { googleAuth } from "../sheetSync.js";
 import { UserError, clean } from "../correction/util.js";
 import { addressOf } from "../users.js";
+import { isAdmin } from "../access/rules.js";
 import { createLimiter } from "../assistant/route.js";
 import { createFmsStore } from "./store.js";
 import { compare, departments, jobs, lateWork, period, today, toDay, toIso, weeks } from "./stats.js";
@@ -76,7 +77,7 @@ export default function registerFmsRoutes(app, { user, getSystems, getEmployees 
       if (ADMIN.has(fn)) {
         const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || "")?.[1], u = token && await user(token);
         if (!u) return no(401, "Please log in as Admin.");
-        if (String(u.role).toLowerCase() !== "admin") return no(403, "Only the Admin can see phone numbers and reminders.");
+        if (!isAdmin(u)) return no(403, "Only the Admin can see phone numbers and reminders.");
         who = u;
       }
       res.json({ ok: true, data: await service[fn](...(fn === "opened" ? [args[0], who] : args)) });

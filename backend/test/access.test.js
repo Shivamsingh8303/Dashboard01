@@ -1,0 +1,157 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import express from "express";
+import { BUILTIN, PERMISSIONS, mayChangeAccess, mayGiveRole, permissionsOf } from "../access/rules.js";
+import { createAccess } from "../access/store.js";
+import registerAccessRoutes from "../access/route.js";
+import { migrate } from "../access/migrate.js";
+import { fakeDb } from "./access.fake.js";
+import registerUserRoutes, { adminOnly, registerLogin } from "../users.js";
+import { createCorrectionStore } from "../correction/store.js";
+import registerWorkRoutes from "../work/route.js";
+import { hashPassword, isHashed } from "../password.js";
+
+const A = "a".repeat(30), B = "b".repeat(30), C = "c".repeat(30);
+const PASSWORD = "secret-1", HASH = await hashPassword(PASSWORD);
+const person = (username, role, more) => ({ username, role, status: "Active", fullName: username, email: `${username}@x.in`, password: HASH, ...more });
+
+async function setup(t, more = []) {
+  const db = fakeDb({ users: [person("owner", "Owner"), person("admin1", "Admin"), person("admin2", "Admin"), person("deo", "Data Entry Operator"), person("emp", "Employee"), ...more] });
+  const clock = { now: Date.parse("2027-01-02T06:00:00Z") }, store = createCorrectionStore(() => db, "users", () => ""), access = createAccess(() => db, "users", () => clock.now), app = express();
+  const sheet = [{ id: A, name: "Alpha FMS", depts: ["QC"] }, { id: B, name: "Beta Checklist", depts: ["HR"] }, { id: C, name: "Gamma", depts: ["HR"] }];
+  await access.prepare(); await access.addSystems(sheet);
+  app.use(express.json());
+  registerUserRoutes(app, () => db.collection("users"), store, access); registerLogin(app, () => db.collection("users"), store); registerAccessRoutes(app, { store, access, getSystems: async () => sheet });
+  // The sheet itself is not asked here: an allowed call gets past the 403.
+  registerWorkRoutes(app, { store, access, getSystems: async () => sheet, log: async () => {}, account: "robot", getApi: () => ({ spreadsheets: { get: async () => { throw new Error("no sheet"); }, values: {} } }) });
+  app.post("/adminThing", adminOnly(store), (q, r) => r.json({ ok: true }));
+  const server = app.listen(0); t.after(() => server.close()); await new Promise((r) => server.once("listening", r));
+  const call = async (path, token, body = {}) => { const r = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method: "POST", headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) }); return [r.status, await r.json()]; };
+  const key = {}; for (const u of db.collection("users").list) key[u.username] = await store.login(u.username);
+  const user = (name) => db.collection("users").list.find((u) => u.username === name), work = async (who, id, fn = "openSystem") => (await call("/work/call", key[who], { fn, args: [id, "Tab", 1] }))[0];
+  return { db, clock, store, access, call, key, user, work, log: db.collection("activityLogs").list };
+}
+const on = (system, more) => ({ system, on: true, ...more }), off = (system) => ({ system, on: false });
+
+test("rules: role default, custom allowed, custom blocked, expiry, inactive system", () => {
+  const role = BUILTIN.find((r) => r.name === "Data Entry Operator"), user = { username: "d", role: role.name, status: "Active" }, system = { _id: A, status: "Live", depts: ["QC"] };
+  const may = (entry, more) => permissionsOf({ user, role, system, entry, now: Date.parse("2027-01-02T06:00:00Z"), ...more }).join();
+  assert.equal(may(null), "", "a system is OFF until it is assigned");
+  assert.equal(may({ on: true }), "view,add,edit"); assert.equal(may({ on: false, allow: ["view"] }), "");
+  assert.equal(may({ on: true, allow: ["export"], block: ["edit"] }), "view,add,export");
+  assert.equal(may({ on: true, allow: ["edit"], block: ["edit"] }), "view,add", "a block wins over an allow");
+  assert.equal(may({ on: true, block: ["view"] }), "", "without View nothing is left");
+  assert.equal(may(null, { role: { ...role, systems: [A] } }), "view,add,edit"); assert.equal(may({ on: false }, { role: { ...role, systems: [A] } }), "", "OFF for the person beats the role");
+  assert.equal(may({ on: true, until: "2027-01-02" }), "view,add,edit"); assert.equal(may({ on: true, until: "2027-01-01" }), "");
+  assert.equal(may({ on: true }, { system: { ...system, status: "Inactive" } }), ""); assert.equal(may({ on: true }, { user: { ...user, status: "Blocked" } }), "");
+  const manager = BUILTIN.find((r) => r.name === "Manager");
+  assert.equal(may(null, { role: manager, user: { ...user, role: "Manager", dept: "QC" } }), "view,export,approve"); assert.equal(may(null, { role: manager, user: { ...user, role: "Manager", dept: "HR" } }), "");
+  assert.equal(permissionsOf({ user: { username: "o", role: "Owner" } }).length, PERMISSIONS.length);
+  assert.equal(may(null, { user: { ...user, canWork: true } }), "view,add,edit"); assert.equal(may({ on: false }, { user: { ...user, canWork: true } }), ""); assert.equal(may(null, { user: { ...user, canWork: true }, system: { _id: "bot", kind: "app" } }), "", "the old switch never opens the bot");
+});
+
+test("rules: who may change whom", () => {
+  const u = (username, role) => ({ username, role }), [o, o2, a, a2, e] = [u("o", "Owner"), u("o2", "Owner"), u("a", "Admin"), u("a2", "Admin"), u("e", "Employee")];
+  const may = (x, y) => mayChangeAccess(x, y);
+  assert.deepEqual([may(o, o), may(o, o2), may(o, a), may(o, e), may(a, a), may(a, a2), may(a, o), may(a, e), may(e, e), may(e, a)], [false, true, true, true, false, false, false, true, false, false]);
+  assert.deepEqual([mayGiveRole(o, "Admin"), mayGiveRole(a, "Admin"), mayGiveRole(a, " OWNER "), mayGiveRole(a, "PC"), mayGiveRole(e, "PC")], [true, false, false, true, false]);
+});
+
+test("a non-admin gets 403 on every admin address, a visitor 401", async (t) => {
+  const { call, key, db } = await setup(t), before = JSON.stringify(db.collection("users").list);
+  for (const path of ["/listUsers", "/createUser", "/updateUser", "/setUserStatus", "/deleteUser", "/access/roles", "/access/systems", "/access/user", "/access/save", "/access/activity", "/adminThing"]) {
+    assert.equal((await call(path, "", { username: "emp" }))[0], 401, path);
+    for (const who of ["emp", "deo"]) assert.equal((await call(path, key[who], { username: who, role: "Admin", changes: [on(A)] }))[0], 403, path);
+  }
+  assert.equal(JSON.stringify(db.collection("users").list), before); assert.equal(db.collection("userSystemAccess").list.length, 0);
+  assert.equal((await call("/adminThing", key.owner))[0], 200); assert.equal((await call("/adminThing", key.admin1))[0], 200);
+});
+
+test("a Data Entry Operator with 2 systems sees only those 2; switching one OFF works at once, in the same login", async (t) => {
+  const { call, key, work } = await setup(t);
+  assert.deepEqual([await work("deo", A), await work("deo", B), await work("deo", C)], [403, 403, 403]);
+  assert.equal((await call("/access/save", key.admin1, { username: "deo", changes: [on(A), on(B)] }))[1].changed, 2);
+  assert.deepEqual((await call("/access/me", key.deo))[1].systems.map((s) => [s.name, s.permissions.join()]), [["Alpha FMS", "view,add,edit"], ["Beta Checklist", "view,add,edit"]]);
+  assert.deepEqual([await work("deo", A), await work("deo", B), await work("deo", C), await work("deo", undefined), await work("deo", { $ne: 1 })], [200, 200, 403, 403, 403]);
+  await call("/access/save", key.admin1, { username: "deo", changes: [off(A)] });
+  assert.deepEqual([await work("deo", A), await work("deo", B)], [403, 200]);
+  await call("/access/save", key.admin1, { username: "deo", changes: [{ system: B, reset: true }] }); assert.equal(await work("deo", B), 403);
+});
+
+test("a custom block wins over the role, for changing too; access ends after its last day", async (t) => {
+  const { call, key, work, clock } = await setup(t);
+  await call("/access/save", key.admin1, { username: "emp", changes: [on(A, { allow: ["edit"], block: ["edit"] }), on(B, { until: "2027-01-02" })] });
+  assert.deepEqual([await work("emp", A), await work("emp", A, "saveRow"), await work("emp", A, "saveStep"), await work("emp", B, "saveRow")], [200, 403, 403, 200]);
+  clock.now += 86400_000; assert.equal(await work("emp", B), 403);
+  assert.equal((await call("/access/user", key.admin1, { username: "emp" }))[1].systems.find((s) => s.id === B).expired, true);
+});
+
+test("an Admin cannot change the own, another Admin's or the Owner's access, even with a direct call", async (t) => {
+  const { call, key, user, db } = await setup(t), before = JSON.stringify(db.collection("users").list);
+  for (const username of ["admin1", "admin2", "owner"]) {
+    for (const [path, body] of [["/access/save", { changes: [off(A)] }], ["/setUserStatus", { status: "Blocked" }], ["/deleteUser", { confirm: username }], ["/updateUser", { role: "Employee" }], ["/updateUser", { role: "Owner" }], ["/updateUser", { status: "Blocked" }], ["/updateUser", { canWork: true }]])
+      if (!(path === "/updateUser" && body.role === "Owner" && username === "owner")) assert.equal((await call(path, key.admin1, { username, ...body }))[0], 403, `${path} ${username}`);
+  }
+  for (const username of ["admin2", "owner"]) assert.equal((await call("/updateUser", key.admin1, { username, password: "taken-over" }))[0], 403);
+  for (const role of ["Admin", "Owner", "oWnEr "]) { assert.equal((await call("/updateUser", key.admin1, { username: "emp", role }))[0], 403); assert.equal((await call("/createUser", key.admin1, { username: "new", password: "x-123456", role }))[0], 403); }
+  assert.equal(JSON.stringify(db.collection("users").list), before);
+  assert.equal((await call("/updateUser", key.admin1, { username: "admin1", fullName: "New Name", role: "Admin", status: "Active", canWork: false }))[1].ok, true); assert.equal(user("admin1").fullName, "New Name");
+  assert.equal((await call("/updateUser", key.admin1, { username: "emp", role: "pc" }))[1].ok, true); assert.equal(user("emp").role, "PC");
+  assert.match((await call("/updateUser", key.admin1, { username: "emp", role: "King" }))[1].error, /does not exist/);
+  const list = (await call("/listUsers", key.admin1))[1]; assert.deepEqual(list.users.map((u) => u.mayChange), [false, false, false, true, true]); assert.ok(!list.roles.includes("Admin") && list.roles.includes("PC")); assert.doesNotMatch(JSON.stringify(list), /scrypt|password/);
+});
+
+test("the Owner changes Admins; the last active Owner stays", async (t) => {
+  const { call, key, user } = await setup(t, [person("owner2", "Owner")]);
+  assert.equal((await call("/updateUser", key.owner, { username: "admin2", role: "Employee" }))[1].ok, true); assert.equal((await call("/adminThing", key.admin2))[0], 403, "demoted in the same login");
+  for (const body of [{ role: "Admin" }, { status: "Blocked" }]) assert.equal((await call("/updateUser", key.owner, { username: "owner", ...body }))[0], 403);
+  // Both remove each other at the same moment: one of them has to stay.
+  await Promise.all([call("/setUserStatus", key.owner, { username: "owner2", status: "Blocked" }), call("/updateUser", key.owner2, { username: "owner", role: "Employee" })]);
+  assert.equal(["owner", "owner2"].filter((n) => user(n).role === "Owner" && user(n).status === "Active").length, 1);
+});
+
+test("blocking and deleting end the login at once; deleting needs the user ID and keeps the record", async (t) => {
+  const { call, key, user, db } = await setup(t), me = async (who) => (await call("/access/me", key[who]))[0];
+  assert.equal(await me("emp"), 200); await call("/setUserStatus", key.admin1, { username: "emp", status: "Blocked" }); assert.equal(await me("emp"), 401);
+  await call("/setUserStatus", key.admin1, { username: "emp", status: "Active" }); assert.equal(await me("emp"), 401, "the old login does not come back");
+  for (const confirm of [undefined, "DEO", "x"]) assert.match((await call("/deleteUser", key.admin1, { username: "deo", confirm }))[1].error, /Type the user ID/);
+  assert.equal(await me("deo"), 200); assert.equal((await call("/deleteUser", key.admin1, { username: "deo", confirm: "deo" }))[1].ok, true);
+  assert.equal(await me("deo"), 401); assert.equal(user("deo").deleted, true); assert.equal((await call("/loginUser", "", { loginId: "deo", password: PASSWORD }))[1].ok, false);
+  assert.ok(!(await call("/listUsers", key.owner))[1].users.some((u) => u.username === "deo")); assert.match((await call("/createUser", key.owner, { username: "deo", password: "x-123456" }))[1].error, /deleted user/);
+  const [, r] = await call("/loginUser", "", { loginId: "emp", password: PASSWORD }); assert.equal(r.ok, true);
+  await call("/logoutUser", r.token); assert.equal((await call("/access/me", r.token))[0], 401); assert.equal(db.collection("users").list.length, 5);
+});
+
+test("a user ID or email belongs to one person only", async (t) => {
+  const { call, key } = await setup(t), add = async (b) => (await call("/createUser", key.admin1, { password: "x-123456", ...b }))[1];
+  assert.equal((await add({ username: "EMP" })).ok, false); assert.equal((await add({ username: "n1", email: "Emp@x.in" })).ok, false); assert.equal((await add({ username: "n1", email: "owner" })).ok, false);
+  assert.equal((await call("/updateUser", key.admin1, { username: "emp", email: "deo@x.in" }))[1].ok, false); assert.equal((await add({ username: "n1", email: "n1@x.in" })).ok, true);
+});
+
+test("the Activity Log has who, what, old and new value, never a password, and no way to change it", async (t) => {
+  const { call, key, log, clock } = await setup(t);
+  await call("/updateUser", key.admin1, { username: "emp", role: "PC", password: "Brand-New-9" }); await call("/access/save", key.admin1, { username: "emp", changes: [on(A, { block: ["export"] })] });
+  await call("/access/save", key.admin1, { username: "emp", changes: [on(A, { block: ["export"] })] }); // nothing new
+  assert.equal(log.length, 2); assert.deepEqual([log[0].by, log[0].target, log[0].at.getTime()], ["admin1", "emp", clock.now]);
+  assert.deepEqual(log[0].changes, [{ field: "role", from: "Employee", to: "PC" }, { field: "password", from: "", to: "changed" }]); assert.deepEqual(log[1].changes, [{ field: "Alpha FMS", from: "role default", to: "ON; blocked: export" }]);
+  assert.doesNotMatch(JSON.stringify(log), /Brand-New|scrypt/); assert.equal((await call("/access/activity", key.owner))[1].entries.length, 2);
+});
+
+test("access/save: wrong input saves nothing", async (t) => {
+  const { call, key, db } = await setup(t), save = async (changes, username = "emp") => (await call("/access/save", key.owner, { username, changes }))[0];
+  assert.deepEqual([await save([on(A), on("nope")]), await save([{ system: A }]), await save([on(A, { until: "tomorrow" })]), await save([]), await save("x"), await save([on({ $ne: 1 })]), await save([on(A)], { $ne: 1 })], [400, 400, 400, 400, 400, 400, 404]);
+  assert.equal(db.collection("userSystemAccess").list.length, 0);
+});
+
+test("migration: backup first, one Owner, every login and every old right stays, and it can run again", async () => {
+  const users = [person("boss", "Admin", { _id: 1 }), person("w", "Employee", { _id: 2, canWork: true }), person("e", "Employee", { _id: 3 })], db = fakeDb({ users: structuredClone(users) }), now = new Date("2027-01-02T06:00:00Z");
+  const systems = [{ id: A, name: "One", depts: ["QC"] }, { id: A, name: "Two", depts: ["HR"] }, { id: null, name: "No Link", depts: [] }];
+  for (const owner of ["nobody", "e"]) await assert.rejects(migrate(db, { owner, systems, now }), /[Nn]othing was changed/);
+  assert.equal(db.collection("roles").list.length, 0);
+  const done = await migrate(db, { owner: "boss", systems, now });
+  assert.deepEqual(db.collection(done.backup).list, users); assert.deepEqual(db.collection("users").list, [{ ...users[0], role: "Owner" }, users[1], users[2]]); assert.ok(isHashed(users[0].password));
+  assert.deepEqual(db.collection("systems").list.map((s) => [s._id, s.name]), [["bot", "Marketing Automation Bot"], [A, "One + Two"], ["name-no-link", "No Link"]]);
+  db.collection("systems").list[1].status = "Inactive"; const before = JSON.stringify([db.collection("users").list, db.collection("systems").list, db.collection("activityLogs").list]);
+  assert.deepEqual(await migrate(db, { owner: "e", systems, now: new Date() }), { users: 3, backup: null, owner: null, systems: 0 });
+  assert.equal(JSON.stringify([db.collection("users").list, db.collection("systems").list, db.collection("activityLogs").list]), before);
+});

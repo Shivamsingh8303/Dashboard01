@@ -1,3 +1,5 @@
+import { createAccess } from "../access/store.js";
+import { fakeDb } from "./access.fake.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
@@ -159,7 +161,7 @@ test("a sheet that is not shared says whom to share it with", async () => {
 
 test("the route lets in only an Admin or somebody the Admin allowed", async (t) => {
   const { book } = setup(), app = express(), people = { a: { username: "a", role: "Employee" }, b: { username: "b", role: "Employee", canWork: true }, c: { username: "c", role: "Admin" } };
-  app.use(express.json()); registerWorkRoutes(app, { store: { user: async (k) => people[k[0]] || null }, getSystems: async () => [{ id: ID }], log: async () => {}, account: "", getApi: () => book.api });
+  app.use(express.json()); registerWorkRoutes(app, { access: createAccess(() => fakeDb()), store: { user: async (k) => people[k[0]] || null }, getSystems: async () => [{ id: ID }], log: async () => {}, account: "", getApi: () => book.api });
   const server = app.listen(0); t.after(() => server.close()); await new Promise((r) => server.once("listening", r));
   const call = async (who, fn = "openSystem") => { const r = await fetch(`http://127.0.0.1:${server.address().port}/work/call`, { method: "POST", headers: { "Content-Type": "application/json", ...(who && { Authorization: `Bearer ${who.repeat(64)}` }) }, body: JSON.stringify({ fn, args: [ID] }) }); return [r.status, (await r.json()).ok]; };
   assert.deepEqual([await call(""), await call("d"), await call("a"), await call("b"), await call("c"), await call("b", "constructor")], [[401, false], [401, false], [403, false], [200, true], [200, true], [404, false]]);
