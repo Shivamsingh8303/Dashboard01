@@ -1,14 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
-import { BUILTIN, PERMISSIONS, mayChangeAccess, mayGiveRole, permissionsOf } from "../access/rules.js";
+import { BUILTIN, PERMISSIONS, mayChangeAccess, mayGiveRole, maySee, permissionsOf, scopeOf } from "../access/rules.js";
 import { createAccess } from "../access/store.js";
 import registerAccessRoutes from "../access/route.js";
 import { migrate } from "../access/migrate.js";
 import { fakeDb } from "./access.fake.js";
-import registerUserRoutes, { adminOnly, registerLogin } from "../users.js";
+import registerUserRoutes, { adminOnly, loggedIn, registerLogin } from "../users.js";
 import { createCorrectionStore } from "../correction/store.js";
 import registerWorkRoutes from "../work/route.js";
+import registerDepartmentSystemRoutes from "../departmentSystems.js";
+import { createStore } from "../assistant/data.js";
 import { hashPassword, isHashed } from "../password.js";
 
 const A = "a".repeat(30), B = "b".repeat(30), C = "c".repeat(30);
@@ -18,10 +20,10 @@ const person = (username, role, more) => ({ username, role, status: "Active", fu
 async function setup(t, more = []) {
   const db = fakeDb({ users: [person("owner", "Owner"), person("admin1", "Admin"), person("admin2", "Admin"), person("deo", "Data Entry Operator"), person("emp", "Employee"), ...more] });
   const clock = { now: Date.parse("2027-01-02T06:00:00Z") }, store = createCorrectionStore(() => db, "users", () => ""), access = createAccess(() => db, "users", () => clock.now), app = express();
-  const sheet = [{ id: A, name: "Alpha FMS", depts: ["QC"] }, { id: B, name: "Beta Checklist", depts: ["HR"] }, { id: C, name: "Gamma", depts: ["HR"] }];
+  const sheet = [{ id: A, name: "Alpha FMS", depts: ["QC"], fileUrl: `https://docs.google.com/spreadsheets/d/${A}/edit` }, { id: B, name: "Beta Checklist", depts: ["HR"] }, { id: C, name: "Gamma", depts: ["HR"] }];
   await access.prepare(); await access.addSystems(sheet);
   app.use(express.json());
-  registerUserRoutes(app, () => db.collection("users"), store, access); registerLogin(app, () => db.collection("users"), store); registerAccessRoutes(app, { store, access, getSystems: async () => sheet });
+  registerUserRoutes(app, () => db.collection("users"), store, access); registerLogin(app, () => db.collection("users"), store, undefined, (...a) => access.record(...a)); registerDepartmentSystemRoutes(app, { guard: loggedIn(store), catalog: () => access.catalog(sheet), numbers: access.numbers }); registerAccessRoutes(app, { store, access, getSystems: async () => sheet, getUsers: () => db.collection("users") });
   // The sheet itself is not asked here: an allowed call gets past the 403.
   registerWorkRoutes(app, { store, access, getSystems: async () => sheet, log: async () => {}, account: "robot", getApi: () => ({ spreadsheets: { get: async () => { throw new Error("no sheet"); }, values: {} } }) });
   app.post("/adminThing", adminOnly(store), (q, r) => r.json({ ok: true }));
@@ -92,8 +94,8 @@ test("an Admin cannot change the own, another Admin's or the Owner's access, eve
     for (const [path, body] of [["/access/save", { changes: [off(A)] }], ["/setUserStatus", { status: "Blocked" }], ["/deleteUser", { confirm: username }], ["/updateUser", { role: "Employee" }], ["/updateUser", { role: "Owner" }], ["/updateUser", { status: "Blocked" }], ["/updateUser", { canWork: true }]])
       if (!(path === "/updateUser" && body.role === "Owner" && username === "owner")) assert.equal((await call(path, key.admin1, { username, ...body }))[0], 403, `${path} ${username}`);
   }
-  for (const username of ["admin2", "owner"]) assert.equal((await call("/updateUser", key.admin1, { username, password: "taken-over" }))[0], 403);
-  for (const role of ["Admin", "Owner", "oWnEr "]) { assert.equal((await call("/updateUser", key.admin1, { username: "emp", role }))[0], 403); assert.equal((await call("/createUser", key.admin1, { username: "new", password: "x-123456", role }))[0], 403); }
+  for (const username of ["admin2", "owner"]) assert.equal((await call("/updateUser", key.admin1, { username, password: "taken-over1" }))[0], 403);
+  for (const role of ["Admin", "Owner", "oWnEr "]) { assert.equal((await call("/updateUser", key.admin1, { username: "emp", role }))[0], 403); assert.equal((await call("/createUser", key.admin1, { username: "new", password: "word-1234", role }))[0], 403); }
   assert.equal(JSON.stringify(db.collection("users").list), before);
   assert.equal((await call("/updateUser", key.admin1, { username: "admin1", fullName: "New Name", role: "Admin", status: "Active", canWork: false }))[1].ok, true); assert.equal(user("admin1").fullName, "New Name");
   assert.equal((await call("/updateUser", key.admin1, { username: "emp", role: "pc" }))[1].ok, true); assert.equal(user("emp").role, "PC");
@@ -117,13 +119,13 @@ test("blocking and deleting end the login at once; deleting needs the user ID an
   for (const confirm of [undefined, "DEO", "x"]) assert.match((await call("/deleteUser", key.admin1, { username: "deo", confirm }))[1].error, /Type the user ID/);
   assert.equal(await me("deo"), 200); assert.equal((await call("/deleteUser", key.admin1, { username: "deo", confirm: "deo" }))[1].ok, true);
   assert.equal(await me("deo"), 401); assert.equal(user("deo").deleted, true); assert.equal((await call("/loginUser", "", { loginId: "deo", password: PASSWORD }))[1].ok, false);
-  assert.ok(!(await call("/listUsers", key.owner))[1].users.some((u) => u.username === "deo")); assert.match((await call("/createUser", key.owner, { username: "deo", password: "x-123456" }))[1].error, /deleted user/);
+  assert.ok(!(await call("/listUsers", key.owner))[1].users.some((u) => u.username === "deo")); assert.match((await call("/createUser", key.owner, { username: "deo", password: "word-1234" }))[1].error, /deleted user/);
   const [, r] = await call("/loginUser", "", { loginId: "emp", password: PASSWORD }); assert.equal(r.ok, true);
   await call("/logoutUser", r.token); assert.equal((await call("/access/me", r.token))[0], 401); assert.equal(db.collection("users").list.length, 5);
 });
 
 test("a user ID or email belongs to one person only", async (t) => {
-  const { call, key } = await setup(t), add = async (b) => (await call("/createUser", key.admin1, { password: "x-123456", ...b }))[1];
+  const { call, key } = await setup(t), add = async (b) => (await call("/createUser", key.admin1, { password: "word-1234", ...b }))[1];
   assert.equal((await add({ username: "EMP" })).ok, false); assert.equal((await add({ username: "n1", email: "Emp@x.in" })).ok, false); assert.equal((await add({ username: "n1", email: "owner" })).ok, false);
   assert.equal((await call("/updateUser", key.admin1, { username: "emp", email: "deo@x.in" }))[1].ok, false); assert.equal((await add({ username: "n1", email: "n1@x.in" })).ok, true);
 });
@@ -149,9 +151,89 @@ test("migration: backup first, one Owner, every login and every old right stays,
   for (const owner of ["nobody", "e"]) await assert.rejects(migrate(db, { owner, systems, now }), /[Nn]othing was changed/);
   assert.equal(db.collection("roles").list.length, 0);
   const done = await migrate(db, { owner: "boss", systems, now });
-  assert.deepEqual(db.collection(done.backup).list, users); assert.deepEqual(db.collection("users").list, [{ ...users[0], role: "Owner" }, users[1], users[2]]); assert.ok(isHashed(users[0].password));
+  assert.deepEqual(db.collection(done.backup).list, users); assert.deepEqual(db.collection("users").list, [{ ...users[0], role: "Owner" }, { ...users[1], scope: "all" }, { ...users[2], scope: "all" }]); assert.ok(isHashed(users[0].password));
   assert.deepEqual(db.collection("systems").list.map((s) => [s._id, s.name]), [["bot", "Marketing Automation Bot"], [A, "One + Two"], ["name-no-link", "No Link"]]);
   db.collection("systems").list[1].status = "Inactive"; const before = JSON.stringify([db.collection("users").list, db.collection("systems").list, db.collection("activityLogs").list]);
-  assert.deepEqual(await migrate(db, { owner: "e", systems, now: new Date() }), { users: 3, backup: null, owner: null, systems: 0 });
+  assert.deepEqual(await migrate(db, { owner: "e", systems, now: new Date() }), { users: 3, backup: null, owner: null, systems: 0, keep: 0 });
   assert.equal(JSON.stringify([db.collection("users").list, db.collection("systems").list, db.collection("activityLogs").list]), before);
+});
+
+test("whose scores: role, own setting, missing link", () => {
+  const u = (more) => ({ username: "x", role: "x", status: "Active", ...more }), role = (data) => ({ data });
+  assert.deepEqual([scopeOf(u(), role("own")).scope, scopeOf(u({ employee: "ASHA" }), role("own")).scope, scopeOf(u({ employee: "ASHA", scope: "all" }), role("own")).scope, scopeOf(u({ dept: "QC" }), role("department")).scope, scopeOf(u(), null).scope, scopeOf(u({ status: "Blocked", scope: "all" }), role("all")).scope, scopeOf({ role: "Admin", status: "Active", scope: "none" }).scope], ["none", "own", "all", "department", "none", "none", "all"]);
+  assert.deepEqual([maySee({ scope: "own", employee: "Asha" }, " ASHA ", "QC"), maySee({ scope: "own", employee: "Asha" }, "Ravi", "QC"), maySee({ scope: "department", dept: "Market & Sales" }, "Ravi", "MARKET & SALES"), maySee({ scope: "none" }, "Ravi", "QC")], [true, false, true, false]);
+});
+
+test("the scores leave the server only for those who may see them", async (t) => {
+  const raw = [["ASHA", "QC"], ["RAVI", "HR"], ["NINA", "QC"]].map(([name, dept]) => ({ name, dept, date: "01/12/2026", planned: 1, actual: 1, late: 0, onTime: 1, pending: 0, active: "Active" }));
+  const info = { next: async () => null }, db = { listCollections: () => info, collection: () => ({ estimatedDocumentCount: async () => 3, find: () => ({ sort: () => ({ limit: () => info }) }) }) }, store = createStore(() => db, "scoring", async function* () { yield* raw; }), app = express();
+  let see; app.use(express.json()); app.post("/getData", (q, r) => store.handleGetData(q, r, see));
+  const server = app.listen(0); t.after(() => server.close()); await new Promise((r) => server.once("listening", r));
+  const get = async (s, version) => { see = s; return (await fetch(`http://127.0.0.1:${server.address().port}/getData`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version }) })).json(); };
+  const names = async (s) => (await get(s)).rows.map((r) => r.name).join();
+  assert.deepEqual([await names({ scope: "all" }), await names({ scope: "department", dept: "qc" }), await names({ scope: "own", employee: "Ravi" }), await names({ scope: "none" })], ["ASHA,RAVI,NINA", "ASHA,NINA", "RAVI", ""]);
+  const own = await get({ scope: "own", employee: "Ravi" }); assert.equal((await get({ scope: "own", employee: "Ravi" }, own.version)).unchanged, true);
+  assert.equal((await get({ scope: "own", employee: "Asha" }, own.version)).rows[0].name, "ASHA", "another person's version is not taken for the same"); assert.equal((await get({ scope: "all" }, own.version)).rows.length, 3);
+});
+
+test("the list of systems: only what the person may open, and links only with it", async (t) => {
+  const { call, key } = await setup(t, [person("look", "CO")]), systems = async (who) => Object.values((await call("/getDepartmentSystems", key[who]))[1].groups).flat().map((s) => [s.name, s.permissions.length > 0, !!s.fileUrl]);
+  assert.equal((await call("/getDepartmentSystems", ""))[0], 401); assert.deepEqual(await systems("emp"), []); assert.equal((await systems("owner")).length, 3);
+  assert.deepEqual(await systems("look"), [["Alpha FMS", false, false], ["Beta Checklist", false, false], ["Gamma", false, false]], "who sees all scores sees the numbers, not the links");
+  await call("/access/save", key.owner, { username: "look", changes: [on(A), off(B)] }); await call("/access/save", key.owner, { username: "emp", changes: [on(A)] });
+  assert.deepEqual(await systems("look"), [["Alpha FMS", true, true], ["Gamma", false, false]]); assert.deepEqual(await systems("emp"), [["Alpha FMS", true, true]]);
+});
+
+test("a custom role: made, given, renamed and deleted without any code; never an Admin role", async (t) => {
+  const { call, key, user, work } = await setup(t), save = (b, who = "admin1") => call("/access/saveRole", key[who], { data: "own", perms: ["view"], systems: [A], ...b });
+  const [, made] = await save({ name: "Store Helper", adminPanel: true }); assert.equal(made.id, "store-helper");
+  await call("/updateUser", key.admin1, { username: "emp", role: "Store Helper" }); assert.equal(await work("emp", A), 200); assert.equal(await work("emp", A, "saveRow"), 403); assert.equal((await call("/adminThing", key.emp))[0], 403);
+  assert.equal((await save({ id: "store-helper", name: "Store Team", perms: ["view", "edit"] }))[1].id, "store-team"); assert.equal(user("emp").role, "Store Team"); assert.equal(await work("emp", A, "saveRow"), 200);
+  for (const name of ["Owner", " admin ", "A-d-m-i-n", "ADMIN!"]) assert.equal((await save({ name }))[0], name === "A-d-m-i-n" ? 200 : 403, name);
+  assert.deepEqual([(await save({ name: "PC" }))[0], (await save({ name: "हिंदी" }))[0], (await save({ id: "admin", name: "Admin", perms: [] }, "owner"))[0], (await save({ id: "pc", name: "Other" }))[0], (await save({ name: "Z", data: "x" }))[0]], [400, 400, 403, 400, 400]);
+  assert.match((await call("/access/deleteRole", key.admin1, { id: "store-team" }))[1].error, /1 user has this role/); await call("/updateUser", key.admin1, { username: "emp", role: "Employee" });
+  assert.equal((await call("/access/deleteRole", key.admin1, { id: "store-team" }))[0], 200); assert.equal((await call("/access/deleteRole", key.owner, { id: "pc" }))[0], 400);
+});
+
+test("Systems Master: new systems are OFF, Inactive closes, a new sheet link keeps the access", async (t) => {
+  const { call, key, work, db, access } = await setup(t), link = (id) => `https://docs.google.com/spreadsheets/d/${id}/edit`, save = (b) => call("/access/saveSystem", key.admin1, { name: "New FMS", depts: ["QC"], status: "Live", ...b });
+  const [, made] = await save({ status: "Planned" }); assert.match(made.id, /^own-new-fms/); assert.ok((await call("/access/user", key.admin1, { username: "deo" }))[1].systems.some((s) => s.id === made.id && !s.permissions.length));
+  await call("/access/save", key.admin1, { username: "deo", changes: [on(made.id)] }); assert.equal((await call("/access/me", key.deo))[1].systems.length, 0, "Planned cannot be opened yet");
+  const D = "d".repeat(30), [, moved] = await save({ id: made.id, link: link(D) }); assert.equal(moved.id, D); assert.deepEqual((await call("/access/me", key.deo))[1].systems.map((s) => s.id), [D]); assert.ok((await access.catalog([])).some((s) => s.id === D));
+  await save({ id: D, link: link(D), status: "Inactive" }); assert.equal((await call("/access/me", key.deo))[1].systems.length, 0);
+  await call("/access/save", key.admin1, { username: "deo", changes: [on(A)] }); assert.equal(await work("deo", A), 200);
+  await save({ id: A, name: "Alpha renamed", link: link(A), status: "Inactive" }); assert.equal(await work("deo", A), 403); assert.ok(!(await access.catalog([{ id: A, name: "Alpha FMS" }])).length);
+  await save({ id: A, name: "Alpha renamed", link: link(A) }); await access.addSystems([{ id: A, name: "Alpha FMS", depts: ["HR"], fileUrl: link(A) }]);
+  const s = db.collection("systems").list.find((x) => x._id === A); assert.deepEqual([s.name, s.depts], ["Alpha renamed", ["HR"]], "what was changed here stays, the rest follows the sheet");
+  assert.deepEqual([(await save({ id: A, name: "Alpha renamed", link: link(B) }))[0], (await save({ name: "X", link: "javascript:alert(1)" }))[0], (await save({ name: "gamma" }))[0], (await save({ name: "Y", status: "On" }))[0], (await save({ name: "Y", link: link(B) }))[0]], [400, 400, 400, 400, 400]);
+});
+
+test("bulk: changes who may be changed, and names the others", async (t) => {
+  const { call, key, user } = await setup(t), bulk = async (b) => (await call("/bulkUsers", key.admin1, { usernames: ["emp", "deo", "admin2", "admin1", "owner", "nobody"], ...b }))[1];
+  for (const b of [{ what: "give", systems: [A] }, { what: "remove", systems: [A] }, { what: "role", role: "PC" }, { what: "block" }]) { const r = await bulk(b); assert.deepEqual(r.done, ["emp", "deo"], b.what); assert.deepEqual(r.skipped.map((x) => x.username), ["admin2", "admin1", "owner", "nobody"]); assert.ok(r.skipped.every((x) => x.reason)); }
+  assert.deepEqual([user("emp").role, user("deo").status, user("admin2").status], ["PC", "Blocked", "Active"]); assert.equal((await bulk({ what: "role", role: "Owner" })).done.length, 0); assert.equal((await bulk({ what: "constructor" })).ok, false);
+});
+
+test("a password from the Admin has to be changed before anything else works", async (t) => {
+  const { call, key, log } = await setup(t), login = async (loginId, password) => (await call("/loginUser", "", { loginId, password }))[1];
+  for (const password of ["short1", "onlyletters", "12345678", ""]) assert.equal((await call("/createUser", key.admin1, { username: "new", password }))[1].ok, false);
+  assert.equal((await call("/createUser", key.admin1, { username: "new", password: "First-123", employee: "ASHA" }))[1].ok, true);
+  const r = await login("new", "First-123"); assert.equal(r.user.mustChange, true); assert.equal((await call("/getDepartmentSystems", r.token))[0], 401); assert.equal((await call("/access/me", r.token))[0], 200);
+  for (const [current, next] of [["wrong", "Second-123"], ["First-123", "weak"], ["First-123", "First-123"]]) assert.equal((await call("/changePassword", r.token, { current, next }))[1].ok, false);
+  assert.equal((await call("/changePassword", r.token, { current: "First-123", next: "Second-123" }))[1].ok, true); assert.equal((await call("/getDepartmentSystems", r.token))[0], 200);
+  assert.equal((await login("new", "First-123")).ok, false); assert.equal((await login("new", "Second-123")).user.mustChange, false); assert.equal((await call("/changePassword", "", {}))[0], 401);
+  assert.equal((await call("/updateUser", key.admin1, { username: "emp", employee: "asha" }))[1].ok, false, "one employee, one user"); assert.doesNotMatch(JSON.stringify(log), /First-123|Second-123/);
+});
+
+test("overview, preview and the search of the Activity Log", async (t) => {
+  const { call, key, clock } = await setup(t); await call("/setUserStatus", key.admin1, { username: "emp", status: "Blocked" }); clock.now += 1000; await call("/access/save", key.admin1, { username: "deo", changes: [on(A)] });
+  const o = (await call("/access/overview", key.owner))[1]; assert.deepEqual([o.users, o.active, o.blocked, o.roles, o.live, o.recent.length], [5, 4, 1, 9, 4, 2]);
+  const p = (await call("/access/preview", key.owner, { username: "deo" }))[1]; assert.deepEqual([p.systems.map((s) => s.name), p.adminPanel, p.see], [["Alpha FMS"], false, { scope: "none", missing: "employee" }]);
+  const find = async (b) => (await call("/access/activity", key.owner, b))[1]; assert.equal((await find({ q: "alpha" })).entries.length, 1); assert.equal((await find({ q: ".*" })).entries.length, 0);
+  const one = await find({ limit: 1 }); assert.equal(one.more, true); assert.equal((await find({ before: one.entries[0].at })).entries[0].target, "emp");
+  for (const path of ["/access/overview", "/access/preview", "/access/saveRole", "/access/deleteRole", "/access/saveSystem", "/bulkUsers"]) { assert.equal((await call(path, key.deo, {}))[0], 403); assert.equal((await call(path, ""))[0], 401); }
+});
+test("bulk: an Admin has every system already, so the Owner's bulk access skips them", async (t) => {
+  const { call, key } = await setup(t), [, r] = await call("/bulkUsers", key.owner, { what: "give", systems: [A], usernames: ["emp", "admin1"] });
+  assert.deepEqual(r.done, ["emp"]); assert.match(r.skipped[0].reason, /every system/);
 });

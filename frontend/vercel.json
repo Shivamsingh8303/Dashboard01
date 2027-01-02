@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/automation-api/:path*", "destination": "https://dashboard01-hj1f.onrender.com/automation-api/:path*" }
+    { "source": "/automation-api/:path*", "destination": "https://dashboard01-hj1f.onrender.com/automation-api/:path*" },
+    { "source": "/((?!automation-api/|assets/|.*\\..*).*)", "destination": "/index.html" }
   ]
 }

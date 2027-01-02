@@ -87,7 +87,10 @@ export function createDoerReports({ isDoer, findLink, read = readDaily, now = Da
   };
 }
 
-export default function registerDoerReportRoutes(app, options) {
+export default function registerDoerReportRoutes(app, { guard, mayName, ...options }) {
   const get = createDoerReports(options);
-  app.post("/getDoerReport", async (req, res) => res.json(await get(req.body)));
+  app.post("/getDoerReport", guard, async (req, res) => {
+    if (!await mayName(req.user, req.body?.name)) return res.status(403).json({ ok: false, error: "You are not allowed to see the work of this person." });
+    res.json(await get(req.body));
+  });
 }

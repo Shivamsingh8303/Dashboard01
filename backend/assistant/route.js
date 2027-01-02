@@ -71,14 +71,14 @@ export function splitAsked(onAsked, onText) {
 const CONNECTORS = { scoring: "Scoring data", systems: "System Details (FMS)", ai: "Gemini AI" };
 const isOff = (id) => new AiError("connector_off", `The ${CONNECTORS[id]} connector is off. Turn it on in Customize > Connectors.`);
 
-export default function registerAssistantRoutes(app, store, { ai, getSystems = createSystemsStore(), getMis = createMisStore(), getFms = null } = {}) {
+export default function registerAssistantRoutes(app, store, { ai, getSystems = createSystemsStore(), getMis = createMisStore(), getFms = null, guard = (req, res, next) => next() } = {}) { // guard: who may ask; the answers come from everybody's scores
   const visitorOk = createLimiter(config.perVisitorPerMinute), ipOk = createLimiter(config.perIpPerMinute);
   const filterOk = createLimiter(config.reportsPerMinute);
   const script = createScript(store);
   const daily = { day: "", count: 0 }; // kept in memory: starts again if the server restarts
 
   // The filters inside a report's dashboard.
-  app.post("/assistant/report", async (req, res) => {
+  app.post("/assistant/report", guard, async (req, res) => {
     const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
     if (!filterOk(ip)) return res.status(429).json({ ok: false, error: "Too many changes right now. Try again in a minute." });
     const reportLang = req.body?.lang === "en" ? "en" : "hing";
@@ -95,7 +95,7 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
   });
 
   // Real state of each data source, for the Connectors list.
-  app.get("/assistant/connectors", async (req, res) => {
+  app.get("/assistant/connectors", guard, async (req, res) => {
     const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
     if (!filterOk(ip)) return res.status(429).json({ ok: false, error: "Too many requests right now. Try again in a minute." });
     const data = store.get(), sys = await getSystems().catch(() => null);
@@ -106,7 +106,7 @@ export default function registerAssistantRoutes(app, store, { ai, getSystems = c
     } });
   });
 
-  app.post("/assistant/chat", async (req, res) => {
+  app.post("/assistant/chat", guard, async (req, res) => {
     const t0 = performance.now(), since = () => Math.round(performance.now() - t0);
     const log = { functions: [], model: "none", ms: {} };
     const stop = new AbortController();

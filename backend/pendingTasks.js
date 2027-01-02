@@ -175,17 +175,15 @@ const readValues = async (id, ranges, valueRenderOption = "UNFORMATTED_VALUE") =
   return (await api.spreadsheets.values.batchGet({ spreadsheetId: id, ranges, valueRenderOption }, { timeout: 25_000 })).data.valueRanges.map((v) => v.values || []);
 };
 
-// The words of a delegation, a help ticket or a correction are only for people with a login; `hidden` then says so.
-export const forGuest = (r) => (r.ok ? { ...r, tasks: r.tasks.map((x) => (x.hidden ? { ...x, task: "" } : x)) } : r);
-const forUser = (r) => (r.ok ? { ...r, tasks: r.tasks.map(({ hidden, ...x }) => x) } : r);
+// guard: a login; mayName: whose tasks this person may see.
+export const withoutMarks = (r) => (r.ok ? { ...r, tasks: r.tasks.map(({ hidden, ...x }) => x) } : r);
 
-export default function registerPendingTaskRoutes(app, { user, ...options }) {
+export default function registerPendingTaskRoutes(app, { guard, mayName, ...options }) {
   const get = createPendingTasks({ values: readValues, ...options }), callOk = createLimiter(20);
-  app.post("/getPendingTasks", async (req, res) => {
+  app.post("/getPendingTasks", guard, async (req, res) => {
     res.set("Cache-Control", "no-store");
+    if (!await mayName(req.user, req.body?.name)) return res.status(403).json({ ok: false, error: "You are not allowed to see the work of this person." });
     if (!callOk(addressOf(req))) return res.status(429).json({ ok: false, error: "Too many requests right now. Try again in a minute." });
-    const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || "")?.[1];
-    const [who, data] = await Promise.all([token ? Promise.resolve(user(token)).catch(() => null) : null, get(req.body)]);
-    res.json(who ? forUser(data) : forGuest(data));
+    res.json(withoutMarks(await get(req.body)));
   });
 }

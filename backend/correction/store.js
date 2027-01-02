@@ -21,10 +21,10 @@ export function createCorrectionStore(getDb, usersCol, baseUrl) {
       await db().collection("correctionSessions").insertOne({ _id: hash(token), username, at: new Date() });
       return token;
     },
-    async user(token) {
+    async user(token, { any = false } = {}) { // any: also somebody who still has to choose an own password
       const s = await db().collection("correctionSessions").findOne({ _id: hash(token), at: { $gt: new Date(Date.now() - 12 * HOURS * 1000) } });
-      const u = s && await db().collection(usersCol).findOne({ username: s.username }, { projection: { username: 1, status: 1, role: 1, canWork: 1, dept: 1, deleted: 1 } });
-      return isActive(u) ? { username: u.username, role: u.role, dept: u.dept || "", canWork: u.canWork === true } : null;
+      const u = s && await db().collection(usersCol).findOne({ username: s.username }, { projection: { username: 1, status: 1, role: 1, canWork: 1, dept: 1, deleted: 1, employee: 1, scope: 1, mustChange: 1 } });
+      return isActive(u) && (any || u.mustChange !== true) ? { username: u.username, role: u.role, dept: u.dept || "", employee: u.employee || "", scope: u.scope || "", canWork: u.canWork === true } : null;
     },
     logout: (username, exceptToken = "") => db().collection("correctionSessions").deleteMany({ username, _id: { $ne: hash(exceptToken) } }),
     end: (token) => db().collection("correctionSessions").deleteOne({ _id: hash(token) }),

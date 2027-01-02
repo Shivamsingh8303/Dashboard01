@@ -23,7 +23,7 @@ const typesOf = (s) => {
 export default function AllSystems({ t, api, loggedIn, onLogin, type, onType, onOpen }) {
   const [list, setList] = useState(null), [error, setError] = useState("");
   const [q, setQ] = useState("");
-  const load = () => { setError(""); loadSystems(api).then((r) => setList(allSystems(r.groups))).catch((e) => setError(e.message)); };
+  const load = () => { setError(""); loadSystems(api).then((r) => setList(allSystems(r.groups).filter((s) => s.permissions?.length))).catch((e) => setError(e.message)); };
   useEffect(load, []);
 
   const find = q.trim().toLowerCase();
@@ -39,6 +39,8 @@ export default function AllSystems({ t, api, loggedIn, onLogin, type, onType, on
     </div>
   );
   if (!list) return <div className="lk-panel" style={{ ...box, padding: 20 }}><Bones label="Loading systems…" /></div>;
+
+  if (!list.length) return <div className="lk-panel" style={{ ...box, padding: "44px 20px", textAlign: "center", color: t.sub, fontSize: 14 }}><strong style={{ display: "block", marginBottom: 6, fontSize: 16, color: t.text }}>No system is switched ON for you yet</strong>Ask your Admin to give you access in the Admin Panel.</div>;
 
   return (
     <div key={type} className="lk-panel" style={{ ...box, padding: 20 }}>

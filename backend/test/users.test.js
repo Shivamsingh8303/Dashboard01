@@ -44,11 +44,11 @@ test("an Admin can do everything, and no password is sent out", async (t) => {
   const { store, call, users } = await setup(t), admin = await store.login("boss");
   const [, list] = await call("/listUsers", admin);
   assert.deepEqual(list.users.map((u) => u.username), ["boss", "asha"]); assert.doesNotMatch(JSON.stringify(list), /secret|password/);
-  assert.equal((await call("/createUser", admin, { username: "ravi", password: "p-123", fullName: "Ravi" }))[1].ok, true);
-  assert.equal((await call("/createUser", admin, { username: "ravi", password: "p-123" }))[1].error, "Username already exists.");
-  assert.match((await call("/createUser", admin, { username: "nopw" }))[1].error, /Password is required/);
+  assert.equal((await call("/createUser", admin, { username: "ravi", password: "pass-1234", fullName: "Ravi" }))[1].ok, true);
+  assert.equal((await call("/createUser", admin, { username: "ravi", password: "pass-1234" }))[1].error, "Username already exists.");
+  assert.match((await call("/createUser", admin, { username: "nopw" }))[1].error, /at least 8 characters/);
   await call("/updateUser", admin, { username: "ravi", fullName: "Ravi K" });
-  assert.equal(users[2].fullName, "Ravi K"); assert.ok(isHashed(users[2].password)); assert.ok(await samePassword("p-123", users[2].password)); assert.equal(users[2].role, "Employee");
+  assert.equal(users[2].fullName, "Ravi K"); assert.ok(isHashed(users[2].password)); assert.ok(await samePassword("pass-1234", users[2].password)); assert.equal(users[2].role, "Employee");
   await call("/setUserStatus", admin, { username: "ravi", status: "Blocked" }); assert.equal(users[2].status, "Blocked");
   assert.equal((await call("/deleteUser", admin, { username: "ravi", confirm: "ravi" }))[1].ok, true); assert.equal(users[2].deleted, true);
   assert.equal((await call("/syncSheet", admin, { username: "asha" }))[1].by, "boss");
@@ -65,7 +65,7 @@ test("a login stops working when it is old, or the person is blocked, demoted or
 
 test("a new password ends the other logins of that person, not the one that changed it", async (t) => {
   const { store, call } = await setup(t), mine = await store.login("boss"), other = await store.login("boss"), asha = await store.login("asha");
-  await call("/updateUser", mine, { username: "boss", password: "new-secret" });
+  await call("/updateUser", mine, { username: "boss", password: "new-secret1" });
   assert.equal((await call("/listUsers", mine))[0], 200); assert.equal((await call("/listUsers", other))[0], 401);
   assert.equal((await store.user(asha)).username, "asha");
   await call("/deleteUser", mine, { username: "asha", confirm: "asha" }); assert.equal(await store.user(asha), null);

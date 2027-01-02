@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import EmployeeEmails from "./EmployeeEmails";
 import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment, Suspense, createContext, lazy, useContext } from "react";
-import DepartmentSystems from "./DepartmentSystems";
+import DepartmentSystems, { allSystems, forgetSystems, loadSystems } from "./DepartmentSystems";
 import Doers from "./Doers";
 import Connectors from "./Connectors";
 import Erp from "./Erp";
@@ -16,6 +16,9 @@ import { PAGES as FMS_PAGES } from "./fms/numbers";
 import { PARTS as BOT_PARTS } from "./automation/parts.js";
 import { usePlace } from "./places";
 import { readSaved, save } from "./savedData";
+import { dropLogin, keepLogin, readLogin } from "./login";
+import { chatLogin } from "./assistant/chatApi";
+import ChangePassword from "./ChangePassword";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
 import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Page, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, ButtonSpin, Confetti, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
@@ -32,8 +35,7 @@ import {
   Building2, CalendarDays, CalendarRange, Trophy, Sparkles,
   ChevronUp, ChevronDown, ArrowUpDown, ChevronLeft, ChevronRight,
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
-  Printer, User, Check,
-  Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers, Wrench,
+  Printer, User, Check, RotateCcw, History, PanelLeftClose, PanelLeftOpen, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, Layers, Wrench,
   Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug, Factory, CircleHelp, Bot, Megaphone, RadioTower,
 } from "lucide-react";
 
@@ -48,6 +50,7 @@ import {
    api("loginUser", {...})  ->  POST {API_URL}/loginUser
 ----------------------------------------------------------------- */
 const FmsPages = lazy(() => import("./fms/Fms")); // loaded when an FMS page is opened for the first time
+const AdminPanel = lazy(() => import("./admin/Admin.jsx"));
 const Automation = lazy(() => import("./automation/Automation.tsx")); // the same
 const API_URL = (
   import.meta.env.VITE_API_URL ||
@@ -79,18 +82,21 @@ const SURVEY_URL = (import.meta.env.VITE_SURVEY_URL || "https://script.google.co
 //   }
 // }
 
+let loginEnded = () => {}, loginName = ""; // what App does when the server no longer knows the login
 let loginToken = ""; // of the person who is logged in; the server checks it for everything an Admin does
 
-async function api(action, payload = {}) {
+async function api(action, payload = {}, token = loginToken) {
+  const who = loginName;
   try {
     const res = await fetch(`${API_URL}/${action}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(loginToken && { Authorization: `Bearer ${loginToken}` }) },
+      headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
       body: JSON.stringify(payload),
     });
+    if (res.status === 401 && token && token === loginToken) loginEnded();
     const copy = action === "getData" ? res.clone() : null;
     const data = await res.json();
-    if (copy && data.ok && data.rows?.length) save(copy);
+    if (copy && data.ok && data.rows?.length) save(copy, who);
     return data;
   } catch (err) {
     console.error("API error:", err);
@@ -189,7 +195,7 @@ const HUES = {
 };
 const NAV_HUES = {
   score: "blue", emp: "indigo", doers: "green", dept: "sky", deptTop: "green", deptLow: "red", monthly: "violet", yearly: "pink", scores: "orange", board: "amber",
-  bot: "green", fms: "violet", systems: "teal", form: "indigo", survey: "green", correction: "orange", erp: "sky", emails: "red", admin: "slate", connectors: "pink",
+  bot: "green", fms: "violet", systems: "teal", form: "indigo", survey: "green", correction: "orange", erp: "sky", emails: "red", "a-home": "blue", "a-users": "indigo", "a-roles": "violet", "a-systems": "teal", "a-activity": "orange", connectors: "pink",
 };
 const BOT_LOOK = { // Marketing Automation Bot: icon and colour of each part
   "bot-home": [LayoutDashboard, "blue"], "bot-marketing": [Megaphone, "orange"], "bot-channels": [RadioTower, "green"], "bot-crm": [Contact, "violet"],
@@ -588,10 +594,10 @@ function LoginLabel({ t, id, children }) {
   return <label htmlFor={id} style={{ fontSize: 12.5, fontWeight: 600, color: t.sub }}>{children}</label>;
 }
 
-function LoginPage({ onLogin, onBack }) {
+function LoginPage({ onLogin, onChoose, note }) {
   const t = TOKENS.light;
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState(note || "");
   const card = useRef(null), pwBox = useRef(null);
   const refuse = (text) => {
     setErr(text); shake(card.current);
@@ -609,9 +615,12 @@ function LoginPage({ onLogin, onBack }) {
   const doLogin = async () => {
     setErr(""); setBusy(true);
     const r = await api("loginUser", { loginId: loginId.trim(), password: loginPw });
+    if (r.ok && !r.token) { setBusy(false); return refuse("The login could not be started. Try again."); }
+    if (r.ok && r.user.mustChange) return onChoose({ ...r.user, token: r.token, remember });
+    const more = r.ok ? await onLogin({ ...r.user, token: r.token }, remember) : null;
+    if (r.ok && more.ok) return;
     setBusy(false);
-    if (r.ok) onLogin({ ...r.user, token: r.token });
-    else refuse(r.error || "Invalid credentials.");
+    refuse(r.ok ? more.error || "The login could not be finished. Try again." : r.error || "Invalid credentials.");
   };
 
   const field = {
@@ -670,15 +679,6 @@ ${motionCss(t)}`}</style>
         border: `1px solid ${t.border}`, boxShadow: "0 24px 60px rgba(60,64,67,.16), 0 4px 16px rgba(60,64,67,.08)",
         padding: "36px 34px"
       }}>
-        {onBack && (
-          <button onClick={onBack} title="Back to the dashboard (view only)" style={{
-            display: "inline-flex", alignItems: "center", gap: 4, padding: "6px 10px 6px 4px",
-            border: "none", borderRadius: 8, background: "transparent", color: t.primary,
-            fontSize: 13.5, fontWeight: 600, cursor: "pointer", marginTop: -14, marginLeft: -8
-          }}>
-            <ChevronLeft size={18} /> Back to dashboard
-          </button>
-        )}
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, marginBottom: 10 }}>
           <img src="/logo.webp" alt="Bhaskar Silk Mills" style={{ height: 150, width: "auto", objectFit: "contain", display: "block", marginTop: "-30px" }} />
           <div style={{ fontWeight: 700, fontSize: 19, color: t.text, letterSpacing: "-.4px", marginTop: "-30px" }}>Bhaskar Employee Score</div>
@@ -754,12 +754,38 @@ ${motionCss(t)}`}</style>
 /* ----------------------------------------------------------------
    MAIN APP
 ----------------------------------------------------------------- */
-// Login page is skipped for now: the dashboard opens as a view-only guest.
-// Admin tools stay behind "Login" in the user menu.
-const GUEST = { username: "guest", fullName: "Guest", email: "View only", role: "Viewer", guest: true };
+const NO_SCORES = { scope: "none" };
+const fromServer = (r, token) => ({ ...r.user, token, see: r.see, systems: r.systems, adminPanel: r.adminPanel });
 
 export default function App() {
-  const [user, setUser] = useState(GUEST);
+  const [user, setUser] = useState(readLogin); // null = the login page
+  const [mustChoose, setMustChoose] = useState(null); // logged in with a password from the Admin: an own one comes first
+  const [note, setNote] = useState("");
+  const lastUser = useRef(user?.username);
+  chatLogin.token = loginToken = user?.token || ""; loginName = user?.username || ""; // before any effect below calls the server
+  loginEnded = () => { dropLogin(); forgetSystems(); setNote("Your login has ended. Please log in again."); setUser(null); };
+  const logIn = async (who, remember) => {
+    const r = await api("access/me", {}, who.token);
+    if (!r.ok) return r;
+    const next = fromServer(r, who.token);
+    if (lastUser.current && lastUser.current !== next.username) { setRows([]); dataVersion.current = ""; setLastUpdated(null); place.go({ tab: "emp" }); } // nothing of the person before
+    lastUser.current = next.username; forgetSystems(); keepLogin(next, remember); setNote(""); setMustChoose(null); setUser(next);
+    return r;
+  };
+  const logOut = async () => { await api("logoutUser"); dropLogin(); location.assign("/"); };
+  // What this person may do can change at any time. The server already knows; this brings the menu along.
+  const refreshMe = async () => {
+    const token = loginToken; if (!token) return;
+    const r = await api("access/me"); if (!r.ok || token !== loginToken) return;
+    const next = fromServer(r, token);
+    setUser((u) => { if (!u || JSON.stringify(u) === JSON.stringify(next)) return u; keepLogin(next); forgetSystems(); return next; });
+  };
+  useEffect(() => {
+    refreshMe();
+    const seen = () => { if (!document.hidden) refreshMe(); };
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, []);
 
   // Ensure proper mobile scaling even if index.html is missing the viewport tag.
   useEffect(() => {
@@ -774,9 +800,11 @@ export default function App() {
   const [dark, setDark] = useState(false);
   const t = dark ? TOKENS.dark : TOKENS.light;
   setRagTheme(dark);
-  const place = usePlace(() => setUser((u) => u || GUEST)), { tab, work } = place; // work: the open system; needs a login
+  const place = usePlace(), { tab, work } = place; // work: the open system
   const [correction, setCorrection] = useState(false);
   const [sidebar, setSidebar] = useState(false);
+  const [mini, setMini] = useState(() => { try { return localStorage.getItem("bsm-menu") === "mini"; } catch { return false; } }); // the menu as icons only
+  const turnMini = (v) => { setMini(v); try { localStorage.setItem("bsm-menu", v ? "mini" : ""); } catch { /* only not remembered */ } };
   const navPlace = useRef(null); // where the menu mark last stood
   const [reportOpen, setReportOpen] = useState(false);
 
@@ -810,20 +838,18 @@ export default function App() {
   };
 
   // Fetch data from backend when user logs in.
-  // Guest and logged-in users see the same data, so switching (Login / Back / Sign out)
-  // keeps what is already loaded instead of showing the loading screen again.
   useEffect(() => {
     if (!user || rows.length) return;
     setLoading(true);
     (async () => {
-      const old = await readSaved(); // the last visit's numbers, shown with their own time until the server answers
+      const old = await readSaved(user.username); // the last visit's numbers, shown with their own time until the server answers
       if (old) { applyData(old); setLastUpdated(old.at); setLoading(false); setRefreshing(true); }
       const r = await api("getData", old ? { version: old.version } : {});
       applyData(r);
       if (r.ok) setLastUpdated(Date.now());
       setLoading(false); setRefreshing(false);
     })();
-  }, [user]);
+  }, [user?.username]);
 
   // 👇 NEW: unique employee list (name + dept + status) for the Employee Emails page
   const allEmployees = useMemo(() => {
@@ -843,7 +869,7 @@ export default function App() {
   // Auto-refresh every 5 minutes (fresh=true makes the server check for newer data; unchanged rows are not sent again)
   useEffect(() => {
     if (!user) return;
-    const id = setInterval(() => { refreshData(false); }, 5 * 60 * 1000);
+    const id = setInterval(() => { refreshData(false); refreshMe(); }, 5 * 60 * 1000);
     return () => clearInterval(id);
   }, [user]);
 
@@ -922,7 +948,7 @@ export default function App() {
   const [fDept, setFDept] = useState([]);
   const [openDept, setOpenDept] = useState(null); // Department Score: row showing its rolled-out systems
   const [openDoer, setOpenDoer] = useState(null); // Employee Performance: row showing the work sheet by sheet
-  const [groupsOpen, setGroupsOpen] = useState({ score: true, fms: false, bot: false }); // side menu: the pages under "Score" and "FMS"
+  const [groupsOpen, setGroupsOpen] = useState({ score: true, fms: tab.startsWith("fms-"), bot: tab.startsWith("bot-") }); // side menu: the pages under "Score" and "FMS"
   const [fmsQuestion, setFmsQuestion] = useState(null); // asked on the Ask FMS page, answered in the chat
   const [filtersOpen, setFiltersOpen] = useState(false); // phones only: the filters wait behind one button
   const [allSystemsOpen, setAllSystemsOpen] = useState(false); // Department Score: every department's systems together
@@ -943,21 +969,13 @@ export default function App() {
   const [selYear, setSelYear] = useState(null);
   const [scoringView, setScoringView] = useState("doer"); // Monthly tab dropdown
   const [scoreSort, setScoreSort] = useState({ key: "yearly", dir: "desc" }); // Score Summary column sort
-  const [adminUsers, setAdminUsers] = useState([]);
-  const [adminRoles, setAdminRoles] = useState([]); // the roles that this Admin may give
-  const [adminBusy, setAdminBusy] = useState(false);
-  const [adminMsg, setAdminMsg] = useState("");
-  const adminCard = useRef(null);
-  const refuseForm = (text) => { setAdminMsg(text); shake(adminCard.current); };
-  const [adminForm, setAdminForm] = useState(null); // null = closed; {} = add; {...} = edit
-  const openCorrection = () => { setCorrection(true); if (!user.token) setUser(null); }; // login first: it can change the task sheet
-  loginToken = user?.token || ""; // before any effect below calls the server
+  const openCorrection = () => setCorrection(true);
   const isAdmin = user && ["owner", "admin"].includes(String(user.role || "").toLowerCase()); // what may really be done is checked by the server
 
   // ---- Sheet -> MongoDB sync ("Sync Now", Admin only; runs on the server) ----
   const [sync, setSync] = useState(null);       // server sync status
   const [syncMsg, setSyncMsg] = useState("");   // toast text
-  const syncPoll = useRef(null), wantSync = useRef(false); // wantSync: pressed before the login
+  const syncPoll = useRef(null);
   const sayAboutSync = (text) => { setSyncMsg(text); setTimeout(() => setSyncMsg((m) => (m === text ? "" : m)), 6000); };
   const pollSync = (before) => {
     clearInterval(syncPoll.current);
@@ -976,8 +994,7 @@ export default function App() {
   };
   const startSync = async () => {
     if (sync?.running) return;
-    if (!isAdmin) { wantSync.current = true; setUser(null); return; } // Admin login first, then it goes on
-    wantSync.current = false;
+    if (!isAdmin) return;
     const now = await api("syncStatus"), before = now.status?.last?.finishedAt;
     if (!window.confirm(`Sync now? This loads the latest data from the Google Sheet into the dashboard (about 1 minute).${before ? `\n\nLast sync: ${timeAgo(Date.parse(before))}` : ""}`)) return;
     const r = await api("syncSheet");
@@ -988,10 +1005,8 @@ export default function App() {
   };
   useEffect(() => {
     if (!user) return;
-    if (wantSync.current && !isAdmin) { wantSync.current = false; if (!user.guest) sayAboutSync("Only an Admin can sync the sheet."); }
     if (!isAdmin) return;
-    if (wantSync.current) startSync();
-    else api("syncStatus").then((r) => { if (r.ok) { setSync(r.status); if (r.status.running) pollSync(); } });
+    api("syncStatus").then((r) => { if (r.ok) { setSync(r.status); if (r.status.running) pollSync(); } });
     return () => clearInterval(syncPoll.current);
   }, [isAdmin, user?.username]);
 
@@ -1011,51 +1026,6 @@ export default function App() {
     sayAboutSync(r.ok ? `${name} is now ${status}` : `Not saved: ${r.error || "try again."}`);
   };
   const lastSyncText = sync?.last?.finishedAt ? `Last sync ${timeAgo(Date.parse(sync.last.finishedAt))}` : "Not synced yet";
-
-  const blankForm = { fullName: "", email: "", mobile: "", username: "", password: "", role: "Employee", status: "Active", canWork: false, _edit: false };
-
-  // Load all users for the admin page
-  const loadUsers = () => {
-    setAdminBusy(true);
-    api("listUsers").then((r) => {
-      if (r.ok) { setAdminUsers(r.users || []); setAdminRoles(r.roles || []); }
-      else setAdminMsg(r.error || "Failed to load users");
-      setAdminBusy(false);
-    });
-  };
-  useEffect(() => { if (isAdmin && tab === "admin") loadUsers(); }, [isAdmin, tab]);
-
-  const saveUser = async () => {
-    const f = adminForm;
-    if (!f.fullName.trim() || !f.username.trim()) { refuseForm("Full name and username are required"); return; }
-    setAdminBusy(true);
-    const action = f._edit ? "updateUser" : "createUser";
-    const payload = {
-      fullName: f.fullName.trim(), email: f.email.trim(), mobile: f.mobile.trim(),
-      username: f.username.trim(), role: f.role, status: f.status, canWork: !!f.canWork
-    };
-    if (f.password) payload.password = f.password;
-    const r = await api(action, payload);
-    if (r.ok) { setAdminMsg(f._edit ? `${f.username} updated` : `${f.username} created`); setAdminForm(null); loadUsers(); }
-    else { refuseForm(r.error || "Save failed"); setAdminBusy(false); }
-  };
-
-  const blockUser = async (u) => {
-    setAdminBusy(true);
-    const newStatus = String(u.status).toLowerCase() === "active" ? "Blocked" : "Active";
-    const r = await api("setUserStatus", { username: u.username, status: newStatus });
-    if (r.ok) { setAdminMsg(`${u.username} is now ${newStatus}`); loadUsers(); }
-    else { setAdminMsg(r.error || "Action failed"); setAdminBusy(false); }
-  };
-  const removeUser = async (u) => {
-    const typed = window.prompt(`${u.fullName || u.username} will not be able to log in any more.\n\nType the user ID "${u.username}" to delete this user:`);
-    if (typed === null) return;
-    if (typed.trim() !== u.username) { setAdminMsg(`Not deleted: the user ID you typed is not "${u.username}".`); return; }
-    setAdminBusy(true);
-    const r = await api("deleteUser", { username: u.username, confirm: typed.trim() });
-    if (r.ok) { setAdminMsg(`${u.username} deleted`); loadUsers(); }
-    else { setAdminMsg(r.error || "Delete failed"); setAdminBusy(false); }
-  };
 
   const dayKey = new Date(nowTick).toDateString(); // counted again when a new day starts
   const filtered = useMemo(
@@ -1241,7 +1211,14 @@ export default function App() {
     }
   };
 
-  const withScores = !["systems", "doers", "connectors", "erp"].includes(tab) && !tab.startsWith("fms-") && !tab.startsWith("bot-"); // the other pages need no filters and score cards
+  const see = user?.see || NO_SCORES, systemsOn = user?.systems || [];
+  const mayGroup = { score: see.scope !== "none", fms: see.scope === "all" || systemsOn.some((s) => s.id !== "bot"), bot: isAdmin || systemsOn.some((s) => s.id === "bot") };
+  const withScores = mayGroup.score && ["emp", "dept", "deptTop", "deptLow", "monthly", "yearly", "scores", "board"].includes(tab); // the other pages need no filters and score cards
+  useEffect(() => { if (user && tab === "emp" && !mayGroup.score) place.swap({ tab: "systems" }); }, [user, tab, mayGroup.score]); // no scores: the systems are the first page
+  useEffect(() => { // an address that names a system: its name comes from the list
+    if (!user || tab !== "systems" || !work || work.name) return;
+    loadSystems(api).then((r) => { const id = /\/d\/([\w-]+)/.exec(work.fileUrl)[1], s = allSystems(r.groups).find((x) => x.fileUrl?.includes(id)); place.swap({ tab, type: place.type, work: s || null }); }).catch(() => place.swap({ tab }));
+  }, [user?.username, tab, work]);
   const isBot = tab.startsWith("bot-"), isFms = tab.startsWith("fms-"), fmsExport = useRef(() => ({ title: "FMS Report", cols: ["FMS"], rows: [] })), erpExport = useRef(() => ({ title: "ERP", cols: ["ERP"], rows: [] }));
   // Build export columns + rows based on the CURRENT page (tab).
   const exportData = () => {
@@ -1365,9 +1342,9 @@ export default function App() {
     { label: "Print / Screenshot", desc: "Current dashboard view", icon: Printer, color: t.sub, fn: exportPrint },
   ];
 
-  const NAV = [
+  const ALL_PAGES = [
     { id: "emp", label: "Employee Performance", icon: Users, group: "score" },
-    { id: "doers", label: "Doers List", icon: UserCheck, group: "score" },
+    ...(isAdmin ? [{ id: "doers", label: "Doers List", icon: UserCheck, group: "score" }] : []),
     { id: "dept", label: "Department Score", icon: Building2, group: "score" },
     { id: "deptTop", label: "Dept Highest Scorer", icon: TrendingUp, group: "score", sub: true },
     { id: "deptLow", label: "Dept Lowest Scorer", icon: TrendingDown, group: "score", sub: true },
@@ -1377,19 +1354,29 @@ export default function App() {
     { id: "board", label: "Leaderboard", icon: Trophy, group: "score" },
     ...FMS_PAGES.map(([id, label], i) => ({ id, label, icon: FMS_ICONS[i], hue: FMS_HUES[i], group: "fms" })),
     { id: "systems", label: "All Systems", icon: Layers },
-    { id: "form", label: "Employee Form", icon: FileText, href: "https://script.google.com/a/macros/bhaskarsilkmills.in/s/AKfycbxnMo8AIgEizuCRtoH4bQdza-nFcepsfgn7ayu-u7tdC1ozbwyr6O7oZW9iNz5ZQBxk/exec" },
-    { id: "survey", label: "Customer Survey", icon: FileSpreadsheet },
-    { id: "correction", label: "Correction", icon: Wrench },
+    { id: "form", label: "Employee Form", icon: FileText, form: true, href: "https://script.google.com/a/macros/bhaskarsilkmills.in/s/AKfycbxnMo8AIgEizuCRtoH4bQdza-nFcepsfgn7ayu-u7tdC1ozbwyr6O7oZW9iNz5ZQBxk/exec" },
+    { id: "survey", label: "Customer Survey", icon: FileSpreadsheet, form: true },
+    { id: "correction", label: "Correction", icon: Wrench, form: true },
+    ...BOT_PARTS.map(({ id, label }) => ({ id, label, icon: BOT_LOOK[id][0], hue: BOT_LOOK[id][1], group: "bot" })),
     ...(isAdmin ? [
-      ...BOT_PARTS.map(({ id, label }) => ({ id, label, icon: BOT_LOOK[id][0], hue: BOT_LOOK[id][1], group: "bot" })),
-      { id: "erp", label: "ERP Production", icon: Factory, admin: true },
+      { id: "a-home", label: "Overview", icon: LayoutDashboard, admin: true },
+      { id: "a-users", label: "Users", icon: Users, admin: true },
+      { id: "a-roles", label: "Roles & Permissions", icon: ShieldCheck, admin: true },
+      { id: "a-systems", label: "Systems Master", icon: Layers, admin: true },
+      { id: "a-activity", label: "Activity Log", icon: History, admin: true },
       { id: "emails", label: "Employee Emails", icon: Mail, admin: true },
-      { id: "admin", label: "User Management", icon: Settings, admin: true },
+      { id: "erp", label: "ERP Production", icon: Factory, admin: true },
       { id: "connectors", label: "Connectors", icon: Plug, admin: true },
     ] : []),
   ];
+  // Only the pages this person may open. The server refuses the rest too.
+  const NAV = ALL_PAGES.filter((n) => mayGroup[n.group] ?? true), allowed = NAV.some((n) => n.id === tab);
 
-  if (!user) return <LoginPage onLogin={setUser} onBack={() => { setCorrection(false); if (work) place.back(); setUser(GUEST); }} />;
+  if (mustChoose) return <ChangePassword t={TOKENS.light} name={mustChoose.fullName || mustChoose.username} onCancel={() => setMustChoose(null)} onSave={async (current, next) => {
+    const r = await api("changePassword", { current, next }, mustChoose.token);
+    return r.ok ? logIn(mustChoose, mustChoose.remember) : r;
+  }} />;
+  if (!user) return <LoginPage key={note} note={note} onLogin={logIn} onChoose={setMustChoose} />;
 
   if (loading) return <LoadingPage t={t} />;
 
@@ -1459,7 +1446,7 @@ export default function App() {
 
   return (
     <DataStamp.Provider value={rows}><TableSort.Provider value={{ t, sort, setSort }}>
-    <div style={{
+    <div className={mini ? "lk-mini" : undefined} style={{
       minHeight: "100vh", width: "100%", maxWidth: "100vw", overflowX: "hidden",
       background: dark
         ? "radial-gradient(1200px 700px at 80% -5%, rgba(138,180,248,.06), transparent 60%), " + t.bg
@@ -1513,6 +1500,23 @@ export default function App() {
         .lk-density-compact table td, .lk-density-compact table th{padding-top:5px!important;padding-bottom:5px!important;font-size:12px!important}
         .lk-density-compact .lk-row td{padding-top:5px!important;padding-bottom:5px!important}
 
+        .lk-side-toggle,.lk-side-user button{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border:none;border-radius:9px;background:transparent;color:${t.sub};cursor:pointer}
+        .lk-side-toggle{position:relative;z-index:1;align-self:flex-end;margin:-10px -4px 0 0}
+        .lk-side-toggle:hover,.lk-side-user button:hover{background:${t.hover};color:${t.text}}
+        .lk-side-user{position:sticky;bottom:-20px;display:flex;align-items:center;gap:8px;margin:10px -14px -20px;padding:12px 14px;border-top:1px solid ${t.border};background:${t.card}}
+        .lk-side-face{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:${t.primary};color:${t.onPrimary};font-weight:600;font-size:13px}
+        .lk-side-name{flex:1;min-width:0}.lk-side-name strong,.lk-side-name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.lk-side-name small{width:max-content;max-width:100%;margin-top:2px;padding:1px 8px;border-radius:12px;background:${t.primary}1A;color:${t.primary};font-size:11px;font-weight:600}
+        @media(max-width:860px){.lk-side-toggle{display:none}}
+        @media(min-width:861px){
+          .lk-mini .lk-sidebar{width:72px!important;padding:16px 10px!important}
+          .lk-mini .lk-maincol{margin-left:72px!important}
+          .lk-mini .lk-header{left:72px!important}
+          .lk-mini .lk-sidebar>img,.lk-mini .lk-side-note,.lk-mini .lk-side-name,.lk-mini .lk-nav-arrow,.lk-mini .lk-nav-item>span:not(.lk-nav-tile){display:none!important}
+          .lk-mini .lk-nav-item,.lk-mini .lk-nav-item:hover{justify-content:center;gap:0!important;padding:7px 0!important;font-size:0!important}
+          .lk-mini .lk-nav-title{height:1px;padding:0;margin:8px 4px;overflow:hidden;font-size:0}
+          .lk-mini .lk-side-toggle{align-self:center;margin:0}
+          .lk-mini .lk-side-user{flex-direction:column;bottom:-16px;margin:auto -10px -16px;padding:10px 0}
+        }
         /* Sidebar becomes an off-canvas drawer on tablet/mobile. */
   @media(max-width:860px){
           .lk-sidebar{position:fixed!important;z-index:60!important;height:100dvh!important;width:min(280px,86vw)!important;transform:translateX(-110%);transition:transform .32s cubic-bezier(.4,0,.2,1);box-shadow:0 18px 50px rgba(0,0,0,.28)}
@@ -1690,6 +1694,7 @@ ${motionCss(t)}`}</style>
         WebkitOverflowScrolling: "touch"
       }}>
         <button className="lk-drawer-close" onClick={() => setSidebar(false)} aria-label="Close menu"><MenuIcon open={sidebar} /></button>
+        <button type="button" className="lk-side-toggle" onClick={() => turnMini(!mini)} aria-label={mini ? "Show the whole menu" : "Show only icons"} title={mini ? "Show the whole menu" : "Show only icons"}>{mini ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>
         <img src="/logo.webp" alt="Bhaskar Silk Mills" style={{ height: 170, width: "auto", objectFit: "contain", display: "block", margin: "-40px 0 -46px" }} />
         {(() => {
           const toneOf = (n) => HUES[n.hue || NAV_HUES[n.id]][dark ? 1 : 0];
@@ -1706,6 +1711,8 @@ ${motionCss(t)}`}</style>
             return (
               <button
                 key={n.id}
+                title={mini ? n.label : undefined}
+                aria-current={on ? "page" : undefined}
                 onClick={() => {
                   setSidebar(false);
                   setNotifOpen(false);
@@ -1754,7 +1761,7 @@ ${motionCss(t)}`}</style>
           const group = (id, label, Icon) => {
             const open = groupsOpen[id], inside = NAV.some((n) => n.id === tab && n.group === id), marked = inside && !open, tone = toneOf({ id }); // folded: the group shows where you are
             return <Fragment key={id}>
-              <button className="lk-nav-item" onClick={() => setGroupsOpen({ ...groupsOpen, [id]: !open })} aria-expanded={open} style={{
+              <button className="lk-nav-item" title={mini ? label : undefined} onClick={() => setGroupsOpen({ ...groupsOpen, [id]: !open })} aria-expanded={open} style={{
                 display: "flex", alignItems: "center", gap: 12, padding: "7px 10px", border: "none", borderRadius: 10, cursor: "pointer",
                 fontSize: 13.5, fontWeight: inside ? 600 : 500, textAlign: "left",
                 background: marked ? `${tone}${dark ? "24" : "17"}` : "transparent", color: t.text
@@ -1762,7 +1769,7 @@ ${motionCss(t)}`}</style>
                 onMouseEnter={(e) => { if (!marked) e.currentTarget.style.background = t.hover; }}
                 onMouseLeave={(e) => { if (!marked) e.currentTarget.style.background = "transparent"; }}>
                 {tile(Icon, tone, 30, true)} <span style={{ lineHeight: 1.25 }}>{label}</span>
-                <ChevronDown size={16} color={t.sub} style={{ marginLeft: "auto", flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
+                <ChevronDown className="lk-nav-arrow" size={16} color={t.sub} style={{ marginLeft: "auto", flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
               </button>
               <Expand open={open}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{NAV.map((n, i) => n.group === id && item(n, i))}</div>
@@ -1770,17 +1777,19 @@ ${motionCss(t)}`}</style>
             </Fragment>;
           };
           return <>
-            {title("Performance")}
-            {group("score", "Score", Gauge)}
-            {group("fms", "FMS", Workflow)}
-            {title("Work")}
-            {NAV.map((n, i) => !n.group && !n.admin && item(n, i))}
-            {isAdmin && group("bot", "Marketing Automation Bot", Bot)}
+            {NAV.some((n) => /score|fms/.test(n.group)) && title("Analytics")}
+            {mayGroup.score && group("score", "Score", Gauge)}
+            {mayGroup.fms && group("fms", "FMS", Workflow)}
+            {title("Forms")}
+            {NAV.map((n, i) => n.form && item(n, i))}
+            {title("Systems")}
+            {NAV.map((n, i) => n.id === "systems" && item(n, i))}
+            {mayGroup.bot && group("bot", "Marketing Automation Bot", Bot)}
             {isAdmin && title("Admin")}
             {NAV.map((n, i) => n.admin && item(n, i))}
           </>;
         })()}
-        <div style={{
+        <div className="lk-side-note" style={{
           marginTop: "auto", padding: 13, borderRadius: 12, background: t.hover,
           fontSize: 11.5, color: t.sub, lineHeight: 1.5
         }}>
@@ -1791,12 +1800,18 @@ ${motionCss(t)}`}</style>
           Live · Database, auto-refresh every 5 min.
 
         </div>
-        <div style={{
+        <div className="lk-side-note" style={{
           marginTop: 10, padding: 13, borderRadius: 12, background: t.hover,
           fontSize: 11.5, color: t.sub, lineHeight: 1.5
         }}>
           © 2026 Bhaskar Silk Mills Pvt. Ltd. All Rights Reserved.
           <div style={{ marginTop: 6, fontWeight: 600, color: t.primary }}>Made by Shivam Sengar</div>
+        </div>
+        <div className="lk-side-user">
+          <span className="lk-side-face" aria-hidden="true">{(user.fullName || user.username).charAt(0).toUpperCase()}</span>
+          <span className="lk-side-name"><strong>{user.fullName || user.username}</strong><small>{user.role}</small></span>
+          <button type="button" onClick={(e) => switchTheme(e.currentTarget, () => setDark(!dark))} aria-label={dark ? "Light mode" : "Dark mode"} title={dark ? "Light mode" : "Dark mode"}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
+          <button type="button" onClick={logOut} aria-label="Log out" title="Log out"><LogOut size={17} /></button>
         </div>
       </aside>
       <Reveal open={sidebar} ms={250}><div className="lk-backdrop" onClick={() => setSidebar(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", backdropFilter: "blur(2px)", zIndex: 55 }} /></Reveal>
@@ -1818,7 +1833,7 @@ ${motionCss(t)}`}</style>
           <div className="lk-search" style={{
             display: "flex", alignItems: "center", gap: 9, background: t.hover,
             borderRadius: 11, padding: "9px 14px", flex: 1, maxWidth: 440,
-            border: `1px solid transparent`, transition: "border-color .2s"
+            border: `1px solid transparent`, transition: "border-color .2s", visibility: mayGroup.score ? undefined : "hidden"
           }}>
             <Search size={16} color={t.sub} />
             <input id="lk-search-input" value={search} onChange={(e) => setSearch(e.target.value)}
@@ -1848,7 +1863,7 @@ ${motionCss(t)}`}</style>
               }}>
               <Spin busy={refreshing}><RefreshCw size={16} /></Spin>
             </button>
-            {(isAdmin || user.guest) && (
+            {isAdmin && (
               <button className="lk-hover" onClick={startSync} aria-label="Sync Now" disabled={!!sync?.running}
                 title={sync?.running ? (sync.message || "Syncing…") : `Load latest data from the Google Sheet · ${lastSyncText}`}
                 style={{
@@ -1861,7 +1876,7 @@ ${motionCss(t)}`}</style>
               </button>
             )}
             <Toast text={syncMsg} bad={/^(Sync failed|Only|Data was|Not saved)/.test(syncMsg)} />
-            <div style={{ position: "relative", display: isBot ? "none" : undefined /* its lists have their own Excel buttons */ }}>
+            <div style={{ position: "relative", display: isBot || tab.startsWith("a-") || !(mayGroup.score || isFms) ? "none" : undefined /* nothing to export, or its lists have their own buttons */ }}>
               <button className="lk-hover" onClick={() => setReportOpen(!reportOpen)} style={{
                 display: "flex", alignItems: "center", gap: 7,
                 padding: "8px 14px", borderRadius: 22, border: `1px solid ${t.border}`,
@@ -1907,7 +1922,7 @@ ${motionCss(t)}`}</style>
                 </>
               </Reveal>
             </div>
-            <div style={{ position: "relative" }}>
+            <div style={{ position: "relative", display: mayGroup.score ? undefined : "none" }}>
               <button className="lk-bell" onClick={() => setNotifOpen(!notifOpen)} aria-label={toCheck ? `Notifications: ${toCheck} to check` : "Notifications"} aria-expanded={notifOpen} style={{
                 position: "relative",
                 border: "none", background: "transparent", color: t.text, cursor: "pointer", padding: 4
@@ -1939,7 +1954,7 @@ ${motionCss(t)}`}</style>
               <span key={dark ? "sun" : "moon"} className="lk-theme-icon">{dark ? <Sun size={17} /> : <Moon size={17} />}</span>
             </button>
             <div style={{ position: "relative" }}>
-              <button onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} aria-label={user.guest ? "Account: login" : "Account: logout"} title={user.guest ? "Login" : "Account and logout"} style={{
+              <button onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} aria-label="Account: logout" title="Account and logout" style={{
                 display: "flex", alignItems: "center", gap: 8,
                 border: "none", background: "transparent", cursor: "pointer", padding: 0
               }}>
@@ -1968,14 +1983,14 @@ ${motionCss(t)}`}</style>
                         {user.role}{user.dept ? ` · ${user.dept}` : ""}
                       </span>
                     </div>
-                    <button onClick={() => { if (!user.guest) api("logoutUser"); setUser(user.guest ? null : GUEST); setUserMenu(false); }} style={{
+                    <button onClick={() => { setUserMenu(false); logOut(); }} style={{
                       width: "100%",
                       display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", border: "none",
-                      background: "transparent", cursor: "pointer", color: user.guest ? t.primary : t.danger, fontSize: 13.5, fontWeight: 500
+                      background: "transparent", cursor: "pointer", color: t.danger, fontSize: 13.5, fontWeight: 500
                     }}
                       onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
                       onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                      {user.guest ? <><LogIn size={16} /> Login</> : <><LogOut size={16} /> Logout</>}
+                      <LogOut size={16} /> Logout
                     </button>
                   </div>
                 </>
@@ -1998,10 +2013,10 @@ ${motionCss(t)}`}</style>
             }}><ChevronLeft size={17} /> Back</button>}
             <div style={{ minWidth: 0 }}>
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.6px", color: t.text }}>
-              {isFms && "FMS · "}{isBot && "Bot · "}{(NAV.find((n) => n.id === tab) || {}).label}
+              {isFms && "FMS · "}{isBot && "Bot · "}{(NAV.find((n) => n.id === tab) || { label: "No access" }).label}
             </h1>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: t.sub }}>
-              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {isBot ? "WhatsApp, chats and campaigns from BSM Automation" : tab === "doers" ? "who is Active and who is Inactive" : tab === "connectors" ? "what the dashboard is connected to" : tab === "erp" ? "daily production and lot inward from the ERP" : isFms ? "every number comes from the FMS sheets, 0 is the best score" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
+              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {tab.startsWith("a-") ? "people, roles and systems of this dashboard" : isBot ? "WhatsApp, chats and campaigns from BSM Automation" : tab === "doers" ? "who is Active and who is Inactive" : tab === "connectors" ? "what the dashboard is connected to" : tab === "erp" ? "daily production and lot inward from the ERP" : isFms ? "every number comes from the FMS sheets, 0 is the best score" : !mayGroup.score ? "the systems that are ON for you" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
             </p>
             </div>
           </div>
@@ -2107,14 +2122,20 @@ ${motionCss(t)}`}</style>
 
           {/* TAB CONTENT */}
           <Page key={isBot ? "bot" : tab}>
-          {tab === "systems" && (work && user.token
-            ? <WorkPage t={t} api={api} system={work} onBack={place.back} onExpired={() => setUser(null)} />
-            : <AllSystems t={t} api={api} loggedIn={!!user.token} onLogin={() => setUser(null)} type={place.type} onType={(type) => (type ? place.go({ tab, type }) : place.back())} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); if (!user.token) setUser(null); }} />)}
-          {isBot && isAdmin && <Suspense fallback={<Bones label="Opening Marketing Automation Bot…" />}>
+          {!allowed && tab !== "emp" && <Panel t={t}><div role="alert" style={{ padding: "30px 10px", textAlign: "center" }}>
+            <strong style={{ fontSize: 17 }}>You cannot open this page</strong>
+            <p style={{ margin: "8px 0 16px", color: t.sub, fontSize: 14 }}>It does not exist, or your Admin has not given you access to it.</p>
+            <button className="lk-hover" onClick={() => place.go({ tab: "emp" })} style={{ minHeight: 42, padding: "9px 18px", borderRadius: 10, border: "none", background: t.primary, color: t.onPrimary, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Go to the first page</button>
+          </div></Panel>}
+          {allowed && <>
+          {tab === "systems" && (work
+            ? <WorkPage t={t} api={api} system={work} onBack={place.back} onExpired={() => loginEnded()} />
+            : <AllSystems key={JSON.stringify(systemsOn)} t={t} api={api} loggedIn onLogin={() => loginEnded()} type={place.type} onType={(type) => (type ? place.go({ tab, type }) : place.back())} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); }} />)}
+          {isBot && <Suspense fallback={<Bones label="Opening Marketing Automation Bot…" />}>
             <Automation token={user.token || ""} t={t} dark={dark} tab={tab} path={place.type} go={place.go} swap={place.swap} />
           </Suspense>}
           {isFms && <Suspense fallback={<Bones label="Opening the FMS page…" />}>
-            <FmsPages tab={tab} t={t} api={api} isAdmin={isAdmin} exportRef={fmsExport} onLogin={() => setUser(null)} go={(id) => place.go({ tab: id })} onAsk={(text) => setFmsQuestion({ text })}
+            <FmsPages tab={tab} t={t} api={api} isAdmin={isAdmin} exportRef={fmsExport} onLogin={() => loginEnded()} go={(id) => place.go({ tab: id })} onAsk={(text) => setFmsQuestion({ text })}
               ui={{ Panel, KpiCard, tone: { Good: RAG.green, Watch: RAG.amber, Poor: RAG.red } }} />
           </Suspense>}
           {tab === "dept" && (
@@ -2255,7 +2276,7 @@ ${motionCss(t)}`}</style>
             );
           })()}
 
-          {tab === "doers" && <Doers t={t} Panel={Panel} isAdmin={isAdmin} onLogin={() => setUser(null)} doers={doers} error={doersError} onRetry={loadDoers} busy={statusBusy} onSet={setEmployeeStatus} />}
+          {tab === "doers" && <Doers t={t} Panel={Panel} isAdmin={isAdmin} onLogin={() => loginEnded()} doers={doers} error={doersError} onRetry={loadDoers} busy={statusBusy} onSet={setEmployeeStatus} />}
 
           {tab === "emp" && (
             <Panel t={t} title={`Employee Performance · ${sorted.length} employees`} style={{ padding: 0 }}>
@@ -2631,206 +2652,23 @@ ${motionCss(t)}`}</style>
               </Panel>
             </div>
           )}
-          <DoerCase open={tab === "board" ? doerCase : null} setOpen={setDoerCase} api={api} t={t} guest={!!user.guest} tone={(v) => ({ background: scoreBg(v), color: scoreColor(v) })} />
+          <DoerCase open={tab === "board" ? doerCase : null} setOpen={setDoerCase} api={api} t={t} tone={(v) => ({ background: scoreBg(v), color: scoreColor(v) })} />
           {tab === "emails" && isAdmin && <EmployeeEmails t={t} employees={allEmployees} api={api} />}
           {tab === "connectors" && isAdmin && <Connectors t={t} Panel={Panel} api={api} onSync={startSync} syncing={!!sync?.running} syncedAt={sync?.running ? "" : sync?.last?.finishedAt} formUrl={FORM_URL} surveyUrl={SURVEY_URL} onFms={() => place.go({ tab: FMS_PAGES[0][0] })} onErp={() => place.go({ tab: "erp" })} />}
           {tab === "erp" && isAdmin && <Erp t={t} Panel={Panel} KpiCard={KpiCard} api={api} exportRef={erpExport} />}
-          {tab === "admin" && isAdmin && (
-            <>
-              <Panel t={t} style={{ padding: 0 }}
-                title={<div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", width: "100%", justifyContent: "space-between" }}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Settings size={16} color={t.primary} /> User Management · {adminUsers.length} users</span>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button onClick={() => { setAdminMsg(""); setAdminForm({ ...blankForm }); }} disabled={adminBusy} style={{
-                      display: "flex", alignItems: "center", gap: 6,
-                      padding: "7px 14px", borderRadius: 20, border: "none", background: t.primary,
-                      color: t.onPrimary, fontSize: 12.5, fontWeight: 600, cursor: adminBusy ? "wait" : "pointer"
-                    }}>
-                      <User size={14} /> Add User
-                    </button>
-                    <button onClick={loadUsers} disabled={adminBusy} style={{
-                      display: "flex", alignItems: "center", gap: 6,
-                      padding: "7px 13px", borderRadius: 20, border: `1px solid ${t.border}`, background: t.card,
-                      color: t.text, fontSize: 12.5, fontWeight: 600, cursor: adminBusy ? "wait" : "pointer"
-                    }}>
-                      <RotateCcw size={14} /> Refresh
-                    </button>
-                  </div>
-                </div>}>
-                <Expand open={!!adminMsg && !adminForm}>
-                  <div role="status" style={{
-                    margin: "0 0 14px", padding: "9px 14px", borderRadius: 8, fontSize: 12.5,
-                    background: `${t.primary}14`, color: t.primary
-                  }}>{adminMsg}</div>
-                </Expand>
-                <div className="lk-scroll" style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                    <thead><tr>
-                      {["#", "Full Name", "Username", "Email", "Mobile", "Role", "Status", "Actions"].map((h, i) => (
-
-                        <th
-                          key={h}
-                          className={i >= 2 ? "num-head" : ""}
-                        >
-                          {h}
-                        </th>
-                      ))}
-                    </tr></thead>
-                    <SlideRows order={adminUsers.map((u) => u.username).join("|")}>
-                      {adminUsers.length === 0 && (
-                        <tr><td colSpan={8} style={{ padding: 24, textAlign: "center", color: t.sub }}>
-                          {adminBusy ? <Bones n={5} label="Loading users…" /> : "No users found."}</td></tr>
-                      )}
-                      {adminUsers.map((u, i) => {
-                        const active = String(u.status).toLowerCase() === "active";
-                        const self = u.username === user.username;
-                        return (
-                          <tr key={u.username || i} className="lk-row" style={{ borderTop: `1px solid ${t.border}` }}
-                            onMouseEnter={(e) => e.currentTarget.style.background = t.hover}
-                            onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                            <td style={{ padding: "10px 12px", color: t.sub }}>{i + 1}</td>
-                            <td style={{ padding: "10px 12px", fontWeight: 600 }}>{u.fullName}{self ? " (you)" : ""}</td>
-                            <td style={{ padding: "10px 12px" }}>{u.username}</td>
-                            <td style={{ padding: "10px 12px", color: t.sub }}>{u.email}</td>
-                            <td style={{ padding: "10px 12px", color: t.sub }}>{u.mobile}</td>
-                            <td style={{ padding: "10px 12px" }}>
-                              <span style={{
-                                padding: "2px 9px", borderRadius: 20, fontSize: 11, fontWeight: 600,
-                                background: `${t.primary}1A`, color: t.primary
-                              }}>{u.role || "Employee"}</span>
-                            </td>
-                            <td style={{ padding: "10px 12px" }}>
-                              <span style={{
-                                padding: "3px 9px", borderRadius: 20, fontSize: 11.5, fontWeight: 600,
-                                background: active ? `${t.success}22` : `${t.danger}22`,
-                                color: active ? t.success : t.danger
-                              }}>{u.status || "Active"}</span>
-                            </td>
-                            <td style={{ padding: "10px 12px" }}>
-                              <div style={{ display: "flex", gap: 8 }}>
-                                <button onClick={() => { setAdminMsg(""); setAdminForm({
-                                  fullName: u.fullName || "", email: u.email || "",
-                                  mobile: u.mobile || "", username: u.username, password: "", role: u.role || "Employee",
-                                  status: u.status || "Active", canWork: !!u.canWork, _edit: true, _rights: u.mayChange
-                                }); }} disabled={adminBusy || !u.mayEdit} title={u.mayEdit ? "Edit" : "Only the Owner can change an Admin or an Owner"}
-                                  style={{
-                                    display: "flex", alignItems: "center", gap: 5, padding: "6px 11px", borderRadius: 8,
-                                    border: "none", cursor: adminBusy ? "wait" : u.mayEdit ? "pointer" : "not-allowed", fontSize: 12, fontWeight: 600, opacity: u.mayEdit ? 1 : 0.4,
-                                    background: `${t.primary}18`, color: t.primary
-                                  }}>
-                                  <Settings size={13} /> Edit
-                                </button>
-                                <button onClick={() => blockUser(u)} disabled={adminBusy || !u.mayChange} title={active ? "Block" : "Activate"}
-                                  style={{
-                                    display: "flex", alignItems: "center", gap: 5, padding: "6px 11px", borderRadius: 8,
-                                    border: "none", cursor: (adminBusy || !u.mayChange) ? "not-allowed" : "pointer", fontSize: 12, fontWeight: 600,
-                                    opacity: u.mayChange ? 1 : 0.4,
-                                    background: active ? `${t.warning}22` : `${t.success}22`,
-                                    color: active ? t.warnText : t.success
-                                  }}>
-                                  {active ? <><Ban size={13} /> Block</> : <><Check size={13} /> Activate</>}
-                                </button>
-                                <button onClick={() => removeUser(u)} disabled={adminBusy || !u.mayChange} title="Delete"
-                                  style={{
-                                    display: "flex", alignItems: "center", gap: 5, padding: "6px 11px", borderRadius: 8,
-                                    border: "none", cursor: (adminBusy || !u.mayChange) ? "not-allowed" : "pointer", fontSize: 12, fontWeight: 600,
-                                    opacity: u.mayChange ? 1 : 0.4, background: `${t.danger}18`, color: t.danger
-                                  }}>
-                                  <Trash2 size={13} /> Delete
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </SlideRows>
-                  </table>
-                </div>
-                <div style={{ padding: "10px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.sub }}>
-                  Blocking or deleting works at once, also for somebody who is logged in · Only the Owner can change an Admin or an Owner · You can't change your own role or status
-                </div>
-              </Panel>
-
-              <Reveal open={!!adminForm}>{adminForm && (
-                <div className="lk-modal-backdrop" onClick={() => setAdminForm(null)} style={{
-                  position: "fixed", inset: 0, zIndex: 80,
-                  background: "rgba(0,0,0,.45)", backdropFilter: "blur(2px)", display: "grid", placeItems: "center", padding: 20
-                }}>
-                  <div className="lk-admin-modal" ref={adminCard} role="dialog" aria-modal="true" aria-label={adminForm._edit ? "Edit User" : "Add User"} onClick={(e) => e.stopPropagation()} style={{
-                    width: "100%", maxWidth: 460, background: t.card,
-                    border: `1px solid ${t.border}`, borderRadius: 16, padding: 24,
-                    boxShadow: "0 24px 60px rgba(60,64,67,.3)"
-                  }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                      <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{adminForm._edit ? "Edit User" : "Add User"}</h3>
-                      <button onClick={() => setAdminForm(null)} style={{ border: "none", background: "transparent", cursor: "pointer", color: t.sub }}><X size={18} /></button>
-                    </div>
-                    {[
-                      ["fullName", "Full Name", "text"],
-                      ["username", "Username", "text"],
-                      ["email", "Email", "email"],
-                      ["mobile", "Mobile", "text"],
-                      ["password", adminForm._edit ? "New Password (leave blank to keep)" : "Password", "text"],
-                    ].map(([k, label, type]) => (
-                      <div key={k} style={{ marginBottom: 12 }}>
-                        <label style={{ fontSize: 12.5, fontWeight: 600, color: t.sub, display: "block", marginBottom: 5 }}>{label}</label>
-                        <input type={type} value={adminForm[k]} disabled={k === "username" && adminForm._edit}
-                          onChange={(e) => setAdminForm({ ...adminForm, [k]: e.target.value })}
-                          style={{
-                            width: "100%", padding: "10px 12px", borderRadius: 9, border: `1px solid ${t.border}`,
-                            background: (k === "username" && adminForm._edit) ? t.hover : t.card, color: t.text, fontSize: 14, outline: "none", boxSizing: "border-box"
-                          }} />
-                      </div>
-                    ))}
-                    <div className="lk-admin-selects" style={{ display: "flex", gap: 10, marginBottom: 16 }}>
-                      <div style={{ flex: 1 }}>
-                        <label style={{ fontSize: 12.5, fontWeight: 600, color: t.sub, display: "block", marginBottom: 5 }}>Role</label>
-                        <select value={adminForm.role} disabled={adminForm._edit && !adminForm._rights} onChange={(e) => setAdminForm({ ...adminForm, role: e.target.value })}
-                          style={{ width: "100%", padding: "10px 12px", borderRadius: 9, border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 14, outline: "none" }}>
-                          {[...new Set([...adminRoles, adminForm.role])].map((r) => <option key={r}>{r}</option>)}
-                        </select>
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <label style={{ fontSize: 12.5, fontWeight: 600, color: t.sub, display: "block", marginBottom: 5 }}>Status</label>
-                        <select value={adminForm.status} disabled={adminForm._edit && !adminForm._rights} onChange={(e) => setAdminForm({ ...adminForm, status: e.target.value })}
-                          style={{ width: "100%", padding: "10px 12px", borderRadius: 9, border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 14, outline: "none" }}>
-                          <option>Active</option><option>Blocked</option>
-                        </select>
-                      </div>
-                    </div>
-                    <label style={{ display: "flex", alignItems: "flex-start", gap: 9, marginBottom: 16, fontSize: 13, color: t.text, cursor: "pointer" }}>
-                      <input type="checkbox" checked={["Owner", "Admin"].includes(adminForm.role) || !!adminForm.canWork} disabled={["Owner", "Admin"].includes(adminForm.role) || (adminForm._edit && !adminForm._rights)} onChange={(e) => setAdminForm({ ...adminForm, canWork: e.target.checked })} style={{ accentColor: t.primary, width: 17, height: 17, margin: "1px 0 0" }} />
-                      <span>Can work in systems<span style={{ display: "block", fontSize: 12, color: t.sub }}>May see and change the Checklist and FMS sheets</span></span>
-                    </label>
-                    <Expand open={!!adminMsg}>
-                      <div role="alert" style={{ marginBottom: 14, padding: "9px 12px", borderRadius: 8, fontSize: 12.5, background: `${t.danger}14`, color: t.danger }}>{adminMsg}</div>
-                    </Expand>
-                    <div className="lk-modal-actions" style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-                      <button onClick={() => setAdminForm(null)} style={{
-                        padding: "10px 18px", borderRadius: 9,
-                        border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 14, fontWeight: 600, cursor: "pointer"
-                      }}>Cancel</button>
-                      <button onClick={saveUser} disabled={adminBusy} style={{
-                        padding: "10px 22px", borderRadius: 9,
-                        border: "none", background: t.primary, color: t.onPrimary, fontSize: 14, fontWeight: 600, cursor: adminBusy ? "wait" : "pointer",
-                        display: "inline-flex", alignItems: "center", gap: 8
-                      }}>
-                        {adminBusy && <ButtonSpin />}{adminBusy ? "Saving…" : (adminForm._edit ? "Save Changes" : "Create User")}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}</Reveal>
-            </>
-          )}
+          {tab.startsWith("a-") && isAdmin && <Suspense fallback={<Bones label="Opening the Admin Panel…" />}>
+            <AdminPanel tab={tab} path={place.type} t={t} dark={dark} api={api} me={user} depts={deptOptions} employees={allEmployees}
+              go={(id, type = "", quiet) => (quiet ? place.swap : place.go)({ tab: id, type })} say={(text, bad) => sayAboutSync(bad ? `Not saved: ${text}` : text)} />
+          </Suspense>}
+          </>}
           </Page>
-          {user.token && <CorrectionPage key={user.token} t={t} apiUrl={API_URL} token={user.token} open={correction} onClose={() => setCorrection(false)} onExpired={() => setUser(null)} />}
+          {user.token && <CorrectionPage key={user.token} t={t} apiUrl={API_URL} token={user.token} open={correction} onClose={() => setCorrection(false)} onExpired={() => loginEnded()} />}
           {/* AI assistant: sits above the back-to-top button */}
-          <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.guest ? "" : user.fullName} user={user.username} raised={showTop} question={fmsQuestion}
+          {see.scope === "all" && <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.fullName} user={user.username} raised={showTop} question={fmsQuestion}
             filters={{
               dept: fDept, status: fStatus, score: fScore, scoreMin, scoreMax, search,
               start: dateRange.start ? fmtDate(dateRange.start) : "", end: dateRange.end ? fmtDate(dateRange.end) : ""
-            }} />
+            }} />}
           {/* NEW: back-to-top button */}
           <Reveal open={showTop}>
             <button className="lk-back-top" onClick={() => window.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" })}

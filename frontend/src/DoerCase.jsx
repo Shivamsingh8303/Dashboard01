@@ -25,7 +25,7 @@ function useAnswer(api, fn, args, on) {
 }
 
 // `open`: { row, tab, from, to } or null. `tone(score)`: the colours of a score.
-export default function DoerCase({ open, setOpen, api, t, tone, guest }) {
+export default function DoerCase({ open, setOpen, api, t, tone }) {
   const close = useRef(null), close_ = () => setOpen(null), name = open?.row.name;
   useEffect(() => {
     if (!name) return;
@@ -38,14 +38,14 @@ export default function DoerCase({ open, setOpen, api, t, tone, guest }) {
       <div className="lk-modal-backdrop" onClick={close_} style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(0,0,0,.45)", display: "grid", placeItems: "center", padding: 20 }}>
         <div className="lk-admin-modal" role="dialog" aria-modal="true" aria-label={`${name}: score and pending tasks`} onClick={(e) => e.stopPropagation()}
           style={{ width: "100%", maxWidth: 680, maxHeight: "86dvh", overflowY: "auto", boxSizing: "border-box", background: t.card, color: t.text, borderRadius: 16, padding: 20 }}>
-          <Case key={name} {...{ open, setOpen, api, t, tone, guest, close }} />
+          <Case key={name} {...{ open, setOpen, api, t, tone, close }} />
         </div>
       </div>
     )}</Reveal>
   );
 }
 
-function Case({ open, setOpen, api, t, tone, guest, close }) {
+function Case({ open, setOpen, api, t, tone, close }) {
   const { row, tab, from, to } = open, [whole, setWhole] = useState(false), seen = useRef({});
   seen.current[tab] = true; // a tab is loaded when it is first opened
   const report = useAnswer(api, "getDoerReport", { name: row.name, from, to }, true);
@@ -65,7 +65,7 @@ function Case({ open, setOpen, api, t, tone, guest, close }) {
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "14px 0 16px" }}>
       {TABS.map(([id, label, Icon]) => <button key={id} aria-pressed={tab === id} onClick={() => setOpen({ ...open, tab: id })} style={pill(tab === id)}><Icon size={15} aria-hidden="true" />{label}</button>)}
     </div>
-    {tab === "why" ? <Why {...{ row, to, report, ui, show: () => setOpen({ ...open, tab: "tasks" }) }} /> : <Tasks {...{ row, tasks, ui, guest, whole, setWhole }} />}
+    {tab === "why" ? <Why {...{ row, to, report, ui, show: () => setOpen({ ...open, tab: "tasks" }) }} /> : <Tasks {...{ row, tasks, ui, whole, setWhole }} />}
     {url && <div style={{ marginTop: 16, paddingTop: 12, borderTop: `1px solid ${t.border}`, fontSize: 13 }}><ExtLink href={url} t={t}>Open the doer's sheet</ExtLink></div>}
   </>;
 }
@@ -113,7 +113,7 @@ function Why({ row, to, report, ui, show }) {
   </>;
 }
 
-function Tasks({ row, tasks, ui, guest, whole, setWhole }) {
+function Tasks({ row, tasks, ui, whole, setWhole }) {
   const { t } = ui, data = tasks.data, groups = new Map(), counted = Math.max(0, row.planned - row.onTime - row.late);
   for (const x of data?.tasks || []) { if (!groups.has(x.system)) groups.set(x.system, []); groups.get(x.system).push(x); }
   return <>
@@ -125,7 +125,6 @@ function Tasks({ row, tasks, ui, guest, whole, setWhole }) {
       <p role="status" style={{ margin: "0 0 4px", fontSize: 14, fontWeight: 600 }}>{data.total ? `${many(data.total, "task")} pending` : "No pending tasks"}{!data.total && !whole && " in these dates"}</p>
       {!whole && Math.abs(counted - data.total) > 0.01 && <p style={{ ...ui.note, marginTop: 4 }}>The score above counts {int(counted)} not done. It is from the last sync; this list is the doer's sheet as it is now.</p>}
       {data.busy && <p style={{ ...ui.note, marginTop: 4 }}>Google was busy, so some task names are missing. <button onClick={tasks.retry} style={ui.link}>Try again</button></p>}
-      {guest && data.tasks.some((x) => x.hidden) && <p style={{ ...ui.note, marginTop: 4 }}>Log in to read the words of delegations, help tickets and corrections.</p>}
       {[...groups].sort((a, b) => b[1].length - a[1].length).map(([system, list]) => <Group key={system} {...{ system, list, ui }} />)}
       {data.total > data.tasks.length && <p style={ui.note}>The {int(data.tasks.length)} oldest of {int(data.total)} tasks are shown.</p>}
       {data.unread.length > 0 && <p style={ui.note}>Single tasks cannot be listed for: {data.unread.join(", ")}.</p>}

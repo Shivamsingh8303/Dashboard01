@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPendingTasks, forGuest, readCopies, readCountifs, readFilter, readGroups, readJobs } from "../pendingTasks.js";
+import { createPendingTasks, withoutMarks, readCopies, readCountifs, readFilter, readGroups, readJobs } from "../pendingTasks.js";
 
 const day = (d) => Date.parse(d) / 864e5 + 25569;
 const F = (c) => `'Feeder Sheet'!$${c}:$${c}`;
@@ -54,10 +54,10 @@ test("without the source the list stays, only without names", async () => {
   for (const o of [{ closed: true }, { noJobs: true }]) assert.deepEqual((await make(o).get({ name: "ASHA_1" })).tasks.map((x) => [x.task, x.row]), [["", null], ["", null]]);
 });
 
-test("a guest reads the tasks of a checklist, not the words of other sheets", async () => {
-  assert.equal(forGuest(await make().get({ name: "ASHA_1" })).tasks[0].task, "Count lots");
-  const x = forGuest(await make({ free: true }).get({ name: "ASHA_1" })).tasks[0];
-  assert.deepEqual([x.task, x.hidden, x.row], ["", true, 2]);
+test("the answer carries no inner marks", async () => {
+  assert.equal(withoutMarks(await make().get({ name: "ASHA_1" })).tasks[0].task, "Count lots");
+  const x = withoutMarks(await make({ free: true }).get({ name: "ASHA_1" })).tasks[0];
+  assert.ok(x.task); assert.equal("hidden" in x, false); assert.equal(x.row, 2);
 });
 
 test("says what is wrong", async () => {

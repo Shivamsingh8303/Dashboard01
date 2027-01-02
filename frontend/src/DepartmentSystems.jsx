@@ -9,6 +9,7 @@ const normDept = (s) => String(s || "").trim().replace(/\s+/g, " ").toUpperCase(
 const show = (v) => (v == null || String(v).trim() === "" || /^#N\/A$/i.test(String(v).trim()) ? "–" : String(v).trim());
 
 let shared = null; // { promise } for the one load shared by all rows; reset on error so "Try again" refetches
+export const forgetSystems = () => { shared = null; }; // another person, or another access
 export function loadSystems(api) {
   if (!shared) {
     shared = api("getDepartmentSystems").then((r) => {
