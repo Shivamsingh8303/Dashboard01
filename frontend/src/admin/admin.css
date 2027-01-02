@@ -11,8 +11,6 @@
 @media(hover:hover){.ad-lift:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgb(0 0 0/.16);border-color:color-mix(in srgb,var(--primary) 45%,var(--border))}}
 .ad-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .ad-gap{flex:1 1 auto}
-.ad-empty{display:grid;gap:10px;justify-items:center;text-align:center;padding:44px 20px;color:var(--sub)}
-.ad-empty strong{color:var(--text);font-size:16px}
 .ad-error{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 18px;color:var(--danger)}
 .ad-note{font-size:13px;color:var(--sub)}
 
@@ -121,7 +119,8 @@
 .ad-more{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--sub)}
 .ad-more input{min-height:38px;margin-left:8px;padding:4px 8px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text);color-scheme:var(--scheme)}
 @media(max-width:640px){
-  .ad-bar>.ui-select{flex:1 1 44%;min-width:0}
+  .ad-bar>.ui-select{flex:1 1 44%;min-width:0;padding:0 6px 0 12px}
+  .ad-side-head .ad-bar{gap:0}.ad-side-head .ui-btn{padding-inline:12px}.ad-side-head .ui-btn.text{padding-inline:6px}
   .ad-field :is(input,select,textarea),.ad-more input{font-size:16px}
   .ad-room{padding-bottom:250px}
 }

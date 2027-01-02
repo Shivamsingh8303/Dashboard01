@@ -1704,7 +1704,7 @@ ${motionCss(t)}`}</style>
           {tab === "survey" && <Frame key="survey" src={SURVEY_URL} title="Customer Survey" t={t} />}
           {tab === "scores" && <SummaryPage rows={scoreSummarySorted} sort={{ key: scoreSort.key, down: scoreSort.dir === "desc" }} onSort={({ key, down }) => setScoreSort({ key, dir: down ? "desc" : "asc" })} months={MONTHLY} t={t} />}
           {tab === "board" && <BoardPage top={top10} bottom={bottom10} openCase={openCase} leader={newLeader} leaderSeen={leaderSeen} t={t} />}
-          <DoerCase key={tab} open={doerCase} setOpen={setDoerCase} api={api} />
+          <DoerCase key={`case-${tab}`} open={doerCase} setOpen={setDoerCase} api={api} />
           {tab === "connectors" && isAdmin && <Connectors t={t} Panel={Panel} api={api} onSync={startSync} syncing={!!sync?.running} syncedAt={sync?.running ? "" : sync?.last?.finishedAt} formUrl={FORM_URL} surveyUrl={SURVEY_URL} onFms={() => place.go({ tab: FMS_PAGES[0][0] })} onErp={() => place.go({ tab: "erp" })} />}
           {tab === "erp" && isAdmin && <Erp t={t} Panel={Panel} KpiCard={KpiCard} api={api} exportRef={erpExport} />}
           {tab.startsWith("a-") && isAdmin && <Suspense fallback={<Bones label="Opening the Admin Panel…" />}>

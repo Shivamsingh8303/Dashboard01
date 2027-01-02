@@ -81,14 +81,14 @@ export function Bar({ depts, period = true, children }) {
   const wrong = !view.start || !view.end ? "Choose both dates." : view.start > view.end ? "The From date is after the To date." : view.end > today ? "The To date can't be after today." : "";
   return (
     <div className="lk-fms-bar" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
-      {period && <select className="lk-hover" aria-label="Period" value={view.kind} onChange={(e) => choose(e.target.value)} style={field(t)}>{PERIODS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>}
+      {period && <select className="ui-select" aria-label="Period" value={view.kind} onChange={(e) => choose(e.target.value)}>{PERIODS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>}
       {period && view.kind === "own" && [["From", "start"], ["To", "end"]].map(([label, k]) => (
-        <label key={k} style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, color: t.sub }}>{label}<input type="date" value={view[k]} max={today} onChange={(e) => set({ [k]: e.target.value })} style={field(t)} /></label>
+        <label key={k} style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, color: t.sub }}>{label}<input className="ui-select" type="date" value={view[k]} max={today} onChange={(e) => set({ [k]: e.target.value })} /></label>
       ))}
-      {depts && <select className="lk-hover" aria-label="Department" value={view.dept} onChange={(e) => set({ dept: e.target.value })} style={{ ...field(t), maxWidth: 220 }}><option value="">All departments</option>{depts.map((d) => <option key={d}>{d}</option>)}</select>}
+      {depts && <select className="ui-select" aria-label="Department" value={view.dept} onChange={(e) => set({ dept: e.target.value })}><option value="">All departments</option>{depts.map((d) => <option key={d}>{d}</option>)}</select>}
       {children}
-      <Reading />
       {period && (wrong && view.kind === "own" ? <span role="alert" style={{ fontSize: 12.5, color: t.danger }}>{wrong}</span> : <span style={{ fontSize: 12.5, color: t.sub }}>{day(view.start)} to {day(view.end)}</span>)}
+      <Reading />
     </div>
   );
 }
@@ -206,5 +206,5 @@ export const fmsCss = (t) => `
   @media(hover:hover){.lk-systems .lk-row:hover>td:not(.x){background:${t.hover}!important}.lk-jobs:hover{text-decoration-style:solid}}
   .lk-fms-bar{font-size:14px}.lk-fms-two h4{font-size:16px!important}.lk-fms-two{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
   .lk-fms-two>*{min-width:0}
-  @media(max-width:640px){.lk-fms-bar>*{flex:1 1 140px}.lk-sort{min-height:36px}.lk-open{min-height:36px}}
+  @media(max-width:640px){.lk-fms-bar>*{flex:1 1 140px}.lk-fms-bar>.ui-select{flex-basis:44%;min-width:0;padding:0 6px 0 12px}.lk-sort{min-height:36px}.lk-open{min-height:36px}}
 `;

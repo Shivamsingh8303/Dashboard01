@@ -23,8 +23,8 @@ export default function Doers({ doers, error, onRetry, busy, onSet }) {
       <SearchBox label="Search a doer" value={q} onChange={setQ} />
     </div>
     <DataTable keep label="Doers" rows={list} rowKey="name" start={{ key: "name", down: false }} empty={all.length ? "No doer matches" : "The list is being read from the sheet. Open this page again in a minute."} columns={[
-      { key: "name", label: "Doer", show: (d) => <span className="sc-person"><Avatar name={d.name} /><span className="sc-name"><DoerName name={d.name} link={d.link || undefined} />{!d.days && <small>No work in the sheet yet</small>}</span></span> },
-      { key: "dept", label: "Department", value: (d) => d.dept || null },
+      { key: "name", label: "Doer", show: (d) => <span className="sc-person"><Avatar name={d.name} /><span className="sc-name"><DoerName name={d.name} link={d.link || undefined} /><small className="ui-phone">{d.dept}</small>{!d.days && <small>No work in the sheet yet</small>}</span></span> },
+      { key: "dept", label: "Department", className: "ui-desk", value: (d) => d.dept || null },
       { key: "status", label: "Status", show: (d) => <Chip tone={d.status === "Active" ? "good" : ""}>{d.status}</Chip> },
       { key: "set", label: "Change", fixed: true, show: (d) => { const next = d.status === "Active" ? "Inactive" : "Active"; return <Button disabled={!!busy} onClick={() => onSet(d.name, next)} aria-label={`Make ${d.name} ${next}`}>{busy === d.name ? "Saving…" : `Make ${next}`}</Button>; } },
       { key: "by", label: "Status comes from", value: (d) => d.by || "Google Sheet", show: (d) => (d.by ? `${d.by}, ${new Date(d.at).toLocaleDateString("en-GB")} (sheet: ${d.sheet})` : "Google Sheet") },

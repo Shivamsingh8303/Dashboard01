@@ -105,7 +105,7 @@ export function SidePanel({ title, text, onClose, foot, small, wide, before, chi
 }
 export const ConfirmDialog = ({ title, text, action, bad, busy, onConfirm, onClose }) => <SidePanel small title={title} text={text} onClose={onClose} foot={(close) => <><Button onClick={close} disabled={busy}>Cancel</Button><Button look={bad ? "bad" : "main"} busy={busy} onClick={onConfirm}>{action}</Button></>} />;
 export const SaveBar = ({ changes, onUndo, onSave, busy, action = "Save" }) => (
-  <div className="ui-save"><span role="status">{changes ? `${changes} unsaved ${changes === 1 ? "change" : "changes"}` : "No unsaved changes"}</span><Button look="ghost" disabled={!changes || busy} onClick={onUndo}>Undo changes</Button><Button look="white" disabled={!changes} busy={busy} onClick={onSave}>{action}</Button></div>
+  <div className={`ui-save${changes ? "" : " idle"}`}><span role="status">{changes ? `${changes} unsaved ${changes === 1 ? "change" : "changes"}` : "No unsaved changes"}</span><Button look="ghost" disabled={!changes || busy} onClick={onUndo}>Undo changes</Button><Button look="white" disabled={!changes} busy={busy} onClick={onSave}>{action}</Button></div>
 );
 
 export const Skeleton = ({ cards = 4, label = "Loading…" }) => <div className="ui-skeleton" role="status" aria-label={label}>{Array.from({ length: cards }, (_, i) => <i key={i} />)}<i className="wide" /></div>;

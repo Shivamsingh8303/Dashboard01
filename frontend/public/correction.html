@@ -477,6 +477,9 @@ tbody tr:is(:hover, .sum) { background: var(--hover); }
 .drawer .save-row .btn.plain { background: transparent; color: var(--ui-on-hero); }
 #shade { position: fixed; inset: 0; z-index: 39; background: var(--shade); animation: fade 200ms ease backwards; }
 body.with-drawer { overflow: hidden; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 10px; background: var(--ui-line) padding-box; }
 .nav, .states { scrollbar-width: none; }
 .nav::-webkit-scrollbar, .states::-webkit-scrollbar { display: none; }
 @media (max-width: 860px) {

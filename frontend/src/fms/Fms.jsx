@@ -99,12 +99,12 @@ function Tiles({ data }) {
   const { t, ui, view } = useContext(Fms), all = total(rowsOf(data, "system", { dept: view.dept })), l = all.line, n = (x) => x.toLocaleString("en-IN");
   return (
     <div className="lk-kpis" style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill,minmax(170px,1fr))" }}>
-      <ui.KpiCard t={t} icon={Gauge} label="Score (0 is the best)" value={two(all.score)} note={level(all.score)} />
-      <ui.KpiCard t={t} icon={ListChecks} label="Planned" color="purple" value={n(l[0])} />
+      <ui.KpiCard t={t} icon={Gauge} label="Score (0 is the best)" color="blue" value={two(all.score)} note={level(all.score)} />
+      <ui.KpiCard t={t} icon={ListChecks} label="Planned" value={n(l[0])} />
       <ui.KpiCard t={t} icon={CheckCircle2} label="On time" color="green" value={n(l[1])} />
-      <ui.KpiCard t={t} icon={Clock} label="Late" color="orange" value={n(l[2])} />
-      <ui.KpiCard t={t} icon={Hourglass} label="Pending" color="blue" value={n(l[3])} />
-      <ui.KpiCard t={t} icon={AlarmClock} label="Late now, any week" color="red" value={n(l[4])} />
+      <ui.KpiCard t={t} icon={Clock} label="Late" color={l[2] > 0 ? "red" : undefined} value={n(l[2])} />
+      <ui.KpiCard t={t} icon={Hourglass} label="Pending" color={l[3] > 0 ? "red" : "green"} value={n(l[3])} />
+      <ui.KpiCard t={t} icon={AlarmClock} label="Late now, any week" color={l[4] > 0 ? "red" : "green"} value={n(l[4])} />
     </div>
   );
 }
@@ -207,7 +207,7 @@ function Systems() {
   const { t, ui: { Panel, tone }, view, onOpen } = useContext(Fms), call = usePeriod(), [q, setQ] = useState(""), [state, setState] = useState(""), [cards, setCards] = useState(true), [shown, setShown] = useState(30);
   return <>
     <Bar period={false} depts={deptsOf(call.data)}>
-      <select className="lk-hover" aria-label="Sheet" value={state} onChange={(e) => setState(e.target.value)} style={field(t)}><option value="">All sheets</option>{["Read", "Can't be read", "Not read yet", "No numbers", "No Google Sheet"].map((s) => <option key={s}>{s}</option>)}</select>
+      <select className="ui-select" aria-label="Sheet" value={state} onChange={(e) => setState(e.target.value)}><option value="">All sheets</option>{["Read", "Can't be read", "Not read yet", "No numbers", "No Google Sheet"].map((s) => <option key={s}>{s}</option>)}</select>
       <Find q={q} setQ={setQ} what="system, PC or HOD" />
       <div className="ui-two" role="group" aria-label="View"><IconButton label="Cards" icon={LayoutGrid} aria-pressed={cards} onClick={() => setCards(true)} /><IconButton label="Table" icon={Table2} aria-pressed={!cards} onClick={() => setCards(false)} /></div>
     </Bar>
@@ -290,7 +290,7 @@ function Scores() {
   return <>
     <Bar period={false} depts={deptsOf(info.data)}>
       <Pick label="Score of" value={by} onPick={setBy} options={[["dept", "Departments"], ["system", "Systems"], ["doer", "Doers"]]} />
-      <select className="lk-hover" aria-label="Weeks" value={n} onChange={(e) => setN(Number(e.target.value))} style={field(t)}>{[4, 8, 12].map((x) => <option key={x} value={x}>{x} weeks</option>)}</select>
+      <select className="ui-select" aria-label="Weeks" value={n} onChange={(e) => setN(Number(e.target.value))}>{[4, 8, 12].map((x) => <option key={x} value={x}>{x} weeks</option>)}</select>
       <Find q={q} setQ={setQ} what="name" />
     </Bar>
     <Wait call={info.data ? call : info}>{() => {
@@ -333,7 +333,7 @@ function Weekly() {
   const over = { start: week, end }, dept = useNumbers((r) => ({ ...over, dept: r.dept })), sys = useNumbers((r) => ({ ...over, dept: view.dept, system: r.system })), who = useNumbers((r) => ({ ...over, dept: view.dept, doer: r.doer }));
   const before = { key: "before", label: "Week before", num: true, value: (r) => score(r.prev), show: (r) => <ScoreChip value={score(r.prev)} /> }, cols = (n) => [n[0], badgeCol, before, n[1], ...n.slice(2, 6)];
   return <>
-    <Bar period={false} depts={deptsOf(call.data)}><select className="lk-hover" aria-label="Week" value={week} onChange={(e) => setWeek(e.target.value)} style={field(t)}>{Array.from({ length: 12 }, (_, i) => shift(first, -7 * (i + 1))).map((w) => <option key={w} value={w}>{day(w)} to {day(shift(w, 6))}</option>)}</select></Bar>
+    <Bar period={false} depts={deptsOf(call.data)}><select className="ui-select" aria-label="Week" value={week} onChange={(e) => setWeek(e.target.value)}>{Array.from({ length: 12 }, (_, i) => shift(first, -7 * (i + 1))).map((w) => <option key={w} value={w}>{day(w)} to {day(shift(w, 6))}</option>)}</select></Bar>
     <Wait call={call}>{(data) => {
       const rows = (by) => rowsOf(data, by, { dept: view.dept }).filter((r) => r.line[0]).sort(lowest), depts = rows("dept"), all = total(rows("system")), l = all.line, doers = rows("doer").filter((r) => r.doer && r.line[0] >= MIN_JOBS);
       return <>
@@ -365,7 +365,7 @@ function Reminders() {
   const line = (j) => `• ${j.system}: ${j.stage} (Plan ${day(j.planned)}, ${plural(j.days, "day")} late)`;
   return <>
     <Bar period={false} depts={late.data?.depts || []}>
-      <label style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, color: t.sub }}>Tell the HOD after<select value={days} onChange={(e) => setDays(Number(e.target.value))} style={field(t)}>{[1, 2, 3, 5, 7, 15, 30].map((n) => <option key={n} value={n}>{plural(n, "day")}</option>)}</select></label>
+      <label style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, color: t.sub }}>Tell the HOD after<select className="ui-select" value={days} onChange={(e) => setDays(Number(e.target.value))}>{[1, 2, 3, 5, 7, 15, 30].map((n) => <option key={n} value={n}>{plural(n, "day")}</option>)}</select></label>
       <Find q={q} setQ={setQ} what="name" />
       <button className="lk-hover" onClick={() => { setSaid(""); setWords(words ? null : { ...people.data?.wording }); }} disabled={!people.data} aria-expanded={!!words} style={button(t, !!words)}>Message wording</button>
     </Bar>
