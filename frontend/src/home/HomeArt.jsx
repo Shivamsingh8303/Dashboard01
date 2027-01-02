@@ -4,8 +4,8 @@ const dots = (x, y, d, r) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) =
 const url = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${body}</svg>`)}")`;
 const motif = (x, y) => petals(x, y, 20, "#ffffff") + dots(x, y, 9.5, 3) + `<circle cx='${x}' cy='${y}' r='2.6' fill='#f9c89b'/>`;
 const PRINT = url(88, 88, motif(22, 22) + motif(66, 66) + [[66, 22], [22, 66]].map(([x, y]) => `<circle cx='${x}' cy='${y}' r='2.4' fill='#ffffff'/>`).join(""));
-const SMALL = url(56, 56, petals(28, 28, 15, "#ffffff") + `<circle cx='28' cy='28' r='2.4' fill='#f9c89b'/><circle cx='0' cy='0' r='2.2' fill='#fff'/><circle cx='56' cy='0' r='2.2' fill='#fff'/><circle cx='0' cy='56' r='2.2' fill='#fff'/><circle cx='56' cy='56' r='2.2' fill='#fff'/>`);
-const ZIGZAG = url(22, 26, "<path d='M2 23 11 5l9 18z' fill='#fff'/><circle cx='11' cy='17.5' r='2.3' fill='#083935'/>");
+export const SMALL = url(56, 56, petals(28, 28, 15, "#ffffff") + `<circle cx='28' cy='28' r='2.4' fill='#f9c89b'/><circle cx='0' cy='0' r='2.2' fill='#fff'/><circle cx='56' cy='0' r='2.2' fill='#fff'/><circle cx='0' cy='56' r='2.2' fill='#fff'/><circle cx='56' cy='56' r='2.2' fill='#fff'/>`);
+export const ZIGZAG = url(22, 26, "<path d='M2 23 11 5l9 18z' fill='#fff'/><circle cx='11' cy='17.5' r='2.3' fill='#083935'/>");
 const weave = (a) => url(6, 6, `<path d='M0 1.5h3M3 4.5h3M1.5 3v3M4.5 0v3' stroke='${a}' stroke-width='.9'/>`);
 // One wave is 200 high and repeats, so moving it by 200 shows no seam.
 const WAVE = url(90, 200, "<path d='M0 0H42C78 34 78 66 42 100S6 166 42 200H0z' fill='#0b4f4a'/>");
