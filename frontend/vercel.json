@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/automation-api/:path*", "destination": "https://bsm-automation-bot-mfgd.onrender.com/api/:path*" }
+  ]
+}
