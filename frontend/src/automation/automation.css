@@ -701,7 +701,7 @@ input.search:not([type=checkbox], [type=radio]), .filters select { border-color:
 .bot-login { display: grid; gap: 14px; width: min(100%, 400px); margin: 24px auto; padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--white); }
 @media (max-width: 860px) {
   input:not([type=checkbox], [type=radio]), select, textarea { font-size: 16px; }
-  .btn, .icon-btn, .choice button { min-height: 42px; }
+  .btn, .icon-btn, .choice button { min-height: 44px; }
   .icon-btn { min-width: 42px; }
   .bot-account span { display: none; }
   .chats, .builder { min-height: 380px; }

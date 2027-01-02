@@ -27,24 +27,23 @@
   --page: var(--ui-page); --surface: var(--ui-card); --sunken: var(--ui-soft); --text: var(--ui-text); --muted: var(--ui-second); --heading: var(--ui-text);
   --line: var(--ui-line); --field-line: var(--ui-muted); --focus: var(--ui-accent); --hover: var(--ui-soft); --button: var(--ui-button); --button-text: var(--ui-on-button);
   --link: var(--ui-accent); --gold: var(--ui-accent); --error: var(--ui-bad); --error-bg: color-mix(in srgb, var(--ui-bad) 12%, var(--ui-card)); --shade: rgb(0 0 0 / .5); --lift: 0 8px 22px -12px rgb(0 0 0 / .35);
-  --deep: 80%; --pale: 14%;
-  --blue: var(--ui-hue-score); --violet: var(--ui-hue-fms); --teal: var(--ui-hue-home); --grey: var(--ui-hue-users); --orange: var(--ui-hue-correction);
+  --blue: var(--ui-hue-score); --violet: var(--ui-hue-fms); --teal: var(--ui-hue-home); --orange: var(--ui-hue-correction);
+  /* A status has the same light colour in both themes, like the score chips. */
   --pending-bg: var(--ui-chip-warn); --pending: var(--ui-chip-warn-text);
-  --running-bg: color-mix(in srgb, var(--blue) var(--pale), var(--ui-card)); --running: color-mix(in srgb, var(--blue) var(--deep), var(--ui-text));
+  --running-bg: color-mix(in srgb, var(--blue) 14%, white); --running: color-mix(in srgb, var(--blue) 80%, black);
   --done-bg: var(--ui-chip-good); --done: var(--ui-chip-good-text);
-  --hold-bg: color-mix(in srgb, var(--violet) var(--pale), var(--ui-card)); --hold: color-mix(in srgb, var(--violet) var(--deep), var(--ui-text));
-  --canceled-bg: color-mix(in srgb, var(--grey) var(--pale), var(--ui-card)); --canceled: color-mix(in srgb, var(--grey) var(--deep), var(--ui-text));
-  --shifted-bg: color-mix(in srgb, var(--teal) var(--pale), var(--ui-card)); --shifted: color-mix(in srgb, var(--teal) var(--deep), var(--ui-text));
+  --hold-bg: color-mix(in srgb, var(--violet) 14%, white); --hold: color-mix(in srgb, var(--violet) 80%, black);
+  --canceled-bg: var(--ui-soft); --canceled: var(--ui-second);
+  --shifted-bg: color-mix(in srgb, var(--teal) 14%, white); --shifted: color-mix(in srgb, var(--teal) 80%, black);
   --alert-bg: var(--ui-chip-poor); --alert: var(--ui-chip-poor-text);
-  --high-bg: color-mix(in srgb, var(--orange) var(--pale), var(--ui-card)); --high: color-mix(in srgb, var(--orange) var(--deep), var(--ui-text));
+  --high-bg: color-mix(in srgb, var(--orange) 14%, white); --high: color-mix(in srgb, var(--orange) 80%, black);
   --medium-bg: var(--ui-chip-warn); --medium: var(--ui-chip-warn-text);
   --low-bg: var(--canceled-bg); --low: var(--canceled);
-  --edge-pending: var(--ui-late); --edge-done: var(--ui-ontime); --edge-alert: var(--ui-bad);
+  --edge-pending: var(--ui-late); --edge-done: var(--ui-ontime); --edge-alert: var(--ui-bad); --edge-running: var(--blue); --edge-hold: var(--violet); --edge-shifted: var(--teal); --edge-canceled: var(--ui-muted);
   --chart-done: var(--ui-ontime); --chart-open: var(--ui-late); --chart-other: var(--ui-muted);
   --sans: Inter, "Segoe UI", Roboto, Arial, sans-serif; --serif: var(--sans);
   --ease: cubic-bezier(.2, .7, .2, 1);
 }
-:root[data-theme="dark"] { --deep: 30%; --pale: 38%; }
 
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
