@@ -20,7 +20,7 @@ import { fmtDate } from "../kpi.js";
 const PAGES = {
   dept: "Department Score", deptTop: "Dept Highest Scorer", deptLow: "Dept Lowest Scorer", emp: "Employee Performance",
   monthly: "Monthly Analytics", yearly: "Yearly Analytics", scores: "Score Summary", board: "Leaderboard",
-  form: "Employee Form", survey: "Customer Survey", emails: "Employee Emails", admin: "User Management",
+  form: "Employee Form", survey: "Customer Survey", admin: "User Management",
 };
 
 export function createLimiter(max, windowMs = 60_000) {

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import EmployeeEmails from "./EmployeeEmails";
+import PageBanner from "./PageBanner";
 import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment, Suspense, createContext, lazy, useContext } from "react";
 import DepartmentSystems, { allSystems, forgetSystems, loadSystems } from "./DepartmentSystems";
@@ -35,7 +35,7 @@ import {
   CheckCircle2, Clock, Award, TrendingUp, TrendingDown, Filter, X,
   Building2, CalendarDays, CalendarRange, Trophy, Sparkles,
   ChevronUp, ChevronDown, ArrowUpDown, ChevronLeft, ChevronRight,
-  Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
+  Lock, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Check, RotateCcw, History, PanelLeftClose, PanelLeftOpen, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, Layers, Wrench,
   Gauge, Workflow, LayoutDashboard, Home as HomeIcon, UserPlus, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug, Factory, CircleHelp, Bot, Megaphone, RadioTower,
 } from "lucide-react";
@@ -196,7 +196,7 @@ const HUES = {
 };
 const NAV_HUES = {
   home: "blue", score: "blue", emp: "indigo", doers: "green", dept: "sky", deptTop: "green", deptLow: "red", monthly: "violet", yearly: "pink", scores: "orange", board: "amber",
-  bot: "green", fms: "violet", systems: "teal", form: "indigo", survey: "green", correction: "orange", erp: "sky", emails: "red", "a-home": "blue", "a-users": "indigo", "a-roles": "violet", "a-systems": "teal", "a-activity": "orange", connectors: "pink",
+  bot: "green", fms: "violet", systems: "teal", form: "indigo", survey: "green", correction: "orange", erp: "sky", "a-home": "blue", "a-users": "indigo", "a-roles": "violet", "a-systems": "teal", "a-activity": "orange", connectors: "pink",
 };
 const BOT_LOOK = { // Marketing Automation Bot: icon and colour of each part
   "bot-home": [LayoutDashboard, "blue"], "bot-marketing": [Megaphone, "orange"], "bot-channels": [RadioTower, "green"], "bot-crm": [Contact, "violet"],
@@ -853,7 +853,7 @@ export default function App() {
     })();
   }, [user?.username]);
 
-  // 👇 NEW: unique employee list (name + dept + status) for the Employee Emails page
+  // 👇 NEW: unique employee list (name + dept + status) for Home
   const allEmployees = useMemo(() => {
     const map = {};
     rows.forEach((r) => { map[r.name] = { name: r.name, dept: r.dept, active: r.active }; });
@@ -1367,13 +1367,12 @@ export default function App() {
       { id: "a-roles", label: "Roles & Permissions", icon: ShieldCheck, admin: true },
       { id: "a-systems", label: "Systems Master", icon: Layers, admin: true },
       { id: "a-activity", label: "Activity Log", icon: History, admin: true },
-      { id: "emails", label: "Employee Emails", icon: Mail, admin: true },
       { id: "erp", label: "ERP Production", icon: Factory, admin: true },
       { id: "connectors", label: "Connectors", icon: Plug, admin: true },
     ] : []),
   ];
   // Only the pages this person may open. The server refuses the rest too.
-  const NAV = ALL_PAGES.filter((n) => mayGroup[n.group] ?? true), allowed = NAV.some((n) => n.id === tab);
+  const NAV = ALL_PAGES.filter((n) => mayGroup[n.group] ?? true), page = NAV.find((n) => n.id === tab), allowed = !!page;
 
   // ---- Home ----
   const toPage = (id, before) => ({ href: addressOf({ tab: id, type: "", work: null }), open: () => { before?.(); place.go({ tab: id }); window.scrollTo(0, 0); } });
@@ -1384,7 +1383,7 @@ export default function App() {
     ["emp", "Score", "Department and employee scores", "Performance", "score", Gauge, "employee performance leaderboard monthly yearly department summary"], [FMS_PAGES[0][0], "FMS", "Track each work flow", "Performance", "fms", Workflow, "flow stages late jobs"],
     ["systems", "All Systems", "Every system in one list", "Work", "systems", Layers, "checklist pms"], ["form", "Employee Form", "Rate skills and add feedback", "Work", "form", FileText], ["survey", "Customer Survey", "Record customer feedback", "Work", "survey", FileSpreadsheet],
     ["correction", "Correction", "Add or see system requests", "Work", "correction", Wrench], [BOT_PARTS[0].id, "Marketing Automation Bot", "Open the marketing bot", "Work", "bot", Bot, "whatsapp crm campaigns"],
-    ["erp", "ERP Production", "Production data from ERP", "Admin", "erp", Factory], ["emails", "Employee Emails", "Add missing email addresses", "Admin", "emails", Mail], ["a-users", "User Management", "Add users and set access", "Admin", "slate", UserPlus, "admin panel roles permissions"], ["connectors", "Connectors", "Manage connected apps", "Admin", "connectors", Plug],
+    ["erp", "ERP Production", "Production data from ERP", "Admin", "erp", Factory], ["a-users", "User Management", "Add users and set access", "Admin", "slate", UserPlus, "admin panel roles permissions"], ["connectors", "Connectors", "Manage connected apps", "Admin", "connectors", Plug],
   ].filter(([id]) => NAV.some((n) => n.id === id)).map(([id, label, text, group, hue, icon, words]) => ({ id, label, text, group, icon, words, wide: id === "emp", colour: HUES[NAV_HUES[hue] || hue][dark ? 1 : 0], ...(id === "correction" ? { open: openCorrection } : toPage(id)) }));
 
   if (mustChoose) return <ChangePassword t={TOKENS.light} name={mustChoose.fullName || mustChoose.username} onCancel={() => setMustChoose(null)} onSave={async (current, next) => {
@@ -1575,8 +1574,6 @@ export default function App() {
           .lk-search input{font-size:16px!important}
           .lk-search kbd{display:none!important}
           .lk-titlebar{padding:14px 12px 6px!important;gap:12px!important;align-items:flex-start!important}
-          .lk-title-copy{width:100%}
-          .lk-title-copy p{line-height:1.45}
           .lk-filters{width:100%!important;display:grid!important;grid-template-columns:1fr!important;gap:8px!important}
           .lk-filters > *{width:100%!important;min-width:0!important;max-width:none!important}
           .lk-filters > span{justify-content:flex-start!important}
@@ -2022,20 +2019,9 @@ ${motionCss(t)}`}</style>
           position: "sticky", top: 0, zIndex: 30,
           background: dark ? "rgba(27,28,31,.92)" : "rgba(245,246,248,.92)", backdropFilter: "blur(8px)"
         }}>
-          <div className="lk-title-copy" style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            {!place.atHome && <button className="lk-hover lk-back" onClick={place.back} title="Back to the page before" style={{
-              display: "inline-flex", alignItems: "center", gap: 5, flexShrink: 0, minHeight: 40, padding: "8px 14px 8px 10px", borderRadius: 22,
-              border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 13, fontWeight: 600, fontFamily: "inherit", cursor: "pointer"
-            }}><ChevronLeft size={17} /> Back</button>}
-            <div style={{ minWidth: 0 }}>
-            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.6px", color: t.text }}>
-              {isFms && "FMS · "}{isBot && "Bot · "}{(NAV.find((n) => n.id === tab) || { label: "No access" }).label}
-            </h1>
-            <p style={{ margin: "4px 0 0", fontSize: 13, color: t.sub }}>
-              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {tab.startsWith("a-") ? "people, roles and systems of this dashboard" : isBot ? "WhatsApp, chats and campaigns from BSM Automation" : tab === "doers" ? "who is Active and who is Inactive" : tab === "connectors" ? "what the dashboard is connected to" : tab === "erp" ? "daily production and lot inward from the ERP" : isFms ? "every number comes from the FMS sheets, 0 is the best score" : !mayGroup.score ? "the systems that are ON for you" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
-            </p>
-            </div>
-          </div>
+          <PageBanner key={tab} icon={page?.icon} colour={HUES[page?.hue || NAV_HUES[tab]]?.[0]} onBack={place.atHome ? null : place.back}
+            title={`${isFms ? "FMS · " : isBot ? "Bot · " : ""}${page?.label || "No access"}`}
+            text={tab.startsWith("a-") ? "People, roles and systems of this dashboard" : isBot ? "WhatsApp, chats and campaigns from BSM Automation" : tab === "doers" ? "Who is Active and who is Inactive" : tab === "connectors" ? "What the dashboard is connected to" : tab === "erp" ? "Daily production and lot inward from the ERP" : isFms ? "Every number comes from the FMS sheets, 0 is the best score" : !mayGroup.score ? "The systems that are ON for you" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`} />
           {/* the filters and the score cards say nothing about the systems */}
           {withScores && <div className={`lk-filters${filtersOpen ? " open" : ""}`} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
             <button className="lk-filter-toggle" tabIndex={window.matchMedia("(max-width:640px),(max-width:950px) and (max-height:500px)").matches ? 0 : -1} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: t.sub, fontWeight: 500, fontFamily: "inherit" }}>
@@ -2674,7 +2660,6 @@ ${motionCss(t)}`}</style>
             </div>
           )}
           <DoerCase open={tab === "board" || tab === "home" ? doerCase : null} setOpen={setDoerCase} api={api} t={t} tone={(v) => ({ background: scoreBg(v), color: scoreColor(v) })} />
-          {tab === "emails" && isAdmin && <EmployeeEmails t={t} employees={allEmployees} api={api} />}
           {tab === "connectors" && isAdmin && <Connectors t={t} Panel={Panel} api={api} onSync={startSync} syncing={!!sync?.running} syncedAt={sync?.running ? "" : sync?.last?.finishedAt} formUrl={FORM_URL} surveyUrl={SURVEY_URL} onFms={() => place.go({ tab: FMS_PAGES[0][0] })} onErp={() => place.go({ tab: "erp" })} />}
           {tab === "erp" && isAdmin && <Erp t={t} Panel={Panel} KpiCard={KpiCard} api={api} exportRef={erpExport} />}
           {tab.startsWith("a-") && isAdmin && <Suspense fallback={<Bones label="Opening the Admin Panel…" />}>

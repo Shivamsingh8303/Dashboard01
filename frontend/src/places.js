@@ -6,9 +6,10 @@ import { mayLeave } from "./automation/parts.js";
 const HOME = { tab: "home", type: "", work: null }; // type: the kind of system, or the place inside a page; work: the system that is open in All Systems
 const PATHS = {
   home: "", emp: "employee-performance", dept: "department-score", deptTop: "highest-scorer", deptLow: "lowest-scorer", scores: "score-summary", board: "leaderboard", form: "employee-form", survey: "customer-survey",
-  "a-home": "admin", "a-users": "admin/users", "a-roles": "admin/roles", "a-systems": "admin/systems", "a-activity": "admin/activity", emails: "admin/emails", erp: "admin/erp", connectors: "admin/connectors",
+  "a-home": "admin", "a-users": "admin/users", "a-roles": "admin/roles", "a-systems": "admin/systems", "a-activity": "admin/activity", erp: "admin/erp", connectors: "admin/connectors",
 };
 const TABS = Object.fromEntries(Object.entries(PATHS).map(([tab, path]) => [path, tab]));
+TABS["admin/emails"] = "home"; // a page that was removed: old links open Home
 const sheetOf = (url) => /\/spreadsheets\/d\/([\w-]+)/.exec(url || "")?.[1];
 const same = (a, b) => a.tab === b.tab && a.type === b.type && a.work?.fileUrl === b.work?.fileUrl;
 
