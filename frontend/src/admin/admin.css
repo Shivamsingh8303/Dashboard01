@@ -17,8 +17,8 @@ html.ad-still{overflow:hidden}
 .ad-error{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 18px;color:var(--danger)}
 .ad-note{font-size:13px;color:var(--sub)}
 
-.ad-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 15px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-size:13.5px;font-weight:600;cursor:pointer;transition:background var(--lk-fast) ease,border-color var(--lk-fast) ease,transform var(--lk-fast) ease,opacity var(--lk-fast) ease}
-.ad-btn.main{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.ad-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 18px;border:1px solid var(--border);border-radius:24px;background:var(--card);color:var(--text);font-size:13.5px;font-weight:600;cursor:pointer;transition:background var(--lk-fast) ease,border-color var(--lk-fast) ease,transform var(--lk-fast) ease,opacity var(--lk-fast) ease}
+.ad-btn.main{background:var(--button);border-color:var(--button);color:var(--on-button)}
 .ad-btn.bad{color:var(--danger)}
 .ad-btn.bad.full{background:var(--danger);border-color:var(--danger);color:var(--on-primary)}
 .ad-btn.text{border-color:transparent;background:transparent;color:var(--primary)}

@@ -21,7 +21,7 @@ export default function Doers({ t, Panel, isAdmin, onLogin, doers, error, onRetr
     <Panel t={t} title="Doers List">
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, fontSize: 13.5, color: t.sub }}>
         <span>Only an Admin can see this list and make a doer Active or Inactive.</span>
-        <button onClick={onLogin} style={{ ...box, display: "inline-flex", alignItems: "center", gap: 7, border: "none", background: t.primary, color: t.onPrimary, fontWeight: 600 }}><Lock size={15} /> Login as Admin</button>
+        <button onClick={onLogin} style={{ ...box, display: "inline-flex", alignItems: "center", gap: 7, border: "none", background: t.button, color: t.onButton, fontWeight: 600 }}><Lock size={15} /> Login as Admin</button>
       </div>
     </Panel>
   );
@@ -31,7 +31,7 @@ export default function Doers({ t, Panel, isAdmin, onLogin, doers, error, onRetr
         <div role="group" aria-label="Status" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {[...GROUPS, ...(count("No status") ? ["No status"] : [])].map((g) => (
             <button key={g} className="lk-hover" aria-pressed={group === g} onClick={() => setGroup(g)}
-              style={{ ...box, ...(group === g && { background: t.primary, border: `1px solid ${t.primary}`, color: t.onPrimary, fontWeight: 600 }) }}>{g} ({count(g)})</button>
+              style={{ ...box, ...(group === g && { background: t.button, border: `1px solid ${t.button}`, color: t.onButton, fontWeight: 600 }) }}>{g} ({count(g)})</button>
           ))}
         </div>
         <select aria-label="Department" value={dept} onChange={(e) => setDept(e.target.value)} style={box}>

@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import PageBanner from "./PageBanner";
+import { PageHeader } from "./ui/kit";
+import { PAGE_COLOURS, applyTheme, saveTheme, savedDark, themeOf } from "./ui/tokens";
 import { DoerName, setDoerLinks } from "./doerLinks";
 import { Fragment, Suspense, createContext, lazy, useContext } from "react";
 import DepartmentSystems, { allSystems, forgetSystems, loadSystems } from "./DepartmentSystems";
@@ -105,25 +106,6 @@ async function api(action, payload = {}, token = loginToken) {
   }
 }
 
-/* ----------------------------------------------------------------
-   THEME TOKENS (Google Looker Studio palette)
------------------------------------------------------------------ */
-const TOKENS = {
-  light: {
-    bg: "#F5F6F8", card: "#FFFFFF", border: "#DADCE0", primary: "#1A73E8", onPrimary: "#FFFFFF",
-    success: "#137333", warning: "#FBBC04", danger: "#C5221F", text: "#202124",
-    warnText: "#8F4E00", // amber for words and numbers; `warning` is for shapes only
-    sub: "#5F6368", hover: "#F1F3F4", track: "#E8EAED",
-    header: "#5F6368", // same as sub in light mode
-  },
-  dark: {
-    bg: "#1B1C1F", card: "#26282C", border: "#3C4043", primary: "#8AB4F8", onPrimary: "#202124",
-    success: "#81C995", warning: "#FDD663", danger: "#F28B82", text: "#E8EAED", warnText: "#FDD663",
-    sub: "#9AA0A6", hover: "#303134", track: "#3C4043",
-    header: "#D4AF37", // gold in dark mode
-  },
-};
-
 const DEPARTMENTS = [
   "MDO", "PRODUCTION", "MAINTENANCE", "MARKET & SALES", "QC", "ADMIN", "MIS",
   "HR", "QA", "ENERGY SAVING", "ACCOUNT", "EXCISE", "CONSULTANT",
@@ -188,21 +170,12 @@ const FMS_ICONS = [LayoutDashboard, Layers, ListTree, UserSearch, Gauge, Triangl
 /* ----------------------------------------------------------------
    SMALL UI PRIMITIVES
 ----------------------------------------------------------------- */
-// Menu icon colours: [light theme, dark theme]. Each page keeps its colour in both themes.
-const HUES = {
-  blue: ["#1A73E8", "#8AB4F8"], indigo: ["#4F46E5", "#A5B4FC"], violet: ["#7C3AED", "#C4B5FD"], pink: ["#C2267E", "#F9A8D4"],
-  red: ["#D32F2F", "#F28B82"], orange: ["#C2510C", "#FDBA74"], amber: ["#A16207", "#FDD663"], green: ["#15803D", "#81C995"],
-  teal: ["#0F766E", "#5EEAD4"], sky: ["#0369A1", "#7DD3FC"], slate: ["#475569", "#CBD5E1"],
+// The colour of each page's icon in the menu. A page inside a group has the colour of the group.
+const colourOf = (n) => PAGE_COLOURS[n.group || n.id];
+const BOT_LOOK = { // Marketing Automation Bot: the icon of each part
+  "bot-home": LayoutDashboard, "bot-marketing": Megaphone, "bot-channels": RadioTower, "bot-crm": Contact,
+  "bot-chatbots": Bot, "bot-flows": Workflow, "bot-workspace": Settings,
 };
-const NAV_HUES = {
-  home: "blue", score: "blue", emp: "indigo", doers: "green", dept: "sky", deptTop: "green", deptLow: "red", monthly: "violet", yearly: "pink", scores: "orange", board: "amber",
-  bot: "green", fms: "violet", systems: "teal", form: "indigo", survey: "green", correction: "orange", erp: "sky", "a-home": "blue", "a-users": "indigo", "a-roles": "violet", "a-systems": "teal", "a-activity": "orange", connectors: "pink",
-};
-const BOT_LOOK = { // Marketing Automation Bot: icon and colour of each part
-  "bot-home": [LayoutDashboard, "blue"], "bot-marketing": [Megaphone, "orange"], "bot-channels": [RadioTower, "green"], "bot-crm": [Contact, "violet"],
-  "bot-chatbots": [Bot, "teal"], "bot-flows": [Workflow, "pink"], "bot-workspace": [Settings, "slate"],
-};
-const FMS_HUES = ["blue", "teal", "indigo", "sky", "orange", "red", "amber", "green", "pink", "violet", "green"];
 
 // Overview card colours: [light theme, dark theme]. The Average Score card takes the colour of its band instead.
 const CARD_COLORS = {
@@ -217,7 +190,7 @@ const leanCard = (e) => {
   el.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - 0.5) * 14}deg`);
 };
 function KpiCard({ t, icon: Icon, label, value, valueColor, ragLabel, color }) {
-  const tone = color ? CARD_COLORS[color][t === TOKENS.dark ? 1 : 0] : valueColor || t.primary;
+  const tone = color ? CARD_COLORS[color][t.dark ? 1 : 0] : valueColor || t.primary;
   return (
     <div className="lk-kpi-card" onPointerMove={leanCard} style={{
       "--tone": tone, "--glow": `${tone}40`,
@@ -596,7 +569,7 @@ function LoginLabel({ t, id, children }) {
 }
 
 function LoginPage({ onLogin, onChoose, note }) {
-  const t = TOKENS.light;
+  const t = themeOf(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(note || "");
   const card = useRef(null), pwBox = useRef(null);
@@ -729,7 +702,7 @@ ${motionCss(t)}`}</style>
 
         <button onClick={doLogin} disabled={busy} style={{
           width: "100%", marginTop: 10, padding: "13px",
-          border: "none", borderRadius: 10, background: t.primary, color: t.onPrimary, fontSize: 14.5,
+          border: "none", borderRadius: 10, background: t.button, color: t.onButton, fontSize: 14.5,
           fontWeight: 600, cursor: busy ? "wait" : "pointer", display: "flex", justifyContent: "center",
           alignItems: "center", gap: 9
         }}>
@@ -798,8 +771,9 @@ export default function App() {
     }
     meta.content = "width=device-width, initial-scale=1, viewport-fit=cover";
   }, []);
-  const [dark, setDark] = useState(false);
-  const t = dark ? TOKENS.dark : TOKENS.light;
+  const [dark, setDark] = useState(savedDark);
+  const turnTheme = (e) => switchTheme(e.currentTarget, () => { setDark(!dark); applyTheme(!dark); saveTheme(!dark); });
+  const t = themeOf(dark);
   setRagTheme(dark);
   const place = usePlace(), { tab, work } = place; // work: the open system
   const [correction, setCorrection] = useState(false);
@@ -950,7 +924,7 @@ export default function App() {
   const [fDept, setFDept] = useState([]);
   const [openDept, setOpenDept] = useState(null); // Department Score: row showing its rolled-out systems
   const [openDoer, setOpenDoer] = useState(null); // Employee Performance: row showing the work sheet by sheet
-  const [groupsOpen, setGroupsOpen] = useState({ score: true, fms: tab.startsWith("fms-"), bot: tab.startsWith("bot-") }); // side menu: the pages under "Score" and "FMS"
+  const [groupsOpen, setGroupsOpen] = useState({ score: true, fms: tab.startsWith("fms-"), bot: tab.startsWith("bot-"), users: tab.startsWith("a-") }); // side menu: which groups are unfolded
   const [fmsQuestion, setFmsQuestion] = useState(null); // asked on the Ask FMS page, answered in the chat
   const [filtersOpen, setFiltersOpen] = useState(false); // phones only: the filters wait behind one button
   const [allSystemsOpen, setAllSystemsOpen] = useState(false); // Department Score: every department's systems together
@@ -1355,18 +1329,18 @@ export default function App() {
     { id: "yearly", label: "Yearly Analytics", icon: CalendarRange, group: "score" },
     { id: "scores", label: "Score Summary", icon: Award, group: "score" },
     { id: "board", label: "Leaderboard", icon: Trophy, group: "score" },
-    ...FMS_PAGES.map(([id, label], i) => ({ id, label, icon: FMS_ICONS[i], hue: FMS_HUES[i], group: "fms" })),
+    ...FMS_PAGES.map(([id, label], i) => ({ id, label, icon: FMS_ICONS[i], group: "fms" })),
     { id: "systems", label: "All Systems", icon: Layers },
     { id: "form", label: "Employee Form", icon: FileText, form: true, href: "https://script.google.com/a/macros/bhaskarsilkmills.in/s/AKfycbxnMo8AIgEizuCRtoH4bQdza-nFcepsfgn7ayu-u7tdC1ozbwyr6O7oZW9iNz5ZQBxk/exec" },
     { id: "survey", label: "Customer Survey", icon: FileSpreadsheet, form: true },
     { id: "correction", label: "Correction", icon: Wrench, form: true },
-    ...BOT_PARTS.map(({ id, label }) => ({ id, label, icon: BOT_LOOK[id][0], hue: BOT_LOOK[id][1], group: "bot" })),
+    ...BOT_PARTS.map(({ id, label }) => ({ id, label, icon: BOT_LOOK[id], group: "bot" })),
     ...(isAdmin ? [
-      { id: "a-home", label: "Overview", icon: LayoutDashboard, admin: true },
-      { id: "a-users", label: "Users", icon: Users, admin: true },
-      { id: "a-roles", label: "Roles & Permissions", icon: ShieldCheck, admin: true },
-      { id: "a-systems", label: "Systems Master", icon: Layers, admin: true },
-      { id: "a-activity", label: "Activity Log", icon: History, admin: true },
+      { id: "a-home", label: "Overview", icon: LayoutDashboard, group: "users" },
+      { id: "a-users", label: "Users", icon: Users, group: "users" },
+      { id: "a-roles", label: "Roles & Permissions", icon: ShieldCheck, group: "users" },
+      { id: "a-systems", label: "Systems Master", icon: Layers, group: "users" },
+      { id: "a-activity", label: "Activity Log", icon: History, group: "users" },
       { id: "erp", label: "ERP Production", icon: Factory, admin: true },
       { id: "connectors", label: "Connectors", icon: Plug, admin: true },
     ] : []),
@@ -1384,9 +1358,9 @@ export default function App() {
     ["systems", "All Systems", "Every system in one list", "Work", "systems", Layers, "checklist pms"], ["form", "Employee Form", "Rate skills and add feedback", "Work", "form", FileText], ["survey", "Customer Survey", "Record customer feedback", "Work", "survey", FileSpreadsheet],
     ["correction", "Correction", "Add or see system requests", "Work", "correction", Wrench], [BOT_PARTS[0].id, "Marketing Automation Bot", "Open the marketing bot", "Work", "bot", Bot, "whatsapp crm campaigns"],
     ["erp", "ERP Production", "Production data from ERP", "Admin", "erp", Factory], ["a-users", "User Management", "Add users and set access", "Admin", "slate", UserPlus, "admin panel roles permissions"], ["connectors", "Connectors", "Manage connected apps", "Admin", "connectors", Plug],
-  ].filter(([id]) => NAV.some((n) => n.id === id)).map(([id, label, text, group, hue, icon, words]) => ({ id, label, text, group, icon, words, wide: id === "emp", colour: HUES[NAV_HUES[hue] || hue][dark ? 1 : 0], ...(id === "correction" ? { open: openCorrection } : toPage(id)) }));
+  ].filter(([id]) => NAV.some((n) => n.id === id)).map(([id, label, text, group, hue, icon, words]) => ({ id, label, text, group, icon, words, wide: id === "emp", colour: PAGE_COLOURS[hue === "slate" ? "users" : hue], ...(id === "correction" ? { open: openCorrection } : toPage(id)) }));
 
-  if (mustChoose) return <ChangePassword t={TOKENS.light} name={mustChoose.fullName || mustChoose.username} onCancel={() => setMustChoose(null)} onSave={async (current, next) => {
+  if (mustChoose) return <ChangePassword t={themeOf(false)} name={mustChoose.fullName || mustChoose.username} onCancel={() => setMustChoose(null)} onSave={async (current, next) => {
     const r = await api("changePassword", { current, next }, mustChoose.token);
     return r.ok ? logIn(mustChoose, mustChoose.remember) : r;
   }} />;
@@ -1462,9 +1436,7 @@ export default function App() {
     <DataStamp.Provider value={rows}><TableSort.Provider value={{ t, sort, setSort }}>
     <div className={mini ? "lk-mini" : undefined} style={{
       minHeight: "100vh", width: "100%", maxWidth: "100vw", overflowX: "hidden",
-      background: dark
-        ? "radial-gradient(1200px 700px at 80% -5%, rgba(138,180,248,.06), transparent 60%), " + t.bg
-        : "radial-gradient(1200px 700px at 80% -5%, rgba(26,115,232,.05), transparent 60%), " + t.bg,
+      background: t.bg,
       color: t.text,
       fontFamily: "'Inter','Google Sans','Segoe UI',Roboto,system-ui,sans-serif",
       transition: "background .35s cubic-bezier(.4,0,.2,1)", WebkitFontSmoothing: "antialiased"
@@ -1494,7 +1466,7 @@ export default function App() {
         @media(max-width:860px){.lk-scroll{max-height:68dvh}}
         .lk-scroll .lk-scroll{max-height:none;overflow-y:visible}
         /* Darker table headers (all tables) */
-        .lk-scroll thead th,.lk-score-table thead th{background:${dark ? "#44474C" : "#3C4043"}!important;color:${dark ? "#D4AF37" : "#FFFFFF"}!important;font-weight:700!important;border-bottom:none!important}
+        .lk-scroll thead th,.lk-score-table thead th{background:var(--ui-hero)!important;color:var(--ui-on-hero)!important;font-weight:700!important;border-bottom:none!important}
         .lk-row{transition:background .15s ease}
         /* UI upgrade: subtle table zebra + crisper hover */
         .lk-scroll tbody tr:nth-child(even){background:${dark ? "rgba(255,255,255,.015)" : "rgba(60,64,67,.012)"}}
@@ -1514,22 +1486,18 @@ export default function App() {
         .lk-density-compact table td, .lk-density-compact table th{padding-top:5px!important;padding-bottom:5px!important;font-size:12px!important}
         .lk-density-compact .lk-row td{padding-top:5px!important;padding-bottom:5px!important}
 
-        .lk-side-toggle,.lk-side-user button{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border:none;border-radius:9px;background:transparent;color:${t.sub};cursor:pointer}
-        .lk-side-toggle{position:relative;z-index:1;align-self:flex-end;margin:-10px -4px 0 0}
-        .lk-side-toggle:hover,.lk-side-user button:hover{background:${t.hover};color:${t.text}}
-        .lk-side-user{position:sticky;bottom:-20px;display:flex;align-items:center;gap:8px;margin:10px -14px -20px;padding:12px 14px;border-top:1px solid ${t.border};background:${t.card}}
-        .lk-side-face{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:${t.primary};color:${t.onPrimary};font-weight:600;font-size:13px}
-        .lk-side-name{flex:1;min-width:0}.lk-side-name strong,.lk-side-name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.lk-side-name small{width:max-content;max-width:100%;margin-top:2px;padding:1px 8px;border-radius:12px;background:${t.primary}1A;color:${t.primary};font-size:11px;font-weight:600}
+        .lk-side-toggle{display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:none;border-radius:50%;background:transparent;color:${t.sub};cursor:pointer}
+        .lk-side-toggle{position:relative;z-index:1;align-self:flex-end;margin:-14px -8px 0 0}
+        .lk-side-toggle:hover{background:${t.hover};color:${t.text}}
         @media(max-width:860px){.lk-side-toggle{display:none}}
         @media(min-width:861px){
           .lk-mini .lk-sidebar{width:72px!important;padding:16px 10px!important}
           .lk-mini .lk-maincol{margin-left:72px!important}
           .lk-mini .lk-header{left:72px!important}
-          .lk-mini .lk-sidebar>img,.lk-mini .lk-side-note,.lk-mini .lk-side-name,.lk-mini .lk-nav-arrow,.lk-mini .lk-nav-item>span:not(.lk-nav-tile){display:none!important}
+          .lk-mini .ui-logo,.lk-mini .lk-side-note,.lk-mini .lk-nav-arrow,.lk-mini .lk-nav-item>span:not(.lk-nav-tile){display:none!important}
           .lk-mini .lk-nav-item,.lk-mini .lk-nav-item:hover{justify-content:center;gap:0!important;padding:7px 0!important;font-size:0!important}
           .lk-mini .lk-nav-title{height:1px;padding:0;margin:8px 4px;overflow:hidden;font-size:0}
           .lk-mini .lk-side-toggle{align-self:center;margin:0}
-          .lk-mini .lk-side-user{flex-direction:column;bottom:-16px;margin:auto -10px -16px;padding:10px 0}
         }
         /* Sidebar becomes an off-canvas drawer on tablet/mobile. */
   @media(max-width:860px){
@@ -1647,13 +1615,10 @@ export default function App() {
   top: 0;
   z-index: 20;
   padding: 11px 12px;
-  background: #f1f3f4;
-  color: #5f6368;
   font-size: 12px;
   font-weight: 700;
   text-align: left;
   white-space: nowrap;
-  border-bottom: 2px solid #dadce0;
 }
 
 .lk-score-table thead th.num-head {
@@ -1662,7 +1627,7 @@ export default function App() {
 
 .lk-score-table tbody td {
   padding: 11px 12px;
-  border-top: 1px solid #dadce0;
+  border-top: 1px solid var(--ui-line);
   vertical-align: middle;
 }
 
@@ -1700,25 +1665,19 @@ ${motionCss(t)}`}</style>
       {/* SIDEBAR */}
       <aside className={`lk-sidebar ${sidebar ? "open" : ""}${slideIn ? " hm-slide" : ""}`} style={{
         width: 256, background: t.card, borderRight: `1px solid ${t.border}`,
-        padding: "20px 14px", display: "flex", flexDirection: "column", gap: 4,
+        padding: "20px 14px", display: "flex", flexDirection: "column", gap: 2,
         position: "fixed", left: 0, top: 0, height: "100vh",
         overflowY: "auto", overflowX: "hidden", zIndex: 45,
         WebkitOverflowScrolling: "touch"
       }}>
         <button className="lk-drawer-close" onClick={() => setSidebar(false)} aria-label="Close menu"><MenuIcon open={sidebar} /></button>
         <button type="button" className="lk-side-toggle" onClick={() => turnMini(!mini)} aria-label={mini ? "Show the whole menu" : "Show only icons"} title={mini ? "Show the whole menu" : "Show only icons"}>{mini ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>
-        <img src="/logo.webp" alt="Bhaskar Silk Mills" style={{ height: 170, width: "auto", objectFit: "contain", display: "block", margin: "-40px 0 -46px" }} />
+        <div className="ui-logo"><img src="/logo.webp" alt="Bhaskar Silk Mills" /></div>
         {(() => {
-          const toneOf = (n) => HUES[n.hue || NAV_HUES[n.id]][dark ? 1 : 0];
-          const tile = (Icon, tone, size, solid) => (
-            <span className="lk-nav-tile" aria-hidden="true" style={{
-              width: size, height: size, borderRadius: size > 26 ? 9 : 7,
-              background: solid ? tone : `${tone}${dark ? "26" : "1A"}`, color: solid ? (dark ? "#202124" : "#FFFFFF") : tone
-            }}><Icon size={Math.round(size * .58)} strokeWidth={2.1} /></span>
-          );
-          const title = (x) => <div className="lk-nav-title" style={{ color: t.sub, borderColor: t.border }}>{x}</div>;
+          const tile = (Icon, n, size) => <span className="lk-nav-tile" aria-hidden="true" style={{ width: size, height: size, borderRadius: size > 26 ? 9 : 7, background: colourOf(n), color: t.onButton }}><Icon size={Math.round(size * .58)} strokeWidth={2.1} /></span>;
+          const title = (x) => <div className="lk-nav-title" >{x}</div>;
           const item = (n, i) => {
-            const on = tab === n.id, tone = toneOf(n);
+            const on = tab === n.id;
 
             return (
               <button
@@ -1739,14 +1698,14 @@ ${motionCss(t)}`}</style>
                   display: "flex",
                   alignItems: "center",
                   gap: n.group ? 10 : 12,
-                  padding: n.sub ? "6px 8px 6px 44px" : n.group ? "6px 8px 6px 20px" : "7px 10px",
+                  padding: n.sub ? "6px 8px 6px 44px" : n.group ? "6px 8px 6px 20px" : "7px 10px", minHeight: 44,
                   border: "none",
                   borderRadius: 10,
                   cursor: "pointer",
-                  fontSize: n.sub ? 12.5 : n.group ? 13 : 13.5,
+                  fontSize: n.sub ? 12.5 : n.group ? 13 : 14,
                   fontWeight: on ? 600 : 500,
                   textAlign: "left",
-                  background: on ? `${tone}${dark ? "24" : "17"}` : "transparent",
+                  background: on ? t.selected : "transparent",
                   color: t.text
                 }}
                 onMouseEnter={(e) => {
@@ -1756,7 +1715,7 @@ ${motionCss(t)}`}</style>
                   if (!on) e.currentTarget.style.background = "transparent";
                 }}
               >
-                {on && <NavMark place={navPlace} color={tone} />}
+                {on && <NavMark place={navPlace} color={t.primary} />}
 
                 {n.sub && (
                   <span style={{
@@ -1765,22 +1724,22 @@ ${motionCss(t)}`}</style>
                     borderBottomLeftRadius: 6
                   }} />
                 )}
-                {tile(n.icon, tone, n.sub ? 24 : n.group ? 26 : 30, on || !n.group)}
+                {tile(n.icon, n, n.sub ? 24 : n.group ? 26 : 30)}
                 {n.label}
               </button>
             );
           };
           const group = (id, label, Icon) => {
-            const open = groupsOpen[id], inside = NAV.some((n) => n.id === tab && n.group === id), marked = inside && !open, tone = toneOf({ id }); // folded: the group shows where you are
+            const open = groupsOpen[id], inside = NAV.some((n) => n.id === tab && n.group === id), marked = inside && !open; // folded: the group shows where you are
             return <Fragment key={id}>
               <button className="lk-nav-item" title={mini ? label : undefined} onClick={() => setGroupsOpen({ ...groupsOpen, [id]: !open })} aria-expanded={open} style={{
-                display: "flex", alignItems: "center", gap: 12, padding: "7px 10px", border: "none", borderRadius: 10, cursor: "pointer",
-                fontSize: 13.5, fontWeight: inside ? 600 : 500, textAlign: "left",
-                background: marked ? `${tone}${dark ? "24" : "17"}` : "transparent", color: t.text
+                display: "flex", alignItems: "center", gap: 12, padding: "7px 10px", minHeight: 44, border: "none", borderRadius: 10, cursor: "pointer",
+                fontSize: 14, fontWeight: inside ? 600 : 500, textAlign: "left",
+                background: marked ? t.selected : "transparent", color: t.text
               }}
                 onMouseEnter={(e) => { if (!marked) e.currentTarget.style.background = t.hover; }}
                 onMouseLeave={(e) => { if (!marked) e.currentTarget.style.background = "transparent"; }}>
-                {tile(Icon, tone, 30, true)} <span style={{ lineHeight: 1.25 }}>{label}</span>
+                {tile(Icon, { id }, 30)} <span style={{ lineHeight: 1.25 }}>{label}</span>
                 <ChevronDown className="lk-nav-arrow" size={16} color={t.sub} style={{ marginLeft: "auto", flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
               </button>
               <Expand open={open}>
@@ -1790,16 +1749,16 @@ ${motionCss(t)}`}</style>
           };
           return <>
             {item(NAV[0], 0)}
-            {NAV.some((n) => /score|fms/.test(n.group)) && title("Analytics")}
+            {NAV.some((n) => /score|fms/.test(n.group)) && title("Performance")}
             {mayGroup.score && group("score", "Score", Gauge)}
             {mayGroup.fms && group("fms", "FMS", Workflow)}
-            {title("Forms")}
-            {NAV.map((n, i) => n.form && item(n, i))}
-            {title("Systems")}
-            {NAV.map((n, i) => n.id === "systems" && item(n, i))}
+            {title("Work")}
+            {NAV.map((n, i) => (n.id === "systems" || n.form) && item(n, i))}
             {mayGroup.bot && group("bot", "Marketing Automation Bot", Bot)}
             {isAdmin && title("Admin")}
-            {NAV.map((n, i) => n.admin && item(n, i))}
+            {NAV.map((n, i) => n.id === "erp" && item(n, i))}
+            {isAdmin && group("users", "User Management", UserPlus)}
+            {NAV.map((n, i) => n.id === "connectors" && item(n, i))}
           </>;
         })()}
         <div className="lk-side-note" style={{
@@ -1810,8 +1769,7 @@ ${motionCss(t)}`}</style>
             display: "inline-flex", width: 7, height: 7, borderRadius: "50%",
             background: t.success, marginRight: 6, verticalAlign: "middle"
           }} />
-          Live · Database, auto-refresh every 5 min.
-
+          Live database, auto-refresh every 5 min.
         </div>
         <div className="lk-side-note" style={{
           marginTop: 10, padding: 13, borderRadius: 12, background: t.hover,
@@ -1820,24 +1778,18 @@ ${motionCss(t)}`}</style>
           © 2026 Bhaskar Silk Mills Pvt. Ltd. All Rights Reserved.
           <div style={{ marginTop: 6, fontWeight: 600, color: t.primary }}>Made by Shivam Sengar</div>
         </div>
-        <div className="lk-side-user">
-          <span className="lk-side-face" aria-hidden="true">{(user.fullName || user.username).charAt(0).toUpperCase()}</span>
-          <span className="lk-side-name"><strong>{user.fullName || user.username}</strong><small>{user.role}</small></span>
-          <button type="button" onClick={(e) => switchTheme(e.currentTarget, () => setDark(!dark))} aria-label={dark ? "Light mode" : "Dark mode"} title={dark ? "Light mode" : "Dark mode"}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
-          <button type="button" onClick={logOut} aria-label="Log out" title="Log out"><LogOut size={17} /></button>
-        </div>
       </aside>
       <Reveal open={sidebar} ms={250}><div className="lk-backdrop" onClick={() => setSidebar(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", backdropFilter: "blur(2px)", zIndex: 55 }} /></Reveal>
 
       {/* MAIN */}
       <div className="lk-maincol" style={{
         display: "flex", flexDirection: "column", minWidth: 0,
-        marginLeft: 256, paddingTop: 57
+        marginLeft: 256, paddingTop: 69
       }}>
         {/* TOPBAR */}
         <header className="lk-header" style={{
-          display: "flex", alignItems: "center", gap: 14, padding: "13px 24px",
-          background: dark ? "rgba(38,40,44,.92)" : "rgba(255,255,255,.92)", backdropFilter: "blur(12px)",
+          display: "flex", alignItems: "center", gap: 16, padding: "12px 24px",
+          background: t.card,
           borderBottom: `1px solid ${t.border}`, position: "fixed", top: 0, left: 256, right: 0, zIndex: 50
         }}>
           <button onClick={() => setSidebar(true)} aria-label="Open menu" aria-expanded={sidebar} className="lk-mobtog" style={{ border: "none", background: "transparent", color: t.text, cursor: "pointer", padding: 4 }}>
@@ -1845,8 +1797,8 @@ ${motionCss(t)}`}</style>
           </button>
           <div className="lk-search" style={{
             display: "flex", alignItems: "center", gap: 9, background: t.hover,
-            borderRadius: 11, padding: "9px 14px", flex: 1, maxWidth: 440,
-            border: `1px solid transparent`, transition: "border-color .2s", visibility: mayGroup.score || tab === "home" ? undefined : "hidden"
+            borderRadius: 10, padding: "0 14px", minHeight: 44, flex: 1, maxWidth: 440,
+            visibility: mayGroup.score || tab === "home" ? undefined : "hidden"
           }}>
             <Search size={16} color={t.sub} />
             <input id="lk-search-input" value={tab === "home" ? homeSearch : search} onChange={(e) => (tab === "home" ? setHomeSearch : setSearch)(e.target.value)}
@@ -1872,7 +1824,7 @@ ${motionCss(t)}`}</style>
             <button className="lk-spin-hover lk-hover" onClick={() => refreshData(true)} disabled={refreshing} title="Refresh data now"
               style={{
                 border: `1px solid ${t.border}`, background: t.card, color: t.text, cursor: refreshing ? "wait" : "pointer",
-                width: 36, height: 36, borderRadius: "50%", display: "grid", placeItems: "center"
+                width: 44, height: 44, borderRadius: "50%", display: "grid", placeItems: "center"
               }}>
               <Spin busy={refreshing}><RefreshCw size={16} /></Spin>
             </button>
@@ -1880,7 +1832,7 @@ ${motionCss(t)}`}</style>
               <button className={tab === "home" ? "lk-hover hm-sync-btn" : "lk-hover"} onClick={startSync} aria-label="Sync Now" disabled={!!sync?.running}
                 title={sync?.running ? (sync.message || "Syncing…") : `Load latest data from the Google Sheet · ${lastSyncText}`}
                 style={{
-                  display: "flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 22,
+                  display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "8px 18px", borderRadius: 22,
                   border: `1px solid ${sync?.running ? t.primary : t.border}`, background: sync?.running ? `${t.primary}14` : t.card,
                   color: sync?.running ? t.primary : t.text, fontSize: 13, fontWeight: 500, cursor: sync?.running ? "wait" : "pointer"
                 }}>
@@ -1892,7 +1844,7 @@ ${motionCss(t)}`}</style>
             <div style={{ position: "relative", display: isBot || tab.startsWith("a-") || !(mayGroup.score || isFms) ? "none" : undefined /* nothing to export, or its lists have their own buttons */ }}>
               <button className="lk-hover" onClick={() => setReportOpen(!reportOpen)} style={{
                 display: "flex", alignItems: "center", gap: 7,
-                padding: "8px 14px", borderRadius: 22, border: `1px solid ${t.border}`,
+                padding: "8px 18px", minHeight: 44, borderRadius: 22, border: `1px solid ${t.border}`,
                 background: t.card, color: t.text, fontSize: 13, fontWeight: 500, cursor: "pointer"
               }}>
                 <Download size={15} /> <span className="lk-export-label">Export Report</span>
@@ -1937,13 +1889,13 @@ ${motionCss(t)}`}</style>
             </div>
             <div style={{ position: "relative", display: mayGroup.score ? undefined : "none" }}>
               <button className={tab === "home" && toCheck ? "lk-bell hm-bell" : "lk-bell"} onClick={() => setNotifOpen(!notifOpen)} aria-label={toCheck ? `Notifications: ${toCheck} to check` : "Notifications"} aria-expanded={notifOpen} style={{
-                position: "relative",
-                border: "none", background: "transparent", color: t.text, cursor: "pointer", padding: 4
+                position: "relative", display: "grid", placeItems: "center", width: 44, height: 44, borderRadius: "50%",
+                border: "none", background: "transparent", color: t.text, cursor: "pointer", padding: 0
               }}>
                 <Bell size={20} />
                 {toCheck > 0 && <span style={{
-                  position: "absolute", top: -3, right: -5, minWidth: 17, height: 17, padding: "0 4px", boxSizing: "border-box",
-                  borderRadius: 9, background: t.danger, color: t.onPrimary, fontSize: 10.5, fontWeight: 700, lineHeight: "17px", textAlign: "center"
+                  position: "absolute", top: 3, right: 1, minWidth: 17, height: 17, padding: "0 4px", boxSizing: "border-box",
+                  borderRadius: 9, background: "var(--ui-pending)", color: t.onButton, fontSize: 10.5, fontWeight: 700, lineHeight: "17px", textAlign: "center"
                 }}>{toCheck}</span>}
               </button>
               <Reveal open={notifOpen}>
@@ -1959,12 +1911,8 @@ ${motionCss(t)}`}</style>
                 </>
               </Reveal>
             </div>
-            <button className="lk-hover" onClick={(e) => switchTheme(e.currentTarget, () => setDark(!dark))} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} style={{
-              border: "none", background: t.hover,
-              color: t.text, cursor: "pointer", width: 36, height: 36, borderRadius: "50%",
-              display: "grid", placeItems: "center"
-            }}>
-              <span key={dark ? "sun" : "moon"} className="lk-theme-icon">{dark ? <Sun size={17} /> : <Moon size={17} />}</span>
+            <button className="ui-icon-btn line" onClick={turnTheme} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title={dark ? "Light mode" : "Dark mode"}>
+              <span key={dark ? "sun" : "moon"} className="lk-theme-icon">{dark ? <Sun size={18} /> : <Moon size={18} />}</span>
             </button>
             <div style={{ position: "relative" }}>
               <button onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} aria-label="Account: logout" title="Account and logout" style={{
@@ -1972,8 +1920,8 @@ ${motionCss(t)}`}</style>
                 border: "none", background: "transparent", cursor: "pointer", padding: 0
               }}>
                 <div style={{
-                  width: 34, height: 34, borderRadius: "50%", background: t.primary,
-                  color: t.onPrimary, display: "grid", placeItems: "center", fontWeight: 600, fontSize: 13
+                  width: 44, height: 44, borderRadius: "50%", background: t.button,
+                  color: t.onButton, display: "grid", placeItems: "center", fontWeight: 600, fontSize: 13
                 }}>
                   {(user.fullName || user.username || "?").charAt(0).toUpperCase()}
                 </div>
@@ -2014,12 +1962,11 @@ ${motionCss(t)}`}</style>
 
         {/* PAGE TITLE + FILTER BAR */}
         <div className="lk-titlebar" style={{
-          display: tab === "home" ? "none" : "flex" /* Home has its own heading */, flexWrap: "wrap", gap: 14, padding: "16px 24px 4px",
+          display: tab === "home" ? "none" : "flex" /* Home has its own heading */, flexWrap: "wrap", gap: 16, padding: "24px 24px 4px",
           alignItems: "center", justifyContent: "space-between",
-          position: "sticky", top: 0, zIndex: 30,
-          background: dark ? "rgba(27,28,31,.92)" : "rgba(245,246,248,.92)", backdropFilter: "blur(8px)"
+          position: "relative", zIndex: 30
         }}>
-          <PageBanner key={tab} icon={page?.icon} colour={HUES[page?.hue || NAV_HUES[tab]]?.[0]} onBack={place.atHome ? null : place.back}
+          <PageHeader key={tab} onBack={place.atHome ? null : place.back}
             title={`${isFms ? "FMS · " : isBot ? "Bot · " : ""}${page?.label || "No access"}`}
             text={tab.startsWith("a-") ? "People, roles and systems of this dashboard" : isBot ? "WhatsApp, chats and campaigns from BSM Automation" : tab === "doers" ? "Who is Active and who is Inactive" : tab === "connectors" ? "What the dashboard is connected to" : tab === "erp" ? "Daily production and lot inward from the ERP" : isFms ? "Every number comes from the FMS sheets, 0 is the best score" : !mayGroup.score ? "The systems that are ON for you" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`} />
           {/* the filters and the score cards say nothing about the systems */}
@@ -2030,7 +1977,7 @@ ${motionCss(t)}`}</style>
                 const n = fDept.length + fStatus.length + (fScore ? 1 : 0) + (search ? 1 : 0) + (dateRange.start ? 1 : 0);
                 return n ? <span key={n} className="lk-appear" style={{
                   marginLeft: 2, minWidth: 18, height: 18, borderRadius: 9, padding: "0 5px",
-                  background: t.primary, color: t.onPrimary, fontSize: 11, fontWeight: 700,
+                  background: t.button, color: t.onButton, fontSize: 11, fontWeight: 700,
                   display: "inline-flex", alignItems: "center", justifyContent: "center"
                 }}>{n}</span> : null;
               })()}
@@ -2127,7 +2074,7 @@ ${motionCss(t)}`}</style>
           {!allowed && <Panel t={t}><div role="alert" style={{ padding: "30px 10px", textAlign: "center" }}>
             <strong style={{ fontSize: 17 }}>You cannot open this page</strong>
             <p style={{ margin: "8px 0 16px", color: t.sub, fontSize: 14 }}>It does not exist, or your Admin has not given you access to it.</p>
-            <button className="lk-hover" onClick={() => place.go({ tab: "home" })} style={{ minHeight: 42, padding: "9px 18px", borderRadius: 10, border: "none", background: t.primary, color: t.onPrimary, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Go to Home</button>
+            <button className="lk-hover" onClick={() => place.go({ tab: "home" })} style={{ minHeight: 42, padding: "9px 18px", borderRadius: 10, border: "none", background: t.button, color: t.onButton, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Go to Home</button>
           </div></Panel>}
           {allowed && <>
           {tab === "home" && <Home key={user.username} user={user} see={see} dark={dark} hasScores={mayGroup.score} loading={!rows.length && (refreshing || (!lastUpdated && !dataError))} error={dataError && !rows.length && !refreshing} onRetry={() => refreshData(true)}
@@ -2682,7 +2629,7 @@ ${motionCss(t)}`}</style>
               style={{
                 position: "fixed", bottom: 24, right: 24,
                 width: 44, height: 44, borderRadius: "50%", border: "none", cursor: "pointer",
-                background: t.primary, color: t.onPrimary, boxShadow: "0 6px 20px rgba(26,115,232,.4)",
+                background: t.button, color: t.onButton, boxShadow: "0 6px 20px rgba(26,115,232,.4)",
                 display: "grid", placeItems: "center", zIndex: 40
               }}>
               <ArrowUp size={20} />

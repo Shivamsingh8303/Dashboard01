@@ -425,12 +425,11 @@ export const motionCss = (t) => `
   .lk-sidebar>*{flex-shrink:0}
   .lk-sidebar>.lk-nav-item:last-of-type{margin-bottom:14px}
   .lk-nav-tile{flex:none;display:grid;place-items:center;transition:background var(--lk-fast) ease,color var(--lk-fast) ease}
-  .lk-nav-title{font-size:12px;font-weight:600;padding:12px 10px 4px;margin-top:8px;border-top:1px solid}
-  .lk-sidebar img+.lk-nav-title{border-top:none;margin-top:0;padding-top:0}
+  .lk-nav-title{font-size:13px;font-weight:500;padding:16px 10px 6px;color:${t.sub}}
 
   /* hover, only where there is a real pointer */
   /* 3D: light on the top edge, a thick side below, and a soft shadow on the page */
-  .lk-kpi-card{--top:${t.bg === "#F5F6F8" ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.18)"};box-shadow:inset 0 2px 0 var(--top),0 5px 0 var(--tone),0 12px 18px -4px var(--glow);transition:transform var(--lk-base) var(--lk-move),box-shadow var(--lk-base) var(--lk-move)}
+  .lk-kpi-card{--top:${!t.dark ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.18)"};box-shadow:inset 0 2px 0 var(--top),0 5px 0 var(--tone),0 12px 18px -4px var(--glow);transition:transform var(--lk-base) var(--lk-move),box-shadow var(--lk-base) var(--lk-move)}
   .lk-hover{transition:background var(--lk-fast) ease,border-color var(--lk-fast) ease,box-shadow var(--lk-fast) ease,transform var(--lk-fast) ease}
   @media(hover:hover){
     .lk-hover:hover:enabled{border-color:${t.primary}80!important;box-shadow:0 2px 10px rgba(60,64,67,.16)}
@@ -458,7 +457,7 @@ export const motionCss = (t) => `
   .lk-confetti i{position:absolute;left:-4px;top:-3px;width:8px;height:6px;border-radius:1.5px;animation:lkConfetti .95s cubic-bezier(.2,.7,.4,1) both}
   @keyframes lkToast{from{opacity:0;transform:translate(-50%,16px)}}
   @keyframes lkToastOut{to{opacity:0;transform:translate(-50%,8px)}}
-  .lk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1100;box-sizing:border-box;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:10px;background:#202124;color:#fff;font:400 13.5px/1.4 'Inter',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:lkToast var(--lk-base) var(--lk-ease)}
+  .lk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1100;box-sizing:border-box;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:10px;background:var(--ui-hero);color:var(--ui-on-hero);font:500 14px/1.4 'Inter',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:lkToast var(--lk-base) var(--lk-ease)}
   .lk-toast.bad{background:${t.danger}}
   .lk-toast.good{top:22px;bottom:auto;width:max-content;height:max-content;padding:12px 20px;background:#1E8E3E;font-weight:500;box-shadow:0 8px 24px rgba(30,142,62,.35)}
   .lk-closing .lk-toast{animation:lkToastOut var(--lk-fast) ease-in both}
@@ -480,7 +479,7 @@ export const motionCss = (t) => `
   .lk-deck-bar{position:relative;display:flex;align-items:center;gap:14px;width:100%;padding:12px 16px;border:1px solid ${t.border};border-radius:16px;background:linear-gradient(110deg,${t.primary}1C,${t.card} 55%);color:${t.text};text-align:left;cursor:pointer;box-shadow:0 1px 2px rgba(60,64,67,.06),0 2px 8px rgba(60,64,67,.04)}
   .lk-deck-title{display:block;font-size:15px;font-weight:600;letter-spacing:-.2px}
   .lk-deck-hint{display:block;margin-top:2px;font-size:12.5px;color:${t.sub}}
-  .lk-deck-icon{position:relative;flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:${t.primary};color:${t.onPrimary};transition:border-radius var(--lk-slow) ease,transform var(--lk-slow) var(--lk-spring)}
+  .lk-deck-icon{position:relative;flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:${t.button};color:${t.onButton};transition:border-radius var(--lk-slow) ease,transform var(--lk-slow) var(--lk-spring)}
   .lk-deck.open .lk-deck-icon{border-radius:50%;transform:rotate(180deg)}
   .lk-deck.closing .lk-deck-icon{animation:lkGulp .48s ease}
   .lk-deck-icon::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid ${t.primary};opacity:0;pointer-events:none}

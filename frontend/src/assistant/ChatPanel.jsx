@@ -11,7 +11,7 @@ import HistoryPane from "./HistoryPane";
 import CustomizePane from "./CustomizePane";
 
 const MAX = 500;
-const HEAD = "linear-gradient(100deg,#1A73E8,#174EA6)"; // the dashboard's blue; white text is readable on it in both themes
+const HEAD = "var(--ui-hero)";
 let nextId = 1;
 const saved = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const save = (key, v) => { try { localStorage.setItem(key, v); } catch { /* storage blocked: keep it for this visit only */ } };
@@ -72,7 +72,7 @@ const chatCss = (t) => `
   @keyframes lkDot{40%{opacity:1;transform:translateY(-3px)}}
   @keyframes lkHello{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(1.9)}}
   @keyframes lkGrow{from{transform:scaleX(0)}}
-  .lk-fab{position:fixed;right:24px;bottom:24px;z-index:41;width:48px;height:48px;border:none;border-radius:50%;cursor:pointer;background:${t.primary};color:${t.onPrimary};box-shadow:0 6px 20px rgba(26,115,232,.4);display:grid;place-items:center;transition:transform var(--lk-base) var(--lk-ease),box-shadow var(--lk-fast) ease!important}
+  .lk-fab{position:fixed;right:24px;bottom:24px;z-index:41;width:48px;height:48px;border:none;border-radius:50%;cursor:pointer;background:${t.button};color:${t.onButton};box-shadow:0 6px 20px rgba(0,0,0,.25);display:grid;place-items:center;transition:transform var(--lk-base) var(--lk-ease),box-shadow var(--lk-fast) ease!important}
   .lk-fab.open{z-index:76}
   .lk-fab.raised:not(.open){transform:translateY(-56px)}
   .lk-fab::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:${t.primary};opacity:0;animation:lkHello 1.2s ease-out 1.5s 2}
@@ -360,7 +360,7 @@ export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filte
           )}
           {busy
             ? <button type="button" onClick={stop} aria-label="Stop" title="Stop" style={{ ...iconBtn(t, t.onPrimary), background: t.danger, width: 42, height: 42, borderRadius: 12 }}><Square size={15} /></button>
-            : <button type="submit" disabled={!input.trim()} aria-label="Send" title="Send" style={{ ...iconBtn(t, t.onPrimary), background: t.primary, width: 42, height: 42, borderRadius: 12 }}><Send size={16} /></button>}
+            : <button type="submit" disabled={!input.trim()} aria-label="Send" title="Send" style={{ ...iconBtn(t, t.onButton), background: t.button, width: 42, height: 42, borderRadius: 12 }}><Send size={16} /></button>}
         </form>
       </div>
     </section>

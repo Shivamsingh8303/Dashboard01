@@ -43,14 +43,14 @@ export default function Erp({ t, Panel, KpiCard, api, exportRef }) {
   const set = (x) => setAsk({ from, to, master: ask.master, ...x });
   const date = (key, label) => (
     <label style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, color: t.sub }}>{label}
-      <input type="date" value={data[key]} min={first} max={last} onChange={(e) => e.target.value && set({ [key]: e.target.value })} style={{ ...box, colorScheme: t.card === "#FFFFFF" ? "light" : "dark" }} /></label>
+      <input type="date" value={data[key]} min={first} max={last} onChange={(e) => e.target.value && set({ [key]: e.target.value })} style={{ ...box, colorScheme: t.dark ? "dark" : "light" }} /></label>
   );
   return (
     <div aria-busy={busy} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <Panel t={t} title={`${show(from)} to ${show(to)}${ask.master ? ` · ${ask.master}` : ""}`}
         action={<span style={{ fontSize: 12.5, color: old ? t.danger : t.sub }}>{busy ? "Loading…" : `From the ERP ${ago(data.at)}${old ? ". Is the office PC on?" : ""}`}</span>}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-          {quick.map(([label, a, b]) => { const on = from === a && to === b; return <button key={label} className="lk-hover" aria-pressed={on} onClick={() => set({ from: a, to: b })} style={{ ...box, ...(on && { background: t.primary, border: `1px solid ${t.primary}`, color: t.onPrimary, fontWeight: 600 }) }}>{label}</button>; })}
+          {quick.map(([label, a, b]) => { const on = from === a && to === b; return <button key={label} className="lk-hover" aria-pressed={on} onClick={() => set({ from: a, to: b })} style={{ ...box, ...(on && { background: t.button, border: `1px solid ${t.button}`, color: t.onButton, fontWeight: 600 }) }}>{label}</button>; })}
           {date("from", "From")}{date("to", "To")}
           <select aria-label="Master" value={ask.master} onChange={(e) => set({ master: e.target.value })} style={box}>
             <option value="">All masters</option>{[...new Set([...data.names, ...(ask.master ? [ask.master] : [])])].map((n) => <option key={n}>{n}</option>)}

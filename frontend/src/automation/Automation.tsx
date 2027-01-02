@@ -98,8 +98,8 @@ const pagesOf = (part: (typeof PARTS)[number], me: Me, may: May) =>
 function coloursOf(t: Theme, dark: boolean): CSSProperties {
   const pick = (light: string, night: string) => (dark ? night : light);
   return {
-    "--ink": t.text, "--muted": t.sub, "--white": t.card, "--ground": t.bg, "--line": t.border, "--action": t.primary, "--on": dark ? "#202124" : "#fff", "--on-colour": pick("#fff", "#202124"),
-    "--action-deep": pick("#1558b0", "#aecbfa"), "--edge": pick("#80868b", "#80868b"), "--wash": pick("#e8f0fe", "#2b3a52"), "--track": pick("#e8eaed", "#3c4043"),
+    "--ink": t.text, "--muted": t.sub, "--white": t.card, "--ground": t.bg, "--line": t.border, "--action": t.primary, "--on": dark ? "#0a0a0a" : "#fff", "--on-colour": pick("#fff", "#202124"),
+    "--action-deep": pick("#0b4f4a", "#8fe5d8"), "--edge": pick("#80868b", "#80868b"), "--wash": pick("#dff2ef", "#12403a"), "--track": pick("#dfe9e7", "#343434"),
     "--bad": pick("#c5221f", "#f28b82"), "--bad-wash": pick("#fce8e6", "#442726"), "--warn": pick("#8a5300", "#fdd663"), "--warn-wash": pick("#fef7e0", "#40371d"),
     "--good": pick("#137333", "#81c995"), "--good-wash": pick("#e6f4ea", "#21382a"), "--hot": pick("#a03c00", "#fdba74"), "--hot-wash": pick("#feefe3", "#45301f"),
     "--mine": pick("#d9efe1", "#234032"), "--read": pick("#1a73e8", "#8ab4f8"), "--undyed": pick("#c4c7c5", "#5f6368"), "--thread-plain": pick("#5f6368", "#9aa0a6"), "--thread-off": pick("#80868b", "#80868b"),

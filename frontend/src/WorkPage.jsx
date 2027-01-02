@@ -108,7 +108,7 @@ function EditRow({ t, tab, steps, row, busy, error, onSave, onClose }) {
 }
 
 export default function WorkPage({ t, api, system, onBack, onExpired }) {
-  const id = /\/spreadsheets\/d\/([\w-]+)/.exec(system.fileUrl)?.[1], dark = t.card !== "#FFFFFF";
+  const id = /\/spreadsheets\/d\/([\w-]+)/.exec(system.fileUrl)?.[1], dark = t.dark;
   const [tabs, setTabs] = useState(null), [at, setAt] = useState(0), [list, setList] = useState(null), [problem, setProblem] = useState(null);
   const [f, setF] = useState(start), [typed, setTyped] = useState("");
   const [saving, setSaving] = useState(0), [loading, setLoading] = useState(false), [note, setNote] = useState(null), [stepEdit, setStepEdit] = useState(null), [edit, setEdit] = useState(null), [editError, setEditError] = useState("");

@@ -31,7 +31,7 @@ export default function ShareAddress({ t, api, loggedIn = true, onLogin, style }
         {ready ? <div ref={text} style={{ fontSize: 14, fontWeight: 600, overflowWrap: "anywhere", userSelect: "all" }}>{address}</div>
           : <div role="status" style={{ fontSize: 14, fontWeight: 600, overflowWrap: "anywhere" }}>{!loggedIn ? "Log in to see the Gmail and copy it." : error || "Loading…"}</div>}
       </div>
-      {(ready || login || error) && <button className="lk-hover" onClick={ready ? copy : login ? onLogin : load} aria-live="polite" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minWidth: 104, minHeight: 40, padding: "8px 16px", border: "none", borderRadius: 22, background: t.primary, color: t.onPrimary, fontSize: 13, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>
+      {(ready || login || error) && <button className="lk-hover" onClick={ready ? copy : login ? onLogin : load} aria-live="polite" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minWidth: 104, minHeight: 40, padding: "8px 16px", border: "none", borderRadius: 22, background: t.button, color: t.onButton, fontSize: 13, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>
         {ready ? <>{copied === "Copied" ? <Check size={15} /> : <Copy size={15} />} {copied || "Copy"}</> : login ? <><LogIn size={15} /> Log in</> : <><RefreshCw size={15} /> Try again</>}
       </button>}
     </div>

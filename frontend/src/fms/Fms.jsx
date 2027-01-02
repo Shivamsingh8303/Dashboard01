@@ -349,7 +349,7 @@ function Weekly() {
 /* ---- Reminders and Doers: phone numbers, so only for the Admin ---- */
 function AdminOnly({ what }) {
   const { t, ui: { Panel }, onLogin } = useContext(Fms);
-  return <Panel t={t}><Row><span style={{ flex: "1 1 240px", fontSize: 13.5, lineHeight: 1.55 }}>{what}</span><button className="lk-hover" onClick={onLogin} style={{ ...button(t), background: t.primary, color: t.onPrimary, borderColor: t.primary }}><LogIn size={15} /> Login as Admin</button></Row></Panel>;
+  return <Panel t={t}><Row><span style={{ flex: "1 1 240px", fontSize: 13.5, lineHeight: 1.55 }}>{what}</span><button className="lk-hover" onClick={onLogin} style={{ ...button(t), background: t.button, color: t.onButton, borderColor: t.button }}><LogIn size={15} /> Login as Admin</button></Row></Panel>;
 }
 const HOD = (name) => `hod ${name}`; // the HOD numbers are kept apart from the doers'
 function Reminders() {
@@ -370,7 +370,7 @@ function Reminders() {
     {said && <Note style={{ color: said === "Saved." ? t.success : t.danger }}><span role="status">{said}</span></Note>}
     {words && <Panel t={t} title="Message wording">{[["doer", "To a doer", "{doer} {count} {jobs}"], ["head", "To the HOD", "{name} {dept} {count} {days} {jobs}"]].map(([k, label, hint]) => (
       <label key={k} style={{ display: "block", marginBottom: 14, fontSize: 13, fontWeight: 600 }}>{label} <span style={{ fontWeight: 400, color: t.sub }}>These words are filled in: {hint}</span><textarea rows={5} value={words[k]} onChange={(e) => setWords({ ...words, [k]: e.target.value })} style={{ ...field(t), display: "block", width: "100%", marginTop: 6, borderRadius: 12, lineHeight: 1.5, resize: "vertical" }} /></label>
-    ))}<button className="lk-hover" onClick={save} style={{ ...button(t), background: t.primary, color: t.onPrimary, borderColor: t.primary }}>Save wording</button></Panel>}
+    ))}<button className="lk-hover" onClick={save} style={{ ...button(t), background: t.button, color: t.onButton, borderColor: t.button }}>Save wording</button></Panel>}
     <Wait call={late.data ? (people.data ? late : people) : late} label="Finding the late work…">{() => {
       const doers = late.data.doers.filter((d) => (!view.dept || d.depts.includes(view.dept)) && has(q, d.name)), heads = late.data.heads.filter((h) => (!view.dept || h.depts.includes(view.dept)) && has(q, h.dept, h.name)), w = people.data.wording;
       return <>
@@ -423,7 +423,7 @@ function Person({ id, name, person, onSaved }) {
     <form onSubmit={save} style={{ display: "flex", alignItems: "center", gap: 8 }}>
       <input value={now.empId} onChange={set("empId")} placeholder="Employee ID" aria-label={`Employee ID of ${name}`} style={{ ...field(t), width: 112 }} />
       <input value={now.phone} onChange={set("phone")} type="tel" inputMode="tel" placeholder="WhatsApp number" aria-label={`WhatsApp number of ${name}`} style={{ ...field(t), width: 152 }} />
-      {form && <button className="lk-hover" disabled={state === "busy"} style={{ ...button(t), background: t.primary, color: t.onPrimary, borderColor: t.primary }}>{state === "busy" ? "Saving…" : "Save"}</button>}
+      {form && <button className="lk-hover" disabled={state === "busy"} style={{ ...button(t), background: t.button, color: t.onButton, borderColor: t.button }}>{state === "busy" ? "Saving…" : "Save"}</button>}
       {state && state !== "busy" && <span role="status" style={{ fontSize: 12.5, whiteSpace: "normal", color: state === "Saved" ? t.success : t.danger }}>{state}</span>}
     </form>
   );
@@ -443,7 +443,7 @@ function Ask() {
     <Panel t={t} title="Ask about your systems">
       <form onSubmit={(e) => { e.preventDefault(); ask(q); }} style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} aria-label="Question about FMS" placeholder="Ask about late work, a system, a stage or a doer" style={{ ...field(t), flex: "1 1 240px", minHeight: 46, fontSize: 14 }} />
-        <button className="lk-hover" disabled={!q.trim()} style={{ ...button(t), minHeight: 46, padding: "8px 22px", background: t.primary, color: t.onPrimary, borderColor: t.primary, opacity: q.trim() ? 1 : 0.5 }}><Send size={16} /> Ask</button>
+        <button className="lk-hover" disabled={!q.trim()} style={{ ...button(t), minHeight: 46, padding: "8px 22px", background: t.button, color: t.onButton, borderColor: t.button, opacity: q.trim() ? 1 : 0.5 }}><Send size={16} /> Ask</button>
       </form>
       <Note style={{ margin: "14px 0 10px" }}>The answer comes in the BSM Assistant chat. Or press an example:</Note>
       <Row>{examples.map((x) => <button key={x} className="lk-hover" onClick={() => ask(x)} style={{ ...button(t), whiteSpace: "normal", textAlign: "left" }}>{x}</button>)}</Row>
