@@ -460,10 +460,10 @@ export const motionCss = (t) => `
     .lk-dept-sub{display:block;margin-top:1px;font-size:11.5px;font-weight:400;color:${t.sub}}
     /* finger-sized */
     .lk-doer{display:inline-block;padding:11px 0;margin:-11px 0;min-width:44px}
-    .lk-main button,.lk-main select,.lk-main input:not([type=checkbox]):not([type=radio]),.lk-notification-pop button,.lk-chat button{min-height:40px}
+    .lk-main button,.lk-main select,.lk-main input:not([type=checkbox]):not([type=radio]),.lk-notification-pop button,.lk-chat button{min-height:44px}
     .lk-main select,.lk-main input,.lk-main textarea,.lk-filters select,.lk-filters input{font-size:16px!important}
-    .lk-chat header button{min-width:40px!important}
-    .lk-header-actions>button,.lk-header-actions>div>button,.lk-mobtog{min-width:40px!important;min-height:40px!important;justify-content:center;place-items:center}
+    .lk-chat header button{min-width:44px!important}
+    .lk-header-actions>button,.lk-header-actions>div>button,.lk-mobtog{min-width:44px!important;min-height:44px!important;justify-content:center;place-items:center}
     .lk-bell{display:grid}
     /* dates: the box stays inside the screen (a blur on the title bar would hold it lower) */
     .lk-titlebar{backdrop-filter:none!important}
