@@ -1,6 +1,7 @@
 // Shared motion for the dashboard. Everything here is visual only.
 import { Component, createContext, createRef, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { PAGE_COLOURS } from "./ui/tokens";
 
 export const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -132,7 +133,6 @@ export function Confetti({ go, onDone, colors }) {
   );
 }
 
-const DECK_CLOSE = 480; // the cards fly back within this time
 // Changes only when new data arrives, so a filter or another period is not taken for a changed score.
 export const DataStamp = createContext(null);
 
@@ -199,67 +199,25 @@ export class SlideRows extends Component {
     });
   }
   render() {
-    const { as: Tag = "tbody", children } = this.props;
-    return <Tag ref={this.box} className={Tag === "div" ? "lk-ranks" : undefined}>{children}</Tag>;
+    const { as: Tag = "tbody", className, children } = this.props;
+    return <Tag ref={this.box} className={className || (Tag === "div" ? "lk-ranks" : undefined)}>{children}</Tag>;
   }
 }
 
 // Unfolds its children when `open` turns true and folds them away before removing them.
-export function Expand({ open, children, wrap = (x) => x }) {
-  const [shown, setShown] = useState(open), [moving, setMoving] = useState(open);
-  const last = useRef(children);
+export function Expand({ open, children, wrap = (x) => x, still = false }) { // still: open from the start, without a movement
+  const [shown, setShown] = useState(open), [moving, setMoving] = useState(open && !still);
+  const last = useRef(children), asItWas = useRef(still ? open : null);
   if (open) last.current = children;
   useLayoutEffect(() => { // before the first paint, so it never shows unfolded for a moment
+    if (asItWas.current === open) return;
+    asItWas.current = null;
     if (open) { setShown(true); setMoving(true); }
     const id = setTimeout(() => (open ? setMoving(false) : setShown(false)), calm() ? 0 : SPEED.base);
     return () => clearTimeout(id);
   }, [open]);
   if (!open && !shown) return null;
   return wrap(<div className={open ? (moving ? "lk-expand" : undefined) : "lk-expand closing"} aria-hidden={open ? undefined : true}><div>{last.current}</div></div>);
-}
-
-const SPARKS = Array.from({ length: 14 }, (_, i) => i);
-
-// A bar with an icon. The cards stay hidden until it is pressed, fly out of the icon, and fly back into it.
-export function CardDeck({ title, hint, children }) {
-  const [phase, setPhase] = useState("closed"); // closed | open | closing
-  const [presses, setPresses] = useState(0);
-  const icon = useRef(null), grid = useRef(null);
-  const open = phase === "open";
-  useLayoutEffect(() => { // tell every card where the icon is
-    if (phase === "closed" || !grid.current) return;
-    const from = icon.current.getBoundingClientRect(), box = grid.current.getBoundingClientRect(), cards = [...grid.current.children];
-    cards.forEach((c, i) => { // offsets ignore any animation that is still running
-      c.style.setProperty("--dx", `${from.left + from.width / 2 - (box.left + c.offsetLeft + c.offsetWidth / 2)}px`);
-      c.style.setProperty("--dy", `${from.top + from.height / 2 - (box.top + c.offsetTop + c.offsetHeight / 2)}px`);
-      c.style.setProperty("--i", i);
-      c.style.setProperty("--back", cards.length - 1 - i);
-    });
-  }, [phase]);
-  useEffect(() => {
-    if (phase !== "closing") return;
-    const id = setTimeout(() => setPhase("closed"), calm() ? 0 : DECK_CLOSE);
-    return () => clearTimeout(id);
-  }, [phase]);
-  return (
-    <section className={`lk-deck ${phase}`}>
-      <button className="lk-deck-bar" onClick={() => { setPhase(open ? "closing" : "open"); setPresses(presses + 1); }} aria-expanded={open}>
-        <span ref={icon} className="lk-deck-icon" aria-hidden="true">
-          <span className="lk-tiles"><i /><i /><i /><i /></span>
-          {presses > 0 && <span key={presses} className="lk-sparks">{SPARKS.map((i) => <i key={i} style={{ "--a": `${(360 / SPARKS.length) * i}deg` }} />)}</span>}
-        </span>
-        <span style={{ minWidth: 0 }}>
-          <span className="lk-deck-title">{title}</span>
-          <span className="lk-deck-hint">{open ? "Tap to hide" : hint}</span>
-        </span>
-      </button>
-      {phase !== "closed" && (
-        <div className="lk-deck-body"><div className="lk-deck-inner" aria-hidden={open ? undefined : true}>
-          <div ref={grid} className="lk-kpis" style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill,minmax(215px,1fr))" }}>{children}</div>
-        </div></div>
-      )}
-    </section>
-  );
 }
 
 // Changes the theme with a circle that grows out of the pressed button.
@@ -299,12 +257,15 @@ export function Frame({ src, title, t }) {
     return () => clearTimeout(id);
   }, []);
   return (
-    <div className="lk-enter" style={{ position: "relative", width: "100%", height: "calc(100vh - 120px)", overflow: "hidden", borderRadius: 12, background: ready ? "#fff" : t.card, border: `1px solid ${t.border}` }}>
+    <section className="ui-card ui-form" aria-label={title}>
+      <header><p>This form is from Google. Your answers go straight to the company sheet.</p><a className="ui-btn" href={src} target="_blank" rel="noopener noreferrer">Open in a new tab</a></header>
+      <div className={ready ? "ui-form-in ready" : "ui-form-in"}>
       {!ready && (
         <div role="status" className="lk-frame-wait"><span className="lk-spinner" /> Opening {title}…</div>
       )}
       <iframe src={src} title={title} onLoad={() => setReady(true)} className={ready ? "lk-frame ready" : "lk-frame"} />
-    </div>
+      </div>
+    </section>
   );
 }
 
@@ -403,8 +364,8 @@ export const motionCss = (t) => `
 
   .lk-page{display:flex;flex-direction:column;gap:20px;min-width:0}
   /* cards come in one after another: once when the dashboard opens, and on every change of tab */
-  .lk-main>.lk-deck,.lk-main>.lk-panel,.lk-page .lk-panel,.lk-page .lk-enter{animation:lkPage var(--lk-slow) var(--lk-ease) backwards}
-  .lk-main>.lk-deck~.lk-deck,.lk-page .lk-panel:nth-child(2){animation-delay:60ms}
+  .lk-main>.lk-panel,.lk-page .lk-panel,.lk-page .lk-enter{animation:lkPage var(--lk-slow) var(--lk-ease) backwards}
+  .lk-page .lk-panel:nth-child(2){animation-delay:60ms}
   .lk-main>.lk-panel,.lk-page>.lk-panel~.lk-chart-grid .lk-panel{animation-delay:120ms}
   .lk-page>.lk-panel~.lk-chart-grid .lk-panel:nth-child(2){animation-delay:180ms}
 
@@ -418,23 +379,16 @@ export const motionCss = (t) => `
   .lk-days.next{animation:lkNext var(--lk-base) var(--lk-ease)}
   .lk-days.back{animation:lkBack var(--lk-base) var(--lk-ease)}
 
-  /* Leaderboard: the name opens the pending tasks, the question mark the reasons of the score */
-  .lk-case-name{border:none;background:none;padding:0;color:inherit;font:inherit;text-align:left;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer;overflow-wrap:anywhere}
-  .lk-case-why{flex:none;display:grid;place-items:center;width:40px;height:40px;margin:-7px 0;border:1px solid transparent;border-radius:50%;background:${t.primary}14;color:${t.primary};cursor:pointer}
   /* menu: a coloured tile for each icon, and a line above each part */
   .lk-sidebar>*{flex-shrink:0}
   .lk-sidebar>.lk-nav-item:last-of-type{margin-bottom:14px}
   .lk-nav-tile{flex:none;display:grid;place-items:center;transition:background var(--lk-fast) ease,color var(--lk-fast) ease}
-  .lk-nav-title{font-size:12px;font-weight:600;padding:12px 10px 4px;margin-top:8px;border-top:1px solid}
-  .lk-sidebar img+.lk-nav-title{border-top:none;margin-top:0;padding-top:0}
+  .lk-nav-title{font-size:13px;font-weight:500;padding:16px 10px 6px;color:${t.sub}}
 
   /* hover, only where there is a real pointer */
-  /* 3D: light on the top edge, a thick side below, and a soft shadow on the page */
-  .lk-kpi-card{--top:${t.bg === "#F5F6F8" ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.18)"};box-shadow:inset 0 2px 0 var(--top),0 5px 0 var(--tone),0 12px 18px -4px var(--glow);transition:transform var(--lk-base) var(--lk-move),box-shadow var(--lk-base) var(--lk-move)}
   .lk-hover{transition:background var(--lk-fast) ease,border-color var(--lk-fast) ease,box-shadow var(--lk-fast) ease,transform var(--lk-fast) ease}
   @media(hover:hover){
-    .lk-hover:hover:enabled{border-color:${t.primary}80!important;box-shadow:0 2px 10px rgba(60,64,67,.16)}
-    .lk-kpi-card:hover{box-shadow:inset 0 2px 0 var(--top),0 7px 0 var(--tone),0 24px 30px -6px var(--glow)}
+    .lk-hover:hover:enabled{border-color:${t.primary}80!important;box-shadow:0 2px 10px rgb(0 0 0/.16)}
     .lk-nav-item:hover{padding-left:14px!important}
     .lk-nav-item.lk-nav-sub:hover{padding-left:48px!important}
     .lk-nav-item.lk-nav-in:hover{padding-left:24px!important}
@@ -458,67 +412,17 @@ export const motionCss = (t) => `
   .lk-confetti i{position:absolute;left:-4px;top:-3px;width:8px;height:6px;border-radius:1.5px;animation:lkConfetti .95s cubic-bezier(.2,.7,.4,1) both}
   @keyframes lkToast{from{opacity:0;transform:translate(-50%,16px)}}
   @keyframes lkToastOut{to{opacity:0;transform:translate(-50%,8px)}}
-  .lk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1100;box-sizing:border-box;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:10px;background:#202124;color:#fff;font:400 13.5px/1.4 'Inter',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:lkToast var(--lk-base) var(--lk-ease)}
-  .lk-toast.bad{background:${t.danger}}
-  .lk-toast.good{top:22px;bottom:auto;width:max-content;height:max-content;padding:12px 20px;background:#1E8E3E;font-weight:500;box-shadow:0 8px 24px rgba(30,142,62,.35)}
+  .lk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1100;box-sizing:border-box;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:10px;background:var(--ui-hero);color:var(--ui-on-hero);font:500 14px/1.4 'Inter',sans-serif;box-shadow:0 6px 20px rgb(0 0 0/.25);animation:lkToast var(--lk-base) var(--lk-ease)}
+  .lk-toast.bad{background:var(--ui-pending)}
+  .lk-toast.good{top:22px;bottom:auto;width:max-content;height:max-content;padding:12px 20px;background:${PAGE_COLOURS.survey};font-weight:500}
   .lk-closing .lk-toast{animation:lkToastOut var(--lk-fast) ease-in both}
   .lk-reveal .lk-back-top{animation:lkPopScale var(--lk-base) var(--lk-ease) backwards}
   .lk-reveal.lk-closing .lk-back-top{animation:lkPopOut var(--lk-fast) ease-in both}
   @media(max-width:640px){.lk-toast:not(.good){bottom:84px;width:max-content}}
 
-  /* summary cards */
-  @keyframes lkDeal{0%{opacity:0;transform:perspective(900px) translate(var(--dx,0),var(--dy,0)) scale(.08) rotateZ(-40deg) rotateY(180deg)}25%{opacity:1}70%{transform:perspective(900px) translate(0,0) scale(1.05) rotateZ(2deg) rotateY(-12deg)}100%{transform:perspective(900px) translate(0,0) scale(1) rotateZ(0) rotateY(0)}}
-  @keyframes lkGather{0%{transform:perspective(900px) translate(0,0) scale(1) rotateZ(0) rotateY(0)}18%{transform:perspective(900px) translate(0,0) scale(1.05) rotateZ(-2deg) rotateY(0)}80%{opacity:1}100%{opacity:0;transform:perspective(900px) translate(var(--dx,0),var(--dy,0)) scale(.05) rotateZ(50deg) rotateY(-120deg)}}
-  @keyframes lkRowsOpen{from{grid-template-rows:0fr;padding-top:0}}
-  @keyframes lkRowsClose{to{grid-template-rows:0fr;padding-top:0}}
-  @keyframes lkCardShine{to{transform:translateX(130%) skewX(-18deg)}}
-  @keyframes lkSpark{0%{opacity:1;transform:rotate(var(--a)) translateY(-14px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-58px) scale(.2)}}
-  @keyframes lkHalo{0%,55%{opacity:0;transform:scale(1)}60%{opacity:.5}100%{opacity:0;transform:scale(1.55)}}
-  @keyframes lkTileWave{0%,70%,100%{scale:1}80%{scale:.55}90%{scale:1.15}}
-  @keyframes lkGulp{0%,45%{transform:scale(1)}75%{transform:scale(1.22)}100%{transform:scale(1)}}
-  .lk-deck{position:relative;z-index:2}
-  .lk-deck-bar{position:relative;display:flex;align-items:center;gap:14px;width:100%;padding:12px 16px;border:1px solid ${t.border};border-radius:16px;background:linear-gradient(110deg,${t.primary}1C,${t.card} 55%);color:${t.text};text-align:left;cursor:pointer;box-shadow:0 1px 2px rgba(60,64,67,.06),0 2px 8px rgba(60,64,67,.04)}
-  .lk-deck-title{display:block;font-size:15px;font-weight:600;letter-spacing:-.2px}
-  .lk-deck-hint{display:block;margin-top:2px;font-size:12.5px;color:${t.sub}}
-  .lk-deck-icon{position:relative;flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:${t.primary};color:${t.onPrimary};transition:border-radius var(--lk-slow) ease,transform var(--lk-slow) var(--lk-spring)}
-  .lk-deck.open .lk-deck-icon{border-radius:50%;transform:rotate(180deg)}
-  .lk-deck.closing .lk-deck-icon{animation:lkGulp .48s ease}
-  .lk-deck-icon::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid ${t.primary};opacity:0;pointer-events:none}
-  .lk-deck.closed .lk-deck-icon::before{animation:lkHalo 3.2s ease-out infinite}
-  .lk-tiles{position:relative;width:20px;height:20px}
-  .lk-tiles i{position:absolute;width:8px;height:8px;left:6px;top:6px;border-radius:2.5px;background:currentColor;transition:transform var(--lk-slow) var(--lk-spring),border-radius var(--lk-base) ease}
-  .lk-tiles i:nth-child(1){transform:translate(-5.5px,-5.5px)}
-  .lk-tiles i:nth-child(2){transform:translate(5.5px,-5.5px)}
-  .lk-tiles i:nth-child(3){transform:translate(-5.5px,5.5px)}
-  .lk-tiles i:nth-child(4){transform:translate(5.5px,5.5px)}
-  .lk-deck.closed .lk-tiles i{animation:lkTileWave 3.2s ease-in-out infinite}
-  .lk-deck.closed .lk-tiles i:nth-child(2){animation-delay:.1s}.lk-deck.closed .lk-tiles i:nth-child(3){animation-delay:.2s}.lk-deck.closed .lk-tiles i:nth-child(4){animation-delay:.3s}
-  .lk-deck.open .lk-tiles i{border-radius:1px}
-  .lk-deck.open .lk-tiles i:nth-child(1){transform:translate(-3.2px,-3.2px) rotate(45deg) scale(1.3,.32)}
-  .lk-deck.open .lk-tiles i:nth-child(2){transform:translate(3.2px,-3.2px) rotate(-45deg) scale(1.3,.32)}
-  .lk-deck.open .lk-tiles i:nth-child(3){transform:translate(-3.2px,3.2px) rotate(-45deg) scale(1.3,.32)}
-  .lk-deck.open .lk-tiles i:nth-child(4){transform:translate(3.2px,3.2px) rotate(45deg) scale(1.3,.32)}
-  .lk-sparks{position:absolute;left:50%;top:50%;pointer-events:none}
-  .lk-sparks i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:${t.primary};opacity:0;animation:lkSpark var(--lk-slow) var(--lk-ease) both}
-  .lk-sparks i:nth-child(3n){background:${t.success}}
-  .lk-sparks i:nth-child(3n+1){background:${t.warning}}
-  .lk-deck-body{display:grid;grid-template-rows:1fr;padding-top:16px;animation:lkRowsOpen var(--lk-slow) var(--lk-ease) backwards}
-  .lk-deck.closing .lk-deck-body{pointer-events:none;animation:lkRowsClose var(--lk-base) ease-in .22s both}
-  .lk-deck-inner{min-height:0;min-width:0}
-  .lk-deck-inner .lk-kpis{position:relative;row-gap:22px!important;padding-bottom:8px}
-  .lk-kpi-icon{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(0,0,0,.18),0 4px 8px var(--glow)}
-  @media(min-width:1000px){.lk-deck-inner .lk-kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
-  .lk-deck .lk-kpi-card{position:relative;overflow:hidden;animation:lkDeal .5s cubic-bezier(.22,1,.36,1) calc(var(--i,0)*40ms) backwards!important}
-  .lk-deck.closing .lk-kpi-card{animation:lkGather .3s cubic-bezier(.5,0,.75,0) calc(var(--back,0)*20ms) both!important}
-  .lk-deck .lk-kpi-card::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 35%,${t.primary}38 50%,transparent 65%);transform:translateX(-130%) skewX(-18deg);animation:lkCardShine var(--lk-slow) ease-out calc(var(--i,0)*40ms + .4s) backwards}
-  .lk-kpi-val .lk-score{min-width:0!important}
-  .lk-kpi-val{white-space:nowrap;font-variant-numeric:tabular-nums}
-  .lk-kpi-icon,.lk-nav-item svg,.lk-spin-hover svg{transition:transform var(--lk-base) var(--lk-ease)}
+  .lk-nav-item svg,.lk-spin-hover svg{transition:transform var(--lk-base) var(--lk-ease)}
   .lk-theme-icon{display:grid;animation:lkTurnIn var(--lk-slow) var(--lk-ease) backwards}
   @media(hover:hover) and (prefers-reduced-motion:no-preference){
-    .lk-kpi-card:hover{transform:perspective(700px) translateY(-6px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
-    .lk-deck.closed .lk-deck-bar:hover .lk-deck-icon{transform:scale(1.1) rotate(-8deg)}
-    .lk-kpi-card:hover .lk-kpi-icon{transform:scale(1.12) rotate(-6deg)}
     .lk-nav-item:hover svg{transform:scale(1.15)}
     .lk-spin-hover:hover:enabled svg{transform:rotate(90deg)}
     .lk-bell:hover svg{animation:lkRing var(--lk-slow) ease}
@@ -545,9 +449,7 @@ export const motionCss = (t) => `
     .lk-filters>.lk-clear{grid-column:1/-1}
     .lk-filter-arrow{display:block;transition:transform var(--lk-base) var(--lk-move)}
     .lk-filters.open .lk-filter-arrow{transform:rotate(180deg)}
-    .lk-main>.lk-deck~.lk-deck,.lk-main>.lk-panel{order:1}
-    .lk-deck-bar{padding:8px 12px}
-    .lk-deck-icon{width:40px;height:40px;border-radius:12px}
+    .lk-main>.lk-panel{order:1}
     /* tables: edge to edge, the name stays in view while the numbers slide, the department sits under the name */
     .lk-page .lk-scroll{padding:0!important}
     .lk-page .lk-panel-body>.lk-scroll{max-width:none}

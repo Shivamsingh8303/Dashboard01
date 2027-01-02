@@ -231,9 +231,25 @@ test("overview, preview and the search of the Activity Log", async (t) => {
   const p = (await call("/access/preview", key.owner, { username: "deo" }))[1]; assert.deepEqual([p.systems.map((s) => s.name), p.adminPanel, p.see], [["Alpha FMS"], false, { scope: "none", missing: "employee" }]);
   const find = async (b) => (await call("/access/activity", key.owner, b))[1]; assert.equal((await find({ q: "alpha" })).entries.length, 1); assert.equal((await find({ q: ".*" })).entries.length, 0);
   const one = await find({ limit: 1 }); assert.equal(one.more, true); assert.equal((await find({ before: one.entries[0].at })).entries[0].target, "emp");
-  for (const path of ["/access/overview", "/access/preview", "/access/saveRole", "/access/deleteRole", "/access/saveSystem", "/bulkUsers"]) { assert.equal((await call(path, key.deo, {}))[0], 403); assert.equal((await call(path, ""))[0], 401); }
+  for (const path of ["/access/overview", "/access/preview", "/access/saveRole", "/access/saveRoleAccess", "/access/deleteRole", "/access/saveSystem", "/bulkUsers"]) { assert.equal((await call(path, key.deo, {}))[0], 403); assert.equal((await call(path, ""))[0], 401); }
 });
 test("bulk: an Admin has every system already, so the Owner's bulk access skips them", async (t) => {
   const { call, key } = await setup(t), [, r] = await call("/bulkUsers", key.owner, { what: "give", systems: [A], usernames: ["emp", "admin1"] });
   assert.deepEqual(r.done, ["emp"]); assert.match(r.skipped[0].reason, /every system/);
+});
+
+test("one role, different rights in each system: enforced at once by the server, and logged", async (t) => {
+  const { call, key, work, log } = await setup(t), save = (changes, who = "admin1", id = "data-entry-operator") => call("/access/saveRoleAccess", key[who], { id, changes });
+  assert.equal((await save([{ system: A, on: true, perms: ["view"] }, { system: C, on: true, perms: ["view", "edit"] }]))[1].changed, 2);
+  assert.equal(await work("deo", A, "listRows"), 200); assert.equal(await work("deo", A, "saveRow"), 403);
+  assert.equal(await work("deo", C, "saveRow"), 200);
+  const last = log.at(-1);
+  assert.equal(last.action, "role access changed"); assert.equal(last.by, "admin1"); assert.deepEqual(last.changes.map((c) => c.to), ["ON: view", "ON: view, edit"]);
+  // the same again changes nothing, and OFF closes it in the same login
+  assert.equal((await save([{ system: A, on: true, perms: ["view"] }]))[1].changed, 0);
+  await save([{ system: C, on: false }]); assert.equal(await work("deo", C, "listRows"), 403);
+  // refused: no View, unknown system, fixed roles, a person without the Admin Panel
+  assert.equal((await save([{ system: C, on: true, perms: ["edit"] }]))[0], 400); assert.equal((await save([{ system: "nothing", on: true, perms: ["view"] }]))[0], 400);
+  for (const id of ["owner", "admin"]) assert.equal((await save([{ system: A, on: false }], "admin1", id))[0], 403);
+  assert.equal((await save([{ system: A, on: true, perms: ["view", "edit"] }], "deo"))[0], 403);
 });

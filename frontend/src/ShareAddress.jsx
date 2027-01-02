@@ -24,14 +24,14 @@ export default function ShareAddress({ t, api, loggedIn = true, onLogin, style }
     }
   };
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 14px", padding: "12px 16px", border: `1px solid ${t.primary}55`, borderRadius: 12, background: `${t.primary}12`, color: t.text, fontSize: 13, ...style }}>
+    <div className="ui-card" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 14px", padding: "14px 18px", background: t.selected, fontSize: 13.5, ...style }}>
       <UserPlus size={19} color={t.primary} aria-hidden="true" style={{ flexShrink: 0 }} />
       <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-        <div style={{ color: t.sub, marginBottom: 3 }}>To open a sheet here, share it as <b style={{ color: t.text }}>Editor</b> with this Gmail:</div>
+        <div style={{ color: "var(--ui-second)", marginBottom: 3 }}>To open a sheet here, share it as <b style={{ color: t.text }}>Editor</b> with this Gmail:</div>
         {ready ? <div ref={text} style={{ fontSize: 14, fontWeight: 600, overflowWrap: "anywhere", userSelect: "all" }}>{address}</div>
           : <div role="status" style={{ fontSize: 14, fontWeight: 600, overflowWrap: "anywhere" }}>{!loggedIn ? "Log in to see the Gmail and copy it." : error || "Loading…"}</div>}
       </div>
-      {(ready || login || error) && <button className="lk-hover" onClick={ready ? copy : login ? onLogin : load} aria-live="polite" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minWidth: 104, minHeight: 40, padding: "8px 16px", border: "none", borderRadius: 22, background: t.primary, color: t.onPrimary, fontSize: 13, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>
+      {(ready || login || error) && <button type="button" className="ui-btn main" onClick={ready ? copy : login ? onLogin : load} aria-live="polite">
         {ready ? <>{copied === "Copied" ? <Check size={15} /> : <Copy size={15} />} {copied || "Copy"}</> : login ? <><LogIn size={15} /> Log in</> : <><RefreshCw size={15} /> Try again</>}
       </button>}
     </div>

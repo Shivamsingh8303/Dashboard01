@@ -1,5 +1,5 @@
 // Roles, systems, each person's access and the Activity Log in MongoDB. Everything is read at every request, so a change works at once.
-import { BOT, BUILTIN, PERMISSIONS, SCOPES, isAdmin, isAdminRole, isExpired, isOpen, mayChangeAccess, permissionsOf, roleId, scopeOf } from "./rules.js";
+import { BOT, BUILTIN, PERMISSIONS, SCOPES, isAdmin, isAdminRole, isExpired, isOpen, mayChangeAccess, permissionsOf, roleId, rolePerms, scopeOf } from "./rules.js";
 
 export const refuse = (message, status = 403) => Object.assign(new Error(message), { status });
 const text = (v) => (typeof v === "string" ? v.trim() : "");
@@ -128,9 +128,9 @@ export function createAccess(getDb, usersCol = "users", now = Date.now) {
       for (const s of sheet) {
         const key = idOf(s), own = saved.get(key), is = (k) => times[key] === 1 && own?.edited?.includes(k);
         if (own && !isOpen(own)) continue;
-        out.push({ ...s, key, ...(is("name") && { name: own.name }), ...(is("owner") && { owner: own.owner }), ...(is("depts") && { depts: own.depts, department: own.depts.join(" + ") }) });
+        out.push({ ...s, key, status: own?.status || "Live", ...(is("name") && { name: own.name }), ...(is("owner") && { owner: own.owner }), ...(is("depts") && { depts: own.depts, department: own.depts.join(" + ") }) });
       }
-      for (const s of saved.values()) if (s.manual && isOpen(s) && !times[s._id]) out.push({ key: s._id, id: sheetId(s.link) || null, name: s.name, depts: s.depts, department: s.depts.join(" + "), fileUrl: s.link, dashboardUrl: "", owner: s.owner, format: s.format || "Other", ranking: "", pc: "", hod: "" });
+      for (const s of saved.values()) if (s.manual && isOpen(s) && !times[s._id]) out.push({ key: s._id, status: s.status, id: sheetId(s.link) || null, name: s.name, depts: s.depts, department: s.depts.join(" + "), fileUrl: s.link, dashboardUrl: "", owner: s.owner, format: s.format || "Other", ranking: "", pc: "", hod: "" });
       return out;
     },
     saveSystem: (actor, b) => self.oneByOne(async () => {
@@ -155,7 +155,10 @@ export function createAccess(getDb, usersCol = "users", now = Date.now) {
         const { _id, ...rest } = old;
         await col("systems").insertOne({ ...rest, ...s, _id: id });
         for (const e of await col("userSystemAccess").find({ system: old._id }).toArray()) { const { _id: was, ...x } = e; await col("userSystemAccess").updateOne({ _id: keyOf(e.username, id) }, { $set: { ...x, system: id } }, { upsert: true }); await col("userSystemAccess").deleteOne({ _id: was }); }
-        for (const r of await col("roles").find({}).toArray()) if (r.systems?.includes(old._id)) await col("roles").updateOne({ _id: r._id }, { $set: { systems: r.systems.map((x) => (x === old._id ? id : x)) } });
+        for (const r of await col("roles").find({}).toArray()) {
+          const { [old._id]: perms, ...own } = r.own || {};
+          if (r.systems?.includes(old._id) || perms) await col("roles").updateOne({ _id: r._id }, { $set: { systems: (r.systems || []).map((x) => (x === old._id ? id : x)), own: perms ? { ...own, [id]: perms } : own } });
+        }
         await col("systems").deleteOne({ _id: old._id });
       }
       await self.record(actor.username, old ? "system changed" : "system added", s.name, notes);
@@ -177,11 +180,35 @@ export function createAccess(getDb, usersCol = "users", now = Date.now) {
       if (!notes.length) return { id };
       if (old && id === old._id) await col("roles").updateOne({ _id: id }, { $set: { ...r, builtin: !!old.builtin } }, { upsert: true });
       else {
-        await col("roles").insertOne({ _id: id, ...r, builtin: false });
+        await col("roles").insertOne({ _id: id, ...r, ...(old?.own && { own: old.own }), builtin: false });
         if (old) { await col(usersCol).updateMany({ role: old.name }, { $set: { role: name } }); await col("roles").deleteOne({ _id: old._id }); }
       }
       await self.record(actor.username, old ? "role changed" : "role added", name, notes);
       return { id };
+    }),
+    // What one role may do in single systems. changes: [{ system, on, perms }]. All of them or none.
+    saveRoleAccess: (actor, b) => self.oneByOne(async () => {
+      const r = (await self.roles()).find((x) => x._id === text(b?.id)), changes = b?.changes;
+      if (!r) throw refuse("This role does not exist.", 404);
+      if (isAdminRole(r._id)) throw refuse("The roles Owner and Admin cannot be changed.");
+      if (!Array.isArray(changes) || !changes.length || changes.length > 500) throw refuse("Nothing to save.", 400);
+      const known = new Map((await self.systems()).map((s) => [s._id, s.name])), on = new Set(r.systems || []), own = { ...r.own }, notes = [];
+      const words = (id) => (on.has(id) ? `ON: ${rolePerms({ ...r, own }, id).join(", ")}` : "OFF"), same = (a, c) => PERMISSIONS.every((p) => a.includes(p) === c.includes(p));
+      for (const c of changes) {
+        const id = text(c?.system);
+        if (!known.has(id)) throw refuse("This system does not exist.", 400);
+        if (typeof c.on !== "boolean") throw refuse("Choose ON or OFF for the system.", 400);
+        const perms = PERMISSIONS.filter((p) => Array.isArray(c.perms) && c.perms.includes(p)), from = words(id);
+        if (c.on && !perms.includes("view")) throw refuse("A system that is ON needs at least View.", 400);
+        if (c.on) { on.add(id); if (same(perms, r.perms || [])) delete own[id]; else own[id] = perms; } else { on.delete(id); delete own[id]; }
+        if (words(id) !== from) notes.push({ field: known.get(id), from, to: words(id) });
+      }
+      if (notes.length) {
+        const { _id, ...rest } = r;
+        await col("roles").updateOne({ _id }, { $set: { ...rest, systems: [...on], own } }, { upsert: true });
+        await self.record(actor.username, "role access changed", r.name, notes);
+      }
+      return { changed: notes.length };
     }),
     deleteRole: (actor, id) => self.oneByOne(async () => {
       const r = (await self.roles()).find((x) => x._id === text(id));

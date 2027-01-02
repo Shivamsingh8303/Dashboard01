@@ -6,7 +6,7 @@ export const BOT = "bot"; // Marketing Automation Bot, as a system
 
 export const roleId = (name) => String(name ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-// data: whose scores this role sees. perms: what this role may do in a system that is ON. systems: ON for everybody with this role. scope "department": ON for the systems of the person's own department.
+// data: whose scores this role sees. perms: what this role may do in a system that is ON. own: { systemId: perms } where that differs for one system. systems: ON for everybody with this role. scope "department": ON for the systems of the person's own department.
 const role = (name, data, perms, colour, icon, description, more) => ({ _id: roleId(name), name, data, perms, systems: [], colour, icon, description, builtin: true, ...more });
 export const BUILTIN = [
   role("Owner", "all", PERMISSIONS, "#B26A00", "Crown", "Full access. The only role that manages Admins and Owners."),
@@ -44,6 +44,9 @@ export function scopeOf(user, role) {
 }
 export const maySee = (see, name, dept) => see.scope === "all" || (see.scope === "department" && roleId(dept) === roleId(see.dept)) || (see.scope === "own" && String(name ?? "").trim().toLowerCase() === String(see.employee).trim().toLowerCase());
 
+// What a role may do in one system that is ON.
+export const rolePerms = (role, id) => (role?.own && Object.hasOwn(role.own, id) ? role.own[id] : role?.perms) || [];
+
 const dayInIndia = (ms) => new Date(ms + 330 * 60_000).toISOString().slice(0, 10);
 export const isExpired = (entry, now = Date.now()) => !!entry?.until && dayInIndia(now) > entry.until; // the last day still counts
 
@@ -55,7 +58,7 @@ export function permissionsOf({ user, role, system, entry, now = Date.now() }) {
   const old = user.canWork === true && system?.kind !== "app"; // the older "Can work in systems" switch: every sheet
   const own = role?.scope === "department" && !!user.dept && (system?.depts || []).some((d) => roleId(d) === roleId(user.dept));
   if (!(entry?.on ?? (old || own || !!role?.systems?.includes(system?._id)))) return [];
-  const has = new Set([...(role?.perms || []), ...(old ? ["view", "edit"] : []), ...(entry?.allow || [])]);
+  const has = new Set([...rolePerms(role, system?._id), ...(old ? ["view", "edit"] : []), ...(entry?.allow || [])]);
   for (const p of entry?.block || []) has.delete(p);
   return has.has("view") ? PERMISSIONS.filter((p) => has.has(p)) : []; // without View nothing else can be used
 }

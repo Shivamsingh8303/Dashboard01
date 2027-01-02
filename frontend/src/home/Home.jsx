@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CircleAlert, RefreshCw } from "lucide-react";
 import { allSystems, loadSystems } from "../DepartmentSystems";
 import { CountUp, calm } from "../motion";
+import { faceOf } from "../ui/tokens";
 import { Crown, FabricSteps, HeroArt, Ring } from "./HomeArt";
+import FinishChart from "./FinishChart";
 import { findPages, homeNumbers } from "./homeData";
 import "./home.css";
 
-const TONES = ["#1a73e8", "#7c3aed", "#0f766e", "#c2510c", "#c2267e"], toneOf = (name) => TONES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length];
-const Face = ({ name }) => <span className="hm-face" style={{ background: toneOf(name) }} aria-hidden="true">{name.charAt(0).toUpperCase()}</span>;
+const Face = ({ name }) => <span className="hm-face" style={{ background: faceOf(name) }} aria-hidden="true">{name.charAt(0).toUpperCase()}</span>;
 const score = (n) => (n == null ? "–" : n.toFixed(2)), number = (n) => n.toLocaleString("en-US");
 
 // Loops stand still while their part of the page cannot be seen.
@@ -53,6 +54,7 @@ export default function Home({ user, see, dark, hasScores, loading, error, onRet
         <HeroArt />
         <div className="hm-hello">
           <p className="hm-firm">Bhaskar Silk Mills Pvt. Ltd., Surat</p>
+          <p className="hm-date">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(/^(\w+) /, "$1, ")}</p>
           <h1 id="hm-title" aria-label={words.join(" ")}>{words.map((w, i) => <span key={i} aria-hidden="true" style={{ "--n": i }}>{w}{i === 1 ? <br /> : " "}</span>)}</h1>
           {wait ? <p className="hm-say"><i className="hm-bone light" style={{ width: "88%" }} /><i className="hm-bone light" style={{ width: "54%" }} /></p>
             : <p className="hm-say" aria-live="polite">{numbers ? d.sentence : error && hasScores ? "The scores could not be loaded." : "Open one of your pages below."}</p>}
@@ -96,6 +98,8 @@ export default function Home({ user, see, dark, hasScores, loading, error, onRet
               : <p className="hm-empty">Nobody has planned work for this choice yet.</p>}</section>
         </aside>}
       </div>
+
+      {team && (numbers || wait) && <FinishChart people={people} where={d.mill ? "" : d.where} wait={wait} onPerson={onPerson} />}
 
       <section className="hm-card hm-mill hm-loop" aria-labelledby="hm-mill">
         <h2 id="hm-mill">From grey fabric to finished cloth</h2>

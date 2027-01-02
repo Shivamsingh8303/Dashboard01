@@ -1,11 +1,12 @@
 import { Ban, Layers, Plus, ShieldCheck, UserCheck, UserPlus, Users } from "lucide-react";
 import { CountUp } from "../motion";
+import { PAGE_COLOURS } from "../ui/tokens";
 import { Btn, Load, useAdmin, useLoad } from "./kit";
 import { Entries } from "./ActivityLog";
 
 const CARDS = [
-  ["users", "Total users", Users, "#1A73E8", "a-users", ""], ["active", "Active users", UserCheck, "#137333", "a-users", "status=Active"], ["blocked", "Blocked users", Ban, "#C5221F", "a-users", "status=Blocked"],
-  ["roles", "Roles", ShieldCheck, "#5F35AE", "a-roles", ""], ["live", "Live systems", Layers, "#00838F", "a-systems", "status=Live"],
+  ["users", "Total users", Users, PAGE_COLOURS.score, "a-users", ""], ["active", "Active users", UserCheck, PAGE_COLOURS.survey, "a-users", "status=Active"], ["blocked", "Blocked users", Ban, PAGE_COLOURS.correction, "a-users", "status=Blocked"],
+  ["roles", "Roles", ShieldCheck, PAGE_COLOURS.fms, "a-roles", ""], ["live", "Live systems", Layers, PAGE_COLOURS.erp, "a-systems", "status=Live"],
 ];
 export default function Overview() {
   const { go } = useAdmin(), all = useLoad("access/overview");

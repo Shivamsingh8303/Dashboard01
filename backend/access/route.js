@@ -29,6 +29,7 @@ export default function registerAccessRoutes(app, { store, access, getSystems, g
   admin("/access/activity", (b) => access.activity(b));
   admin("/access/overview", () => access.overview());
   admin("/access/saveRole", (b, req) => access.saveRole(req.admin, b));
+  admin("/access/saveRoleAccess", (b, req) => access.saveRoleAccess(req.admin, b));
   admin("/access/deleteRole", (b, req) => access.deleteRole(req.admin, b.id));
   admin("/access/saveSystem", (b, req) => access.saveSystem(req.admin, b));
   admin("/access/preview", async (b) => { // what this person sees, without logging in as them

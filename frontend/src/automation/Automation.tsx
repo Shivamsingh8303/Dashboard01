@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { createMemoryRouter, Link, Navigate, Outlet, RouterProvider, useLocation, useRouteError } from "react-router-dom";
+import { createMemoryRouter, Link, matchRoutes, Navigate, Outlet, RouterProvider, useLocation, useRouteError } from "react-router-dom";
 import { KeyRound, LogOut } from "lucide-react";
 import "@xyflow/react/dist/base.css";
 import "./automation.css";
@@ -95,15 +95,16 @@ const pagesOf = (part: (typeof PARTS)[number], me: Me, may: May) =>
   (part.pages as [string, string, ("admin" | [string, string?])?][]).filter(([, , needs]) => !needs || (needs === "admin" ? me.role === "Admin" : (may as (a: string, l?: string) => boolean)(...needs)));
 
 /** The colours of the dashboard under the names that the pages use. */
-function coloursOf(t: Theme, dark: boolean): CSSProperties {
-  const pick = (light: string, night: string) => (dark ? night : light);
+function coloursOf(dark: boolean): CSSProperties {
+  // A colour of ui/tokens.js, made readable as text, or washed out as a background, on the card of this theme.
+  const text = (hue: string) => `color-mix(in srgb, var(--ui-hue-${hue}) ${dark ? 38 : 88}%, var(--ui-text))`, wash = (c: string) => `color-mix(in srgb, ${c} ${dark ? 20 : 12}%, var(--ui-card))`;
   return {
-    "--ink": t.text, "--muted": t.sub, "--white": t.card, "--ground": t.bg, "--line": t.border, "--action": t.primary, "--on": dark ? "#202124" : "#fff", "--on-colour": pick("#fff", "#202124"),
-    "--action-deep": pick("#1558b0", "#aecbfa"), "--edge": pick("#80868b", "#80868b"), "--wash": pick("#e8f0fe", "#2b3a52"), "--track": pick("#e8eaed", "#3c4043"),
-    "--bad": pick("#c5221f", "#f28b82"), "--bad-wash": pick("#fce8e6", "#442726"), "--warn": pick("#8a5300", "#fdd663"), "--warn-wash": pick("#fef7e0", "#40371d"),
-    "--good": pick("#137333", "#81c995"), "--good-wash": pick("#e6f4ea", "#21382a"), "--hot": pick("#a03c00", "#fdba74"), "--hot-wash": pick("#feefe3", "#45301f"),
-    "--mine": pick("#d9efe1", "#234032"), "--read": pick("#1a73e8", "#8ab4f8"), "--undyed": pick("#c4c7c5", "#5f6368"), "--thread-plain": pick("#5f6368", "#9aa0a6"), "--thread-off": pick("#80868b", "#80868b"),
-    "--thread-1": pick("#b26a00", "#fdd663"), "--thread-2": pick("#00838f", "#4dd0e1"), "--thread-3": pick("#c2267e", "#f9a8d4"), "--thread-4": pick("#5f35ae", "#c4b5fd"), "--thread-5": pick("#156105", "#81c995"),
+    "--ink": "var(--ui-text)", "--muted": "var(--ui-muted)", "--white": "var(--ui-card)", "--ground": "var(--ui-page)", "--line": "var(--ui-line)", "--action": "var(--ui-accent)", "--fill": "var(--ui-button)", "--on": "var(--ui-on-button)", "--on-colour": "var(--ui-card)",
+    "--action-deep": "var(--ui-hero)", "--edge": "var(--ui-muted)", "--wash": "var(--ui-selected)", "--track": "var(--ui-track)", "--haldi": "var(--ui-late)",
+    "--bad": "var(--ui-bad)", "--bad-wash": wash("var(--ui-bad)"), "--warn": "var(--ui-warn)", "--warn-wash": wash("var(--ui-late)"),
+    "--good": "var(--ui-good)", "--good-wash": wash("var(--ui-good)"), "--hot": text("correction"), "--hot-wash": wash("var(--ui-hue-correction)"),
+    "--mine": wash("var(--ui-good)"), "--read": text("score"), "--undyed": "var(--ui-muted)", "--thread-plain": "var(--ui-muted)", "--thread-off": "var(--ui-muted)",
+    "--thread-1": text("correction"), "--thread-2": text("erp"), "--thread-3": text("connectors"), "--thread-4": text("fms"), "--thread-5": text("survey"),
   } as CSSProperties;
 }
 
@@ -137,7 +138,7 @@ export default function Automation({ token, t, dark, tab, path, go, swap }: Prop
   }, []);
 
   return (
-    <div className="lk-bot" ref={box} style={coloursOf(t, dark)}>
+    <div className="lk-bot" ref={box} style={coloursOf(dark)}>
       {problem ? <ErrorNote retry={load}>The bot could not be opened. {problem}</ErrorNote>
         : me === undefined ? <Waking />
         : !session ? <Login onLogin={setMe} />
@@ -151,7 +152,9 @@ function Pages({ tab, path, go, swap }: Pick<Props, "tab" | "path" | "go" | "swa
   const { me } = useSession();
   const may = useMay();
   const part = PARTS.find((p) => p.id === tab) ?? PARTS[0]!;
-  const target = path || pagesOf(part, me, may)[0]?.[0] || "";
+  // An address that does not exist (an old link) opens the first page of the part.
+  const real = path && matchRoutes(routes, path)?.at(-1)?.route.path !== "*";
+  const target = (real && path) || pagesOf(part, me, may)[0]?.[0] || "";
   const [router] = useState(() => createMemoryRouter(routes, { initialEntries: [target || "/"] }));
   const wanted = useRef(target), move = useRef({ go, swap });
   wanted.current = target; move.current = { go, swap };
@@ -189,7 +192,7 @@ function Frame() {
   return (
     <>
       <nav className="bot-tabs" aria-label={part.label} ref={tabs}>
-        {pages.map(([path, name]) => <Link key={path} to={path} aria-current={path === page ? "page" : undefined}>{name}</Link>)}
+        {pages.length > 1 && pages.map(([path, name]) => <Link key={path} to={path} aria-current={path === page ? "page" : undefined}>{name}</Link>)}
         {!shared && <div className="bot-account">
           <span title="Logged in to the bot">{me.name}</span>
           <IconButton label="Change the password of the bot" onClick={() => setChanging(true)}><KeyRound size={17} /></IconButton>

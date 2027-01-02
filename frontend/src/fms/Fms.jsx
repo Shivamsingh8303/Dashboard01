@@ -1,11 +1,14 @@
 // The FMS pages: every rolled-out system's own jobs, read from its Google Sheet (backend/fms). Nothing is written to a sheet.
 import { useContext, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AlarmClock, CalendarCheck, CheckCircle2, Clock, Gauge, Hourglass, ListChecks, LogIn, MessageCircle, Search, Send } from "lucide-react";
-import { CountUp, Score, chartMotion } from "../motion";
+import { AlarmClock, CalendarCheck, CheckCircle2, Clock, Gauge, Hourglass, ListChecks, LogIn, LayoutGrid, MessageCircle, Send, Table2, Workflow } from "lucide-react";
+import { CountUp, chartMotion } from "../motion";
+import { PAGE_COLOURS } from "../ui/tokens";
+import { FilterPills, IconButton, SearchBox } from "../ui/kit";
+import { OpenSystem, SystemCard } from "../ui/SystemCard";
 import { ExtLink } from "../DepartmentSystems";
 import { MIN_JOBS, NO_NAME, datesOf, day, fill, inDept, keyOf, level, lowest, monday, ownScore, plural, rowsOf, score, shift, todayIst, total, two, waLink, weekRows } from "./numbers";
-import { Badge, Bar, Failed, Fms, Jobs, Note, Num, Row, RowLink, Table, Wait, button, field, fmsCss, fmsExport, toneOf, useCall, useNumbers, worstCol } from "./parts";
+import { Badge, Bar, Failed, Fms, Jobs, Note, Num, Row, RowLink, Table, Wait, button, field, fmsCss, fmsExport, ScoreChip, useCall, useNumbers, worstCol } from "./parts";
 
 const start = () => { const [a, b] = datesOf("month", todayIst()); return { kind: "month", start: a, end: b, dept: "" }; };
 let lastView = null; // the period and the department stay when another FMS page opens
@@ -13,13 +16,13 @@ const goodDates = (v) => v.start && v.end && v.start <= v.end && v.end <= todayI
 
 const PAGE = { "fms-dash": Dashboard, "fms-systems": Systems, "fms-bysystem": BySystem, "fms-bydoer": ByDoer, "fms-score": Scores, "fms-weak": Weak, "fms-remind": Reminders, "fms-doers": Doers, "fms-week": Weekly, "fms-ask": Ask, "fms-check": Check };
 
-export default function FmsPages({ tab, t, ui, api, isAdmin, onLogin, onAsk, go, exportRef }) {
+export default function FmsPages({ tab, t, ui, api, isAdmin, onLogin, onAsk, onOpen, go, exportRef }) {
   exportRef.current = fmsExport;
   const [view, set] = useState(() => (lastView ||= start())), [jobs, setJobs] = useState(null);
   const setView = (v) => { lastView = v; set(v); };
   const Current = PAGE[tab];
   return (
-    <Fms.Provider value={{ t, ui, api, isAdmin, onLogin, onAsk, go, view, setView, showJobs: (filter, title, count) => setJobs({ filter: { start: view.start, end: view.end, ...filter }, title, count }) }}>
+    <Fms.Provider value={{ t, ui, api, isAdmin, onLogin, onAsk, onOpen, go, view, setView, showJobs: (filter, title, count) => setJobs({ filter: { start: view.start, end: view.end, ...filter }, title, count }) }}>
       <style>{fmsCss(t)}</style>
       <div style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}><Current /></div>
       <Jobs ask={jobs} onClose={() => setJobs(null)} />
@@ -35,15 +38,9 @@ const nameCol = (label) => ({ key: "name", label });
 const badgeCol = { key: "level", label: "Result", value: (r) => level(r.score), show: (r) => <Badge value={r.score} /> };
 const textCol = (key, label, get, max = 240) => ({ key, label, value: get, show: (r) => <div style={{ whiteSpace: "normal", minWidth: String(get(r) || "").length > 24 ? 150 : 0, maxWidth: max }}>{get(r) || "–"}</div> });
 const listed = (set) => [...set].join(", ");
-function Find({ q, setQ, what }) {
-  const { t } = useContext(Fms);
-  return <label style={{ ...field(t), display: "inline-flex", alignItems: "center", gap: 8 }}><Search size={15} color={t.sub} style={{ flexShrink: 0 }} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Search ${what}`} placeholder={`Search ${what}`} style={{ border: "none", outline: "none", background: "transparent", color: t.text, fontSize: 13, fontFamily: "inherit", width: "100%", minWidth: 0 }} /></label>;
-}
+const Find = ({ q, setQ, what }) => <SearchBox label={`Search ${what}`} value={q} onChange={setQ} />;
 const has = (q, ...texts) => !q.trim() || texts.join(" ").toLowerCase().includes(q.trim().toLowerCase());
-function Pick({ value, onPick, options, label }) {
-  const { t } = useContext(Fms);
-  return <span role="group" aria-label={label} style={{ display: "inline-flex", flexWrap: "wrap", gap: 8 }}>{options.map(([id, text]) => <button key={id} className="lk-hover" aria-pressed={value === id} onClick={() => onPick(id)} style={button(t, value === id)}>{text}</button>)}</span>;
-}
+const Pick = ({ value, onPick, options, label }) => <FilterPills label={label} value={value} onChange={onPick} options={options} />;
 const Meaning = () => {
   const { t } = useContext(Fms);
   return (
@@ -99,15 +96,15 @@ function Dashboard() {
   </>;
 }
 function Tiles({ data }) {
-  const { t, ui, view } = useContext(Fms), all = total(rowsOf(data, "system", { dept: view.dept })), l = all.line, n = (x) => x.toLocaleString("en-IN"), tone = ui.tone[level(all.score)];
+  const { t, ui, view } = useContext(Fms), all = total(rowsOf(data, "system", { dept: view.dept })), l = all.line, n = (x) => x.toLocaleString("en-IN");
   return (
     <div className="lk-kpis" style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill,minmax(170px,1fr))" }}>
-      <ui.KpiCard t={t} icon={Gauge} label="Score (0 is the best)" value={two(all.score)} valueColor={tone?.fg} />
-      <ui.KpiCard t={t} icon={ListChecks} label="Planned" color="purple" value={n(l[0])} />
+      <ui.KpiCard t={t} icon={Gauge} label="Score (0 is the best)" color="blue" value={two(all.score)} note={level(all.score)} />
+      <ui.KpiCard t={t} icon={ListChecks} label="Planned" value={n(l[0])} />
       <ui.KpiCard t={t} icon={CheckCircle2} label="On time" color="green" value={n(l[1])} />
-      <ui.KpiCard t={t} icon={Clock} label="Late" color="orange" value={n(l[2])} />
-      <ui.KpiCard t={t} icon={Hourglass} label="Pending" color="blue" value={n(l[3])} />
-      <ui.KpiCard t={t} icon={AlarmClock} label="Late now, any week" color="red" value={n(l[4])} />
+      <ui.KpiCard t={t} icon={Clock} label="Late" color={l[2] > 0 ? "red" : undefined} value={n(l[2])} />
+      <ui.KpiCard t={t} icon={Hourglass} label="Pending" color={l[3] > 0 ? "red" : "green"} value={n(l[3])} />
+      <ui.KpiCard t={t} icon={AlarmClock} label="Late now, any week" color={l[4] > 0 ? "red" : "green"} value={n(l[4])} />
     </div>
   );
 }
@@ -133,7 +130,7 @@ function Trend({ data }) {
         <AreaChart data={points} margin={{ left: -10, right: 12, top: 8 }}>
           <defs><linearGradient id="fmsWeek" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={t.primary} stopOpacity={0.05} /><stop offset="100%" stopColor={t.primary} stopOpacity={0.35} /></linearGradient></defs>
           <CartesianGrid strokeDasharray="3 3" stroke={t.border} vertical={false} />
-          <XAxis dataKey="week" stroke={t.sub} fontSize={11} /><YAxis stroke={t.sub} fontSize={11} domain={["auto", 0]} />
+          <XAxis dataKey="week" stroke={t.sub} fontSize={12} /><YAxis stroke={t.sub} fontSize={12} domain={["auto", 0]} />
           <Tooltip labelFormatter={(w, p) => `Week from ${w} · ${(p?.[0]?.payload?.planned || 0).toLocaleString("en-IN")} planned`} contentStyle={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, color: t.text }} />
           <Area type="monotone" dataKey="score" name="Score" stroke={t.primary} strokeWidth={2} dot={{ r: 3, fill: t.primary }} fill="url(#fmsWeek)" {...chartMotion()} />
         </AreaChart>
@@ -159,7 +156,7 @@ function Now({ data }) {
         {box(ListChecks, "This week so far", n.week, `${n.weekDone.toLocaleString("en-IN")} of them done`)}
       </div>
       <div style={{ marginTop: 16, fontSize: 13, fontWeight: 600, display: "flex", justifyContent: "space-between", gap: 10 }}><span>Late now, by age</span><Num n={late} color={t.danger} open={() => showJobs({ what: "overdue" }, "All departments: late now", late)} /></div>
-      {[["Up to 7 days", t.warning], ["8 to 30 days", "#F29900"], ["More than 30 days", t.danger]].map(([label, color], i) => (
+      {[["Up to 7 days", t.warning], ["8 to 30 days", PAGE_COLOURS.correction], ["More than 30 days", t.danger]].map(([label, color], i) => (
         <div key={label} style={{ marginTop: 10, fontSize: 12.5 }}>
           <div style={{ display: "flex", justifyContent: "space-between" }}><span>{label}</span><b>{n.ages[i].toLocaleString("en-IN")}</b></div>
           <div style={{ marginTop: 4, height: 8, borderRadius: 4, background: t.track, overflow: "hidden" }}><div style={{ width: `${late ? (n.ages[i] / late) * 100 : 0}%`, height: "100%", borderRadius: 4, background: color }} /></div>
@@ -207,22 +204,28 @@ function Tasks({ what, title, note }) {
 
 /* ---- Systems ---- */
 function Systems() {
-  const { t, ui: { Panel, tone }, view } = useContext(Fms), call = usePeriod(), [q, setQ] = useState(""), [state, setState] = useState("");
+  const { t, ui: { Panel, tone }, view, onOpen } = useContext(Fms), call = usePeriod(), [q, setQ] = useState(""), [state, setState] = useState(""), [cards, setCards] = useState(true), [shown, setShown] = useState(30);
   return <>
     <Bar period={false} depts={deptsOf(call.data)}>
-      <select className="lk-hover" aria-label="Sheet" value={state} onChange={(e) => setState(e.target.value)} style={field(t)}><option value="">All sheets</option>{["Read", "Can't be read", "Not read yet", "No numbers", "No Google Sheet"].map((s) => <option key={s}>{s}</option>)}</select>
+      <select className="ui-select" aria-label="Sheet" value={state} onChange={(e) => setState(e.target.value)}><option value="">All sheets</option>{["Read", "Can't be read", "Not read yet", "No numbers", "No Google Sheet"].map((s) => <option key={s}>{s}</option>)}</select>
       <Find q={q} setQ={setQ} what="system, PC or HOD" />
+      <div className="ui-two" role="group" aria-label="View"><IconButton label="Cards" icon={LayoutGrid} aria-pressed={cards} onClick={() => setCards(true)} /><IconButton label="Table" icon={Table2} aria-pressed={!cards} onClick={() => setCards(false)} /></div>
     </Bar>
     <Wait call={call}>{(data) => {
       const list = data.info.filter((s) => inDept(data, s, view.dept)), rows = list.filter((s) => (!state || stateOf(s) === state) && has(q, s.name, s.pc, s.hod, s.owner)).map((s) => ({ ...s, key: s.id })).sort((a, b) => a.dept.localeCompare(b.dept) || a.name.localeCompare(b.name));
+      if (cards) return <section className="ui-group"><h2>Systems <span>{rows.length}</span></h2>
+        <Note style={{ marginBottom: 12 }}>{list.filter((s) => stateOf(s) === "Read").length} of {list.length} sheets are read. The table shows the stages of each system.</Note>
+        {rows.length ? <div className="ui-systems">{rows.slice(0, shown).map((s) => { const x = stateOf(s); return <SystemCard key={s.id} name={s.name} dept={s.dept} icon={Workflow} chips={[[x === "Read" ? "Sheet is read" : x, x === "Read" ? "good" : x === "Can't be read" || x === "No numbers" ? "poor" : ""], [s.format]]} owner={s.owner} url={s.url} onOpen={() => onOpen(s)} />; })}</div> : <Note>No systems match this filter.</Note>}
+        {rows.length > shown && <button onClick={() => setShown(rows.length)} style={{ ...button(t), marginTop: 16 }}>Show all {rows.length}</button>}
+      </section>;
       return <Panel t={t} title={`Systems · ${rows.length}`}>
         <Note style={{ marginBottom: 12 }}>{list.filter((s) => stateOf(s) === "Read").length} of {list.length} sheets are read. Press a system to see its stages: what, who, how and when, as written in the sheet.</Note>
         <Table main label="Systems" limit={100} rows={rows} empty="No systems match this filter." detail={(s) => <Stages s={s} />} cols={[
           nameCol("System"), { key: "dept", label: "Department" }, { key: "format", label: "Format", show: (s) => s.format || "–" },
-          { key: "state", label: "Sheet", value: stateOf, show: (s) => { const x = stateOf(s); return <span style={{ color: x === "Read" ? tone.Good.fg : x === "Can't be read" || x === "No numbers" ? tone.Poor.fg : t.sub, fontWeight: 600 }}>{x}</span>; } },
+          { key: "state", label: "Sheet", value: stateOf, show: (s) => { const x = stateOf(s); return <span style={{ color: x === "Read" ? tone.Good.ink : x === "Can't be read" || x === "No numbers" ? tone.Poor.ink : t.sub, fontWeight: 600 }}>{x}</span>; } },
           { key: "stages", label: "Stages", num: true, value: (s) => s.stages.filter((x) => x.counted).length, show: (s) => s.stages.filter((x) => x.counted).length || "–" }, { key: "people", label: "Doers", num: true, value: (s) => s.doers.filter(Boolean).length, show: (s) => s.doers.filter(Boolean).length || "–" },
           { key: "pc", label: "PC", show: (s) => s.pc || "–" }, { key: "hod", label: "HOD", show: (s) => s.hod || "–" }, { key: "owner", label: "Owner", show: (s) => s.owner || "–" },
-          { key: "url", label: "Link", show: (s) => (s.url ? <ExtLink t={t} href={s.url}>Open</ExtLink> : "–") },
+          { key: "url", label: "Link", show: (s) => <OpenSystem name={s.name} url={s.url} onOpen={() => onOpen(s)} /> },
         ]} />
       </Panel>;
     }}</Wait>
@@ -287,12 +290,12 @@ function Scores() {
   return <>
     <Bar period={false} depts={deptsOf(info.data)}>
       <Pick label="Score of" value={by} onPick={setBy} options={[["dept", "Departments"], ["system", "Systems"], ["doer", "Doers"]]} />
-      <select className="lk-hover" aria-label="Weeks" value={n} onChange={(e) => setN(Number(e.target.value))} style={field(t)}>{[4, 8, 12].map((x) => <option key={x} value={x}>{x} weeks</option>)}</select>
+      <select className="ui-select" aria-label="Weeks" value={n} onChange={(e) => setN(Number(e.target.value))}>{[4, 8, 12].map((x) => <option key={x} value={x}>{x} weeks</option>)}</select>
       <Find q={q} setQ={setQ} what="name" />
     </Bar>
     <Wait call={info.data ? call : info}>{() => {
       const data = call.data, rows = weekRows(data, info.data, by, view.dept).filter((r) => has(q, r.name)).map((r) => ({ ...r, score: r.all, line: [r.lines.reduce((a, l) => a + l[0], 0)] })).sort(lowest);
-      const cellOf = (get) => ({ show: (r) => <Score value={get(r) == null ? null : two(get(r))} />, value: get, style: (r) => ({ ...toneOf(ui, get(r)), fontWeight: 600 }), num: true });
+      const cellOf = (get) => ({ show: (r) => <ScoreChip value={get(r)} />, value: get, num: true });
       return <ui.Panel t={t} title="Score week by week">
         <Note style={{ marginBottom: 12 }}>0 is the best. Work done by the end of each week, Monday to Sunday; the last week is not finished yet. "All weeks" counts all jobs together, it is not an average of the scores.</Note>
         <Table main key={by} label={`Score by ${by === "dept" ? "department" : by}`} rows={rows} empty="No jobs were planned in these weeks." cols={[
@@ -328,14 +331,14 @@ function Weak() {
 function Weekly() {
   const { t, ui, ui: { Panel }, view } = useContext(Fms), first = monday(todayIst()), [week, setWeek] = useState(shift(first, -7)), end = shift(week, 6), call = useCall("period", [week, end]);
   const over = { start: week, end }, dept = useNumbers((r) => ({ ...over, dept: r.dept })), sys = useNumbers((r) => ({ ...over, dept: view.dept, system: r.system })), who = useNumbers((r) => ({ ...over, dept: view.dept, doer: r.doer }));
-  const before = { key: "before", label: "Week before", num: true, value: (r) => score(r.prev), show: (r) => two(score(r.prev)), style: (r) => toneOf(ui, score(r.prev)) }, cols = (n) => [n[0], badgeCol, before, n[1], ...n.slice(2, 6)];
+  const before = { key: "before", label: "Week before", num: true, value: (r) => score(r.prev), show: (r) => <ScoreChip value={score(r.prev)} /> }, cols = (n) => [n[0], badgeCol, before, n[1], ...n.slice(2, 6)];
   return <>
-    <Bar period={false} depts={deptsOf(call.data)}><select className="lk-hover" aria-label="Week" value={week} onChange={(e) => setWeek(e.target.value)} style={field(t)}>{Array.from({ length: 12 }, (_, i) => shift(first, -7 * (i + 1))).map((w) => <option key={w} value={w}>{day(w)} to {day(shift(w, 6))}</option>)}</select></Bar>
+    <Bar period={false} depts={deptsOf(call.data)}><select className="ui-select" aria-label="Week" value={week} onChange={(e) => setWeek(e.target.value)}>{Array.from({ length: 12 }, (_, i) => shift(first, -7 * (i + 1))).map((w) => <option key={w} value={w}>{day(w)} to {day(shift(w, 6))}</option>)}</select></Bar>
     <Wait call={call}>{(data) => {
       const rows = (by) => rowsOf(data, by, { dept: view.dept }).filter((r) => r.line[0]).sort(lowest), depts = rows("dept"), all = total(rows("system")), l = all.line, doers = rows("doer").filter((r) => r.doer && r.line[0] >= MIN_JOBS);
       return <>
         <Panel t={t} title={`Week ${day(data.start)} to ${day(data.end)}${view.dept ? ` · ${view.dept}` : ""}`}>
-          {l[0] ? <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7 }}>Score <b style={{ color: ui.tone[level(all.score)].fg }}>{two(all.score)}</b>{all.change != null && <> ({all.change >= 0 ? "+" : ""}{all.change.toFixed(2)} against the week before)</>}. Of {plural(l[0], "planned job")}, {l[1].toLocaleString("en-IN")} were done on time, {l[2].toLocaleString("en-IN")} late, and {l[3].toLocaleString("en-IN")} were not done by the end of the week.</p> : <p style={{ margin: 0 }}>No FMS jobs were planned in this week.</p>}
+          {l[0] ? <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7 }}>Score <b style={{ color: ui.tone[level(all.score)].ink }}>{two(all.score)}</b>{all.change != null && <> ({all.change >= 0 ? "+" : ""}{all.change.toFixed(2)} against the week before)</>}. Of {plural(l[0], "planned job")}, {l[1].toLocaleString("en-IN")} were done on time, {l[2].toLocaleString("en-IN")} late, and {l[3].toLocaleString("en-IN")} were not done by the end of the week.</p> : <p style={{ margin: 0 }}>No FMS jobs were planned in this week.</p>}
           <Note style={{ marginTop: 8 }}>Counted as the week stood at its end: a job done after Sunday stays pending here. "Export Report" on top saves the departments as PDF or Excel.</Note>
         </Panel>
         <Panel t={t} title="Departments"><Table main label={`Weekly report ${day(data.start)} to ${day(data.end)}`} rows={depts} empty="No jobs." cols={[nameCol("Department"), ...cols(dept)]} /></Panel>
@@ -349,7 +352,7 @@ function Weekly() {
 /* ---- Reminders and Doers: phone numbers, so only for the Admin ---- */
 function AdminOnly({ what }) {
   const { t, ui: { Panel }, onLogin } = useContext(Fms);
-  return <Panel t={t}><Row><span style={{ flex: "1 1 240px", fontSize: 13.5, lineHeight: 1.55 }}>{what}</span><button className="lk-hover" onClick={onLogin} style={{ ...button(t), background: t.primary, color: t.onPrimary, borderColor: t.primary }}><LogIn size={15} /> Login as Admin</button></Row></Panel>;
+  return <Panel t={t}><Row><span style={{ flex: "1 1 240px", fontSize: 13.5, lineHeight: 1.55 }}>{what}</span><button className="lk-hover" onClick={onLogin} style={{ ...button(t), background: t.button, color: t.onButton, borderColor: t.button }}><LogIn size={15} /> Login as Admin</button></Row></Panel>;
 }
 const HOD = (name) => `hod ${name}`; // the HOD numbers are kept apart from the doers'
 function Reminders() {
@@ -362,7 +365,7 @@ function Reminders() {
   const line = (j) => `• ${j.system}: ${j.stage} (Plan ${day(j.planned)}, ${plural(j.days, "day")} late)`;
   return <>
     <Bar period={false} depts={late.data?.depts || []}>
-      <label style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, color: t.sub }}>Tell the HOD after<select value={days} onChange={(e) => setDays(Number(e.target.value))} style={field(t)}>{[1, 2, 3, 5, 7, 15, 30].map((n) => <option key={n} value={n}>{plural(n, "day")}</option>)}</select></label>
+      <label style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, color: t.sub }}>Tell the HOD after<select className="ui-select" value={days} onChange={(e) => setDays(Number(e.target.value))}>{[1, 2, 3, 5, 7, 15, 30].map((n) => <option key={n} value={n}>{plural(n, "day")}</option>)}</select></label>
       <Find q={q} setQ={setQ} what="name" />
       <button className="lk-hover" onClick={() => { setSaid(""); setWords(words ? null : { ...people.data?.wording }); }} disabled={!people.data} aria-expanded={!!words} style={button(t, !!words)}>Message wording</button>
     </Bar>
@@ -370,7 +373,7 @@ function Reminders() {
     {said && <Note style={{ color: said === "Saved." ? t.success : t.danger }}><span role="status">{said}</span></Note>}
     {words && <Panel t={t} title="Message wording">{[["doer", "To a doer", "{doer} {count} {jobs}"], ["head", "To the HOD", "{name} {dept} {count} {days} {jobs}"]].map(([k, label, hint]) => (
       <label key={k} style={{ display: "block", marginBottom: 14, fontSize: 13, fontWeight: 600 }}>{label} <span style={{ fontWeight: 400, color: t.sub }}>These words are filled in: {hint}</span><textarea rows={5} value={words[k]} onChange={(e) => setWords({ ...words, [k]: e.target.value })} style={{ ...field(t), display: "block", width: "100%", marginTop: 6, borderRadius: 12, lineHeight: 1.5, resize: "vertical" }} /></label>
-    ))}<button className="lk-hover" onClick={save} style={{ ...button(t), background: t.primary, color: t.onPrimary, borderColor: t.primary }}>Save wording</button></Panel>}
+    ))}<button className="lk-hover" onClick={save} style={{ ...button(t), background: t.button, color: t.onButton, borderColor: t.button }}>Save wording</button></Panel>}
     <Wait call={late.data ? (people.data ? late : people) : late} label="Finding the late work…">{() => {
       const doers = late.data.doers.filter((d) => (!view.dept || d.depts.includes(view.dept)) && has(q, d.name)), heads = late.data.heads.filter((h) => (!view.dept || h.depts.includes(view.dept)) && has(q, h.dept, h.name)), w = people.data.wording;
       return <>
@@ -390,7 +393,7 @@ function Reminder({ id, title, text, note, person, mark, today, sent }) {
     <div style={{ border: `1px solid ${t.border}`, borderRadius: 12, padding: 14, minWidth: 0 }}>
       <div style={{ fontSize: 14, fontWeight: 600, overflowWrap: "anywhere" }}>{title}</div><Note style={{ margin: "2px 0 10px" }}>{note}{mark?.day === today && <><br />Opened in WhatsApp today by {mark.by}</>}</Note>
       <Row style={{ gap: 8 }}>
-        {person?.phone ? <a className="lk-hover" href={waLink(person.phone, text)} target="_blank" rel="noopener noreferrer" onClick={() => sent(id)} style={{ ...button(t), textDecoration: "none", background: "#188038", borderColor: "#188038", color: "#fff" }}><MessageCircle size={15} /> Open in WhatsApp</a> : <button className="lk-hover" onClick={() => go("fms-doers")} style={button(t)}>Add number</button>}
+        {person?.phone ? <a className="lk-hover" href={waLink(person.phone, text)} target="_blank" rel="noopener noreferrer" onClick={() => sent(id)} style={{ ...button(t), textDecoration: "none", background: PAGE_COLOURS.survey, borderColor: PAGE_COLOURS.survey, color: t.onButton }}><MessageCircle size={15} /> Open in WhatsApp</a> : <button className="lk-hover" onClick={() => go("fms-doers")} style={button(t)}>Add number</button>}
         <button className="lk-hover" onClick={() => setShow(!show)} aria-expanded={show} style={button(t)}>{show ? "Hide message" : "Show message"}</button>
       </Row>
       {show && <pre style={{ margin: "12px 0 0", padding: 12, borderRadius: 10, background: t.hover, fontSize: 12.5, lineHeight: 1.55, fontFamily: "inherit", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</pre>}
@@ -423,7 +426,7 @@ function Person({ id, name, person, onSaved }) {
     <form onSubmit={save} style={{ display: "flex", alignItems: "center", gap: 8 }}>
       <input value={now.empId} onChange={set("empId")} placeholder="Employee ID" aria-label={`Employee ID of ${name}`} style={{ ...field(t), width: 112 }} />
       <input value={now.phone} onChange={set("phone")} type="tel" inputMode="tel" placeholder="WhatsApp number" aria-label={`WhatsApp number of ${name}`} style={{ ...field(t), width: 152 }} />
-      {form && <button className="lk-hover" disabled={state === "busy"} style={{ ...button(t), background: t.primary, color: t.onPrimary, borderColor: t.primary }}>{state === "busy" ? "Saving…" : "Save"}</button>}
+      {form && <button className="lk-hover" disabled={state === "busy"} style={{ ...button(t), background: t.button, color: t.onButton, borderColor: t.button }}>{state === "busy" ? "Saving…" : "Save"}</button>}
       {state && state !== "busy" && <span role="status" style={{ fontSize: 12.5, whiteSpace: "normal", color: state === "Saved" ? t.success : t.danger }}>{state}</span>}
     </form>
   );
@@ -443,7 +446,7 @@ function Ask() {
     <Panel t={t} title="Ask about your systems">
       <form onSubmit={(e) => { e.preventDefault(); ask(q); }} style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} aria-label="Question about FMS" placeholder="Ask about late work, a system, a stage or a doer" style={{ ...field(t), flex: "1 1 240px", minHeight: 46, fontSize: 14 }} />
-        <button className="lk-hover" disabled={!q.trim()} style={{ ...button(t), minHeight: 46, padding: "8px 22px", background: t.primary, color: t.onPrimary, borderColor: t.primary, opacity: q.trim() ? 1 : 0.5 }}><Send size={16} /> Ask</button>
+        <button className="lk-hover" disabled={!q.trim()} style={{ ...button(t), minHeight: 46, padding: "8px 22px", background: t.button, color: t.onButton, borderColor: t.button, opacity: q.trim() ? 1 : 0.5 }}><Send size={16} /> Ask</button>
       </form>
       <Note style={{ margin: "14px 0 10px" }}>The answer comes in the BSM Assistant chat. Or press an example:</Note>
       <Row>{examples.map((x) => <button key={x} className="lk-hover" onClick={() => ask(x)} style={{ ...button(t), whiteSpace: "normal", textAlign: "left" }}>{x}</button>)}</Row>
@@ -459,11 +462,11 @@ function Check() {
     <Bar period={false} depts={deptsOf(call.data)}><Pick label="Result" value={only} onPick={setOnly} options={[["", "All"], ["Same", "Same"], ["Differs", "Differs"], ["No own score", "No own score"]]} /></Bar>
     <Wait call={call}>{(data) => {
       const list = data.info.filter((s) => s.has && inDept(data, s, view.dept)).map((s) => ({ ...s, key: s.id })), count = (r) => list.filter((s) => result(s) === r).length, rows = list.filter((s) => !only || result(s) === only).sort((a, b) => "DNS".indexOf(result(a)[0]) - "DNS".indexOf(result(b)[0]) || a.name.localeCompare(b.name));
-      const pair = (k, label) => ({ key: k, label, num: true, value: (s) => (s.check ? s.check.own[k] : null), show: (s) => { const a = s.check?.own[k], b = s.check?.mine[k]; return !s.check ? "–" : a === b ? a.toLocaleString("en-IN") : <span style={{ color: tone.Poor.fg, fontWeight: 600 }}>{a.toLocaleString("en-IN")} / {b.toLocaleString("en-IN")}</span>; } });
+      const pair = (k, label) => ({ key: k, label, num: true, value: (s) => (s.check ? s.check.own[k] : null), show: (s) => { const a = s.check?.own[k], b = s.check?.mine[k]; return !s.check ? "–" : a === b ? a.toLocaleString("en-IN") : <span style={{ color: tone.Poor.ink, fontWeight: 600 }}>{a.toLocaleString("en-IN")} / {b.toLocaleString("en-IN")}</span>; } });
       return <Panel t={t} title="Do the sheets' own scores say the same?">
         <Note style={{ marginBottom: 12 }}>The score tab in the sheet itself against the count of this dashboard, for the same days. <b>{count("Same")} the same, {count("Differs")} differ, {count("No own score")} without an own score.</b> Where two numbers stand together, the first is the sheet's and the second is ours. Nothing is changed in the sheet.</Note>
         <Table main limit={100} label="Accuracy check" rows={rows} empty="No system in this list." cols={[
-          nameCol("System"), { key: "result", label: "Result", value: result, show: (s) => { const r = result(s); return <span style={{ color: r === "Same" ? tone.Good.fg : r === "Differs" ? tone.Poor.fg : t.sub, fontWeight: 700 }}>{r === "Same" ? "✓ Same" : r === "Differs" ? "✗ Differs" : r}</span>; } },
+          nameCol("System"), { key: "result", label: "Result", value: result, show: (s) => { const r = result(s); return <span style={{ color: r === "Same" ? tone.Good.ink : r === "Differs" ? tone.Poor.ink : t.sub, fontWeight: 700 }}>{r === "Same" ? "✓ Same" : r === "Differs" ? "✗ Differs" : r}</span>; } },
           { key: "own", label: "Sheet's score", num: true, value: (s) => (s.check ? ownScore(s.check.own) : null), show: (s) => two(s.check ? ownScore(s.check.own) : null) }, { key: "mine", label: "Our score", num: true, value: (s) => (s.check ? ownScore(s.check.mine) : null), show: (s) => two(s.check ? ownScore(s.check.mine) : null) }, { key: "ranking", label: "Ranking in the list", num: true, tip: "System Creation FMS, System Details", value: (s) => (s.ranking === "" || s.ranking == null ? null : Number(s.ranking)), show: (s) => s.ranking || "–" },
           pair("planned", "Planned"), pair("done", "Done"), pair("onTime", "On time"), { key: "days", label: "Days in the sheet", value: (s) => s.check?.start, show: (s) => (s.check ? `${day(s.check.start)} to ${day(s.check.end)}` : "–") }, { key: "dept", label: "Department" }, { key: "url", label: "Link", show: (s) => <ExtLink t={t} href={s.url}>Open</ExtLink> },
         ]} />
