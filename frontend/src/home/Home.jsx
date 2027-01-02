@@ -33,7 +33,7 @@ const tilt = {
 // A real link: a normal click stays inside the dashboard, Ctrl or the middle button opens a new tab.
 const Go = ({ href, onOpen, ...p }) => (href ? <a {...p} href={href} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); onOpen(); }} /> : <button type="button" {...p} onClick={onOpen} />);
 
-export default function Home({ user, see, dark, hasScores, loading, error, onRetry, kpis, people, all, depts, setDepts, options, moreFilters, clearFilters, syncText, pages, q, setQ, links, onPerson, api, openSystem }) {
+export default function Home({ user, see, dark, hasScores, loading, error, onRetry, kpis, people, all, depts, setDepts, options, dates, dated, moreFilters, clearFilters, syncText, pages, q, setQ, links, onPerson, api, openSystem }) {
   const box = useLoops(), name = user.fullName || user.username, list = useRef(null), [group, setGroup] = useState("All");
   const d = useMemo(() => homeNumbers({ kpis, people, depts, see }), [kpis, people, depts, see]);
   const groups = ["All", ...["Performance", "Work", "Admin"].filter((g) => pages.some((p) => p.group === g))], shown = findPages(pages, group, q), wait = hasScores && loading, team = see.scope !== "own",  numbers = hasScores && !loading && !error;
@@ -43,7 +43,7 @@ export default function Home({ user, see, dark, hasScores, loading, error, onRet
   const cards = [
     { k: "score", label: d.mill || d.own ? (d.own ? "Your average score" : "Average score") : `${put}average score`, value: score(d.score), colour: "blue", note: "0 is the best score", art: <Ring half value={d.score == null ? 0 : Math.max(0, Math.min(100, 100 + d.score))} colour="var(--blue)" /> },
     { k: "done", label: "Completion", value: d.completion == null ? "–" : `${d.completion.toFixed(1)}%`, colour: "good", note: `${number(d.records)} activity records`, art: <Ring value={d.completion || 0} colour="var(--good)" /> },
-    { k: "pending", label: "Pending", value: number(d.pending), colour: d.pending ? "bad" : "good", note: !d.pending ? "Nothing is waiting" : d.own || people.length < 2 || !d.top ? "Up to today" : `${d.share}% ${d.share === 1 ? "is" : "are"} with ${d.top.name}`, art: <Ring value={d.pending ? (people.length < 2 ? 100 : d.share) : 0} colour={d.pending ? "var(--bad)" : "var(--good)"} /> },
+    { k: "pending", label: "Pending", value: number(d.pending), colour: d.pending ? "bad" : "good", note: !d.pending ? "Nothing is waiting" : d.own || people.length < 2 || !d.top ? (dated ? "In the chosen dates" : "Up to today") : `${d.share}% ${d.share === 1 ? "is" : "are"} with ${d.top.name}`, art: <Ring value={d.pending ? (people.length < 2 ? 100 : d.share) : 0} colour={d.pending ? "var(--bad)" : "var(--good)"} /> },
     { k: "people", label: "Employees", value: number(d.people), colour: "ink", note: d.own ? "Linked to your login" : d.mill ? "In all departments" : `In ${d.where}`, art: <span className="hm-faces">{d.faces.map((n) => <Face key={n} name={n} />)}</span> },
   ];
 
@@ -59,10 +59,13 @@ export default function Home({ user, see, dark, hasScores, loading, error, onRet
           <div className="hm-do">
             {hasScores && <Go className="hm-white" href={links.pending.href} onOpen={links.pending.open}>See pending work</Go>}
             <button type="button" className="hm-line-btn" onClick={scrollToPages}>Open a page</button>
-            {hasScores && see.scope === "all" && <select className="hm-line-btn" aria-label="Department" value={depts.length > 1 ? "many" : depts[0] || ""} onChange={(e) => setDepts(e.target.value ? [e.target.value] : [])}>
+          </div>
+          {hasScores && <div className="hm-pick" role="group" aria-label="Filters">
+            {see.scope === "all" && <select className="hm-line-btn" aria-label="Department" value={depts.length > 1 ? "many" : depts[0] || ""} onChange={(e) => setDepts(e.target.value ? [e.target.value] : [])}>
               <option value="">All departments</option>{depts.length > 1 && <option value="many" disabled>{depts.length} departments</option>}{options.map((o) => <option key={o}>{o}</option>)}
             </select>}
-          </div>
+            {dates}
+          </div>}
         </div>
       </section>
 
