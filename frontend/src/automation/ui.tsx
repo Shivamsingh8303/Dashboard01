@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttribu
 import { Check, Copy, User, X } from "lucide-react";
 import type { PersonName } from "./shared/api.ts";
 import { api } from "./api.ts";
-import { silk } from "./cloth.tsx";
+import { faceOf } from "../ui/tokens.js";
 
 export const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
@@ -154,8 +154,7 @@ export function PersonSelect({ id, label, value, team, none, onChange }: { id?: 
 /** The first letters of a name, always on the same colour for the same name. */
 export function Initials({ name }: { name: string }) {
   const letters = name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? "").join("").toUpperCase();
-  const sum = [...name].reduce((n, c) => n + c.codePointAt(0)!, 0);
-  return <span className="initials" style={{ "--colour": silk(sum) } as CSSProperties} aria-hidden>{letters || <User size={18} />}</span>;
+  return <span className="initials" style={{ "--colour": faceOf(name) } as CSSProperties} aria-hidden>{letters || <User size={18} />}</span>;
 }
 
 /** `rows`: for a text of several lines. `secret`: shown as dots, and still copied. */

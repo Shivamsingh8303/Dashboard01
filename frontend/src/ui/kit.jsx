@@ -7,7 +7,7 @@ import "./ui.css";
 export const Button = ({ look = "plain", icon: I, busy, children, className = "", ...p }) => (
   <button type="button" {...p} disabled={p.disabled || busy} aria-busy={busy || undefined} className={`ui-btn ${look} ${className}`}>{busy ? <ButtonSpin /> : I && <I size={17} aria-hidden="true" />}{children}</button>
 );
-export const IconButton = ({ label, icon: I, className = "", ...p }) => <button type="button" {...p} aria-label={label} title={label} className={`ui-icon-btn ${className}`}><I size={19} aria-hidden="true" /></button>;
+export const IconButton = ({ label, icon: I, className = "", title = label, ...p }) => <button type="button" {...p} aria-label={label} title={title} className={`ui-icon-btn ${className}`}><I size={19} aria-hidden="true" /></button>;
 
 // The heading of a page. Filters or the main button go in as children.
 export const PageHeader = ({ title, text, onBack, children }) => (
@@ -88,8 +88,9 @@ export function Field({ label, hint, error, children }) { // children: (props fo
 }
 
 // A panel from the side, or a small window in the middle. The browser keeps the keyboard inside and closes it with Esc.
-export function SidePanel({ title, text, onClose, foot, small, wide, children }) {
-  const box = useRef(null), head = useId(), [closing, setClosing] = useState(false), close = () => { setClosing(true); setTimeout(onClose, calm() ? 0 : SPEED.fast); };
+// before: asked when it is closed; false keeps it open.
+export function SidePanel({ title, text, onClose, foot, small, wide, before, children }) {
+  const box = useRef(null), head = useId(), [closing, setClosing] = useState(false), close = () => { if (before && !before()) return; setClosing(true); setTimeout(onClose, calm() ? 0 : SPEED.fast); };
   useEffect(() => { const d = box.current, was = document.activeElement; d.showModal(); document.documentElement.classList.add("ui-still"); return () => { d.close(); document.documentElement.classList.remove("ui-still"); was?.focus?.(); }; }, []);
   return (
     <dialog ref={box} className={`ui-panel${small ? " small" : ""}${wide ? " wide" : ""}${closing ? " closing" : ""}`} aria-labelledby={head} onMouseDown={(e) => { if (e.target === box.current) close(); }}

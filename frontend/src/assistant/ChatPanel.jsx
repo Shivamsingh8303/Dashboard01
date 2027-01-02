@@ -72,7 +72,7 @@ const chatCss = (t) => `
   @keyframes lkDot{40%{opacity:1;transform:translateY(-3px)}}
   @keyframes lkHello{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(1.9)}}
   @keyframes lkGrow{from{transform:scaleX(0)}}
-  .lk-fab{position:fixed;right:24px;bottom:24px;z-index:41;width:48px;height:48px;border:none;border-radius:50%;cursor:pointer;background:${t.button};color:${t.onButton};box-shadow:0 6px 20px rgba(0,0,0,.25);display:grid;place-items:center;transition:transform var(--lk-base) var(--lk-ease),box-shadow var(--lk-fast) ease!important}
+  .lk-fab{position:fixed;right:24px;bottom:24px;z-index:41;width:48px;height:48px;border:none;border-radius:50%;cursor:pointer;background:${t.button};color:${t.onButton};box-shadow:0 6px 20px rgb(0 0 0/.25);display:grid;place-items:center;transition:transform var(--lk-base) var(--lk-ease),box-shadow var(--lk-fast) ease!important}
   .lk-fab.open{z-index:76}
   .lk-fab.raised:not(.open){transform:translateY(-56px)}
   .lk-fab::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:${t.primary};opacity:0;animation:lkHello 1.2s ease-out 1.5s 2}
@@ -83,10 +83,10 @@ const chatCss = (t) => `
   .lk-fab.open .lk-fab-chat{transform:rotate(135deg) scale(.3)}
   .lk-fab:active span{scale:.85}
   @media(hover:hover){.lk-fab:not(.open):hover .lk-fab-chat{transform:rotate(-12deg) scale(1.12)}}
-  .lk-chat{position:fixed;right:24px;bottom:84px;z-index:75;width:390px;height:min(620px,calc(100dvh - 108px));border-radius:16px;box-shadow:0 12px 40px rgba(60,64,67,.3);overflow:hidden;animation:lkChatIn var(--lk-slow) var(--lk-move) backwards}
+  .lk-chat{position:fixed;right:24px;bottom:84px;z-index:75;width:390px;height:min(620px,calc(100dvh - 108px));border-radius:16px;box-shadow:0 12px 40px rgb(0 0 0/.3);overflow:hidden;animation:lkChatIn var(--lk-slow) var(--lk-move) backwards}
   .lk-chat.wide{width:min(960px,calc(100vw - 48px));height:calc(100dvh - 108px)}
   .lk-closing>.lk-chat{animation:lkChatOut var(--lk-base) cubic-bezier(.4,0,1,1) both}
-  .lk-side{position:absolute;inset:0 auto 0 0;z-index:3;width:min(300px,100%);box-sizing:border-box;display:flex;flex-direction:column;box-shadow:8px 0 24px rgba(60,64,67,.25);animation:lkSide var(--lk-base) var(--lk-ease)}
+  .lk-side{position:absolute;inset:0 auto 0 0;z-index:3;width:min(300px,100%);box-sizing:border-box;display:flex;flex-direction:column;box-shadow:8px 0 24px rgb(0 0 0/.25);animation:lkSide var(--lk-base) var(--lk-ease)}
   .lk-closing>.lk-side{animation:lkSideOut var(--lk-fast) ease-in both}
   @keyframes lkSideOut{to{transform:translateX(-24px);opacity:0}}
   @media(min-width:641px){.lk-chat.wide .lk-side{position:static;flex:none;width:260px;box-shadow:none}}
@@ -105,8 +105,8 @@ const chatCss = (t) => `
   .lk-dots i:nth-child(2){animation-delay:.15s}.lk-dots i:nth-child(3){animation-delay:.3s}
   .lk-bar{animation:lkGrow var(--lk-slow) var(--lk-ease) backwards}
   .lk-chat button:focus-visible,.lk-chat textarea:focus-visible,.lk-chat input:focus-visible,.lk-chat select:focus-visible{outline:2px solid ${t.primary};outline-offset:1px}
-  .lk-chat header button:focus-visible,.lk-chat header select:focus-visible{outline:2px solid #FFFFFF;outline-offset:1px}
-  .lk-chat header button:not(:disabled):hover{background:rgba(255,255,255,.18)!important}
+  .lk-chat header button:focus-visible,.lk-chat header select:focus-visible{outline:2px solid var(--ui-on-hero);outline-offset:1px}
+  .lk-chat header button:not(:disabled):hover{background:rgb(255 255 255/.18)!important}
   .lk-chat .lk-mic-on{animation:lkMic 1.4s ease-in-out infinite}
   .lk-chat button:disabled{opacity:.45;cursor:default!important}
   @media(max-width:640px){
@@ -277,14 +277,14 @@ export default function ChatPanel({ t, apiUrl, page, name, user = "guest", filte
     <section className={`lk-chat${wide ? " wide" : ""}`} role="dialog" aria-label="BSM Assistant" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); if (custom) setCustom(null); else if (side) setSide(false); else close(); } }} style={{
       display: "flex", flexDirection: "column", background: t.card, color: t.text, border: `1px solid ${t.border}`,
     }}>
-      <header style={{ display: "flex", alignItems: "center", gap: 4, padding: "12px 10px", background: HEAD, color: "#FFFFFF" }}>
-        <button onClick={() => { setCustom(null); setSide(!side); }} aria-expanded={side} aria-label="Chat history" title="Chat history" style={iconBtn(t, "#FFFFFF")}><History size={17} /></button>
+      <header style={{ display: "flex", alignItems: "center", gap: 4, padding: "12px 10px", background: HEAD, color: "var(--ui-on-hero)" }}>
+        <button onClick={() => { setCustom(null); setSide(!side); }} aria-expanded={side} aria-label="Chat history" title="Chat history" style={iconBtn(t, "var(--ui-on-hero)")}><History size={17} /></button>
         <h3 style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: 700, color: "inherit", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>BSM Assistant</h3>
-        {voice && <button onClick={toggleMute} aria-pressed={muted} aria-label="Mute spoken answers" title={muted ? "Spoken answers are off" : "Spoken answers are on"} style={iconBtn(t, "#FFFFFF")}>{muted ? <VolumeX size={17} /> : <Volume2 size={17} />}</button>}
-        <button onClick={newChat} disabled={!msgs.length} aria-label="New chat" title="New chat" style={iconBtn(t, "#FFFFFF")}><SquarePen size={16} /></button>
-        <button onClick={() => { setSide(false); setCustom(custom ? null : "voice"); }} aria-expanded={!!custom} aria-label="Customize: voice, connectors, plugins" title="Voice, connectors, plugins" style={iconBtn(t, "#FFFFFF")}><SlidersHorizontal size={16} /></button>
-        <button onClick={() => setWide(!wide)} className="lk-wide" aria-pressed={wide} aria-label="Wide chat" title={wide ? "Make the chat smaller" : "Make the chat wider"} style={iconBtn(t, "#FFFFFF")}>{wide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
-        <button onClick={close} aria-label="Close chat" style={iconBtn(t, "#FFFFFF")}><X size={18} /></button>
+        {voice && <button onClick={toggleMute} aria-pressed={muted} aria-label="Mute spoken answers" title={muted ? "Spoken answers are off" : "Spoken answers are on"} style={iconBtn(t, "var(--ui-on-hero)")}>{muted ? <VolumeX size={17} /> : <Volume2 size={17} />}</button>}
+        <button onClick={newChat} disabled={!msgs.length} aria-label="New chat" title="New chat" style={iconBtn(t, "var(--ui-on-hero)")}><SquarePen size={16} /></button>
+        <button onClick={() => { setSide(false); setCustom(custom ? null : "voice"); }} aria-expanded={!!custom} aria-label="Customize: voice, connectors, plugins" title="Voice, connectors, plugins" style={iconBtn(t, "var(--ui-on-hero)")}><SlidersHorizontal size={16} /></button>
+        <button onClick={() => setWide(!wide)} className="lk-wide" aria-pressed={wide} aria-label="Wide chat" title={wide ? "Make the chat smaller" : "Make the chat wider"} style={iconBtn(t, "var(--ui-on-hero)")}>{wide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
+        <button onClick={close} aria-label="Close chat" style={iconBtn(t, "var(--ui-on-hero)")}><X size={18} /></button>
       </header>
 
       <div style={{ flex: 1, minHeight: 0, position: "relative", display: "flex" }}>

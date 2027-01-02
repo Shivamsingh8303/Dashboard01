@@ -3,15 +3,14 @@ import { ChevronDown, ChevronRight, Crown } from "lucide-react";
 import { DoerName } from "../doerLinks";
 import { CountUp, Score } from "../motion";
 import { Chip, DataTable, NumberCard } from "../ui/kit";
-import { PAGE_COLOURS } from "../ui/tokens";
+import { faceOf } from "../ui/tokens";
 import { lateShare, scoreTone, scoreWord } from "./scoreMath";
 import "./score.css";
 
-const HUES = ["score", "fms", "home", "correction", "connectors", "erp"].map((k) => PAGE_COLOURS[k]);
 export const number = (n) => n.toLocaleString("en-US");
 export const two = (n) => (n == null ? "–" : Number(n).toFixed(2));
 export const one = (n) => (n == null ? "–" : `${n.toFixed(1)}%`);
-export const Avatar = ({ name, size }) => <span className={`sc-face ${size || ""}`} aria-hidden="true" style={{ background: HUES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length] }}>{name.charAt(0).toUpperCase()}</span>;
+export const Avatar = ({ name, size }) => <span className={`sc-face ${size || ""}`} aria-hidden="true" style={{ background: faceOf(name) }}>{name.charAt(0).toUpperCase()}</span>;
 export const ScoreChip = ({ value }) => (value == null ? <span className="sc-none" title="No planned work, no score">–</span> : <Chip tone={scoreTone(value)}><Score value={value.toFixed(2)} /></Chip>);
 
 // Active or Inactive. `onSet` is there for an Admin only: then it is a button.

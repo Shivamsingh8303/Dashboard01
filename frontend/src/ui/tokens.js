@@ -18,8 +18,13 @@ export const PAGE_COLOURS = {
   bot: "#15803D", erp: "#0369A1", users: "#475569", connectors: "#C2267E",
 };
 
+// A thing without a page of its own (a system), and a person, always get the same one of these colours.
+const oneOf = (keys) => (name) => PAGE_COLOURS[keys[[...String(name ?? "")].reduce((a, c) => a + c.charCodeAt(0), 0) % keys.length]];
+export const hueOf = oneOf(["score", "fms", "systems", "correction", "form", "survey", "connectors", "erp"]);
+export const faceOf = oneOf(["score", "fms", "home", "correction", "connectors", "erp"]);
+
 const variables = (o) => Object.entries(o).map(([k, v]) => `--ui-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}:${v}`).join(";");
-export const tokensCss = `:root{${variables(BOTH)};${variables(LIGHT)};color-scheme:light}:root[data-theme=dark]{${variables(DARK)};color-scheme:dark}`;
+export const tokensCss = `:root{${variables(BOTH)};${Object.entries(PAGE_COLOURS).map(([k, v]) => `--ui-hue-${k}:${v}`).join(";")};${variables(LIGHT)};color-scheme:light}:root[data-theme=dark]{${variables(DARK)};color-scheme:dark}`;
 
 const old = (c, dark) => ({ // the names that the pages have always used
   dark, bg: c.page, card: c.card, border: c.line, primary: c.accent, onPrimary: c.onAccent, success: c.good, warning: BOTH.late, danger: c.bad, text: c.text,

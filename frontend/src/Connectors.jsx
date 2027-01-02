@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Boxes, Check, CircleAlert, CircleOff, Copy, Database, ExternalLink, FileSpreadsheet, FileText, Files, Globe, HardDrive, MessageCircle, Monitor, RefreshCw, Sparkles, Workflow, Wrench } from "lucide-react";
-import { Bones, Spin } from "./motion";
+import { Spin } from "./motion";
+import { Chip, ErrorState, Skeleton } from "./ui/kit";
+import { PAGE_COLOURS, hueOf } from "./ui/tokens";
 
 // What the dashboard is connected to. Each state is a real try on the server, see backend/connectors.js.
 const num = (n) => Number(n || 0).toLocaleString("en-IN");
@@ -29,48 +31,39 @@ export default function Connectors({ t, Panel, api, onSync, syncing, syncedAt, s
     if (r.ok) setData(r); else setError(r.error || "The connections could not be checked.");
   };
   useEffect(() => { load(!!data); }, [syncedAt]); // again when a sync has finished
-  const btn = { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 40, padding: "0 14px", borderRadius: 20, border: `1px solid ${t.border}`, background: t.card, color: t.text, font: "inherit", fontSize: 12.5, fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap", cursor: "pointer" };
-  const STATE = { ok: ["Connected", t.success, Check], part: ["Partly connected", t.warnText, CircleAlert], problem: ["Problem", t.danger, CircleAlert], off: ["Not set up", t.sub, CircleOff], link: ["Link", t.sub, ExternalLink] };
-  const Row = ({ icon: Icon, name, use, text, state, children, more, first }) => {
-    const [label, color, Mark] = STATE[state] || [];
+  const STATE = { ok: ["Connected", "good", Check], part: ["Partly connected", "warn", CircleAlert], problem: ["Problem", "poor", CircleAlert], off: ["Not set up", "", CircleOff], link: ["Link", "", ExternalLink] };
+  const Row = ({ icon: Icon, name, use, text, state, children, more }) => {
+    const [label, tone, Mark] = STATE[state] || ["Not connected", "", CircleOff];
     return (
-      <li style={{ padding: "14px 0", borderTop: first ? "none" : `1px solid ${t.border}` }}>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
-          <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 40, height: 40, borderRadius: 10, background: t.hover, color: state ? t.primary : t.sub, flexShrink: 0 }}><Icon size={19} /></span>
-          <div style={{ flex: "1 1 190px", minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{name}</div>
-            <div style={{ marginTop: 2, fontSize: 12.5, color: t.sub }}>{use}{text && ` · ${text}`}</div>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-            {label && <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 20, border: `1px solid ${t.border}`, color, fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}><Mark size={13} aria-hidden="true" /> {label}</span>}
-            {children}
-          </div>
-        </div>
-        {more}
+      <li className="ui-card ui-system" style={{ "--c": state && state !== "off" ? hueOf(name) : PAGE_COLOURS.users }}>
+        <header><i aria-hidden="true"><Icon size={20} /></i><div><h3>{name}</h3><p>{use}</p></div></header>
+        <div className="ui-chips"><Chip tone={tone}><Mark size={13} aria-hidden="true" style={{ verticalAlign: -2, marginRight: 5 }} />{label}</Chip></div>
+        {text && <p>{text}</p>}{more}{children && <footer>{children}</footer>}
       </li>
     );
   };
-  const open = (url, name) => <a className="lk-hover" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${name}`} style={btn}>Open <ExternalLink size={13} /></a>;
-  const list = data?.list || [], bad = list.filter((c) => c.state !== "ok").length, ul = { listStyle: "none", margin: 0, padding: 0 };
+  const open = (url, name) => <a className="ui-btn" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${name}`}>Open <ExternalLink size={15} aria-hidden="true" /></a>;
+  const list = data?.list || [], bad = list.filter((c) => c.state !== "ok").length;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <Panel t={t} title={<>Your connectors{data && <span style={{ marginLeft: 10, fontSize: 12.5, fontWeight: 600, color: bad ? t.warnText : t.success }}>{bad ? `${bad} to check` : "All working"}</span>}</>}
-        action={<button className="lk-hover" onClick={() => load(true)} disabled={busy} style={btn}><Spin busy={busy}><RefreshCw size={14} /></Spin> {busy ? "Checking…" : "Check again"}</button>}>
-        {error && <div role="alert" style={{ marginBottom: 10, fontSize: 13, color: t.danger }}>{error}</div>}
-        {!data ? !error && <Bones n={6} label="Checking the connections…" /> : (
-          <ul style={ul}>
+    <div className="ui-stack">
+      <section className="ui-group">
+        <div className="ui-tools" style={{ marginBottom: 14 }}><h2 style={{ margin: 0 }}>Your connectors</h2>{data && <Chip tone={bad ? "warn" : "good"}>{bad ? `${bad} to check` : "All working"}</Chip>}
+          <button type="button" className="ui-btn" style={{ marginLeft: "auto" }} onClick={() => load(true)} disabled={busy}><Spin busy={busy}><RefreshCw size={14} /></Spin> {busy ? "Checking…" : "Check again"}</button></div>
+        {error && <ErrorState title="The connections could not be checked" text={error} onRetry={() => load(true)} />}
+        {!data ? !error && <Skeleton cards={6} label="Checking the connections…" /> : (
+          <ul className="ui-systems">
             {list.map((c, i) => {
               const k = KINDS[c.id], link = c.id === "form" ? formUrl : c.url;
               return (
-                <Row key={c.id} first={!i} icon={k.icon} name={k.name} use={k.use} state={c.state} text={c.detail || k.say(c).filter(Boolean).join(" · ")}
+                <Row key={c.id} icon={k.icon} name={k.name} use={k.use} state={c.state} text={c.detail || k.say(c).filter(Boolean).join(" · ")}
                   more={c.failed?.length > 0 && (
-                    <ul style={{ margin: "10px 0 0", paddingLeft: 70, fontSize: 12.5, color: t.sub, lineHeight: 1.7 }}>
-                      {c.failed.map((f) => <li key={f.name}>{f.url ? <a href={f.url} target="_blank" rel="noopener noreferrer" style={{ color: t.text, fontWeight: 600 }}>{f.name}</a> : <b style={{ color: t.text }}>{f.name}</b>}: {f.why}</li>)}
-                    </ul>
+                    <details className="ui-more"><summary>{c.failed.length} {c.failed.length === 1 ? "sheet" : "sheets"} to check</summary><ul className="ui-why">
+                      {c.failed.map((f) => <li key={f.name}>{f.url ? <a href={f.url} target="_blank" rel="noopener noreferrer" className="ui-link">{f.name}</a> : <b>{f.name}</b>}: {f.why}</li>)}
+                    </ul></details>
                   )}>
-                  {c.id === "scoring" && <button className="lk-hover" onClick={onSync} disabled={syncing} style={btn}><Spin busy={syncing}><RefreshCw size={14} /></Spin> {syncing ? "Syncing…" : "Sync Now"}</button>}
-                  {c.id === "fms" && <button className="lk-hover" onClick={onFms} style={btn}>FMS page</button>}
-                  {c.id === "erp" && <button className="lk-hover" onClick={onErp} style={btn}>ERP page</button>}
+                  {c.id === "scoring" && <button type="button" className="ui-btn" onClick={onSync} disabled={syncing}><Spin busy={syncing}><RefreshCw size={14} /></Spin> {syncing ? "Syncing…" : "Sync Now"}</button>}
+                  {c.id === "fms" && <button type="button" className="ui-btn" onClick={onFms}>FMS page</button>}
+                  {c.id === "erp" && <button type="button" className="ui-btn" onClick={onErp}>ERP page</button>}
                   {link && open(link, k.name)}
                 </Row>
               );
@@ -78,21 +71,21 @@ export default function Connectors({ t, Panel, api, onSync, syncing, syncedAt, s
             <Row icon={FileSpreadsheet} name="Customer Survey" use="A Google form. The dashboard only shows it, so its answers cannot be checked here." state="link">{open(surveyUrl, "Customer Survey")}</Row>
           </ul>
         )}
-        {data && <div style={{ marginTop: 6, fontSize: 12, color: t.sub }}>Checked {ago(data.at)}</div>}
-      </Panel>
+        {data && <p className="ui-small">Checked {ago(data.at)}</p>}
+      </section>
       {data?.account && (
         <Panel t={t} title="Connect one more Google Sheet">
-          <div style={{ fontSize: 13, color: t.sub, lineHeight: 1.6 }}>Share the sheet with this address: as Viewer to read it, as Editor to work in it from here. A new FMS must also stand in System Details.</div>
+          <div style={{ fontSize: 14, color: t.sub, lineHeight: 1.6 }}>Share the sheet with this address: as Viewer to read it, as Editor to work in it from here. A new FMS must also stand in System Details.</div>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginTop: 12 }}>
-            <code style={{ padding: "9px 12px", borderRadius: 8, background: t.hover, color: t.text, fontSize: 12.5, overflowWrap: "anywhere" }}>{data.account}</code>
-            <button className="lk-hover" style={btn} onClick={() => navigator.clipboard?.writeText(data.account).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500); }).catch(() => {})}>{copied ? <Check size={14} /> : <Copy size={14} />} <span role="status">{copied ? "Copied" : "Copy"}</span></button>
+            <code style={{ padding: "9px 12px", borderRadius: 10, background: t.hover, color: t.text, fontSize: 13.5, overflowWrap: "anywhere" }}>{data.account}</code>
+            <button type="button" className="ui-btn" onClick={() => navigator.clipboard?.writeText(data.account).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500); }).catch(() => {})}>{copied ? <Check size={14} /> : <Copy size={14} />} <span role="status">{copied ? "Copied" : "Copy"}</span></button>
           </div>
         </Panel>
       )}
-      <Panel t={t} title="Coming soon">
-        <div style={{ marginBottom: 4, fontSize: 12.5, color: t.sub }}>These are not connected yet.</div>
-        <ul style={ul}>{SOON.map(([name, icon, use], i) => <Row key={name} first={!i} icon={icon} name={name} use={use} />)}</ul>
-      </Panel>
+      <section className="ui-group"><h2>Coming soon</h2>
+        <p className="ui-small" style={{ marginBottom: 12 }}>These are not connected yet.</p>
+        <ul className="ui-systems">{SOON.map(([name, icon, use], i) => <Row key={name} icon={icon} name={name} use={use} />)}</ul>
+      </section>
     </div>
   );
 }

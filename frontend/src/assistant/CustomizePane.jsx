@@ -10,7 +10,7 @@ const time = (iso) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Ko
 function Switch({ t, on, onChange, label }) {
   return (
     <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} style={{ flex: "none", width: 40, height: 24, padding: 3, border: "none", borderRadius: 12, cursor: "pointer", background: on ? t.primary : t.sub, display: "flex", justifyContent: on ? "flex-end" : "flex-start" }}>
-      <span style={{ width: 18, height: 18, borderRadius: 9, background: "#FFFFFF" }} />
+      <span style={{ width: 18, height: 18, borderRadius: 9, background: "var(--ui-on-hero)" }} />
     </button>
   );
 }

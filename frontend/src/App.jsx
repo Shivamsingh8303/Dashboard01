@@ -1,11 +1,11 @@
-import { useState, useMemo, useEffect, useRef } from "react";
-import { Card, NumberCard, PageHeader } from "./ui/kit";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
+import { Button, Card, EmptyState, IconButton, NumberCard, PageHeader } from "./ui/kit";
 import { BoardPage, DepartmentPage, EmployeePage, MonthlyPage, ScorerPage, SummaryPage, YearlyPage } from "./score/ScorePages";
 import { Totals } from "./score/parts";
 import { lateShare, quickTest, setScoreRange } from "./score/scoreMath";
 import { PAGE_COLOURS, applyTheme, saveTheme, savedDark, themeOf } from "./ui/tokens";
-import { DoerName, setDoerLinks } from "./doerLinks";
-import { Fragment, Suspense, createContext, lazy, useContext } from "react";
+import { setDoerLinks } from "./doerLinks";
+import { Fragment, Suspense, lazy } from "react";
 import DepartmentSystems, { allSystems, forgetSystems, loadSystems } from "./DepartmentSystems";
 import Doers from "./Doers";
 import Connectors from "./Connectors";
@@ -26,23 +26,10 @@ import { chatLogin } from "./assistant/chatApi";
 import ChangePassword from "./ChangePassword";
 import ChatPanel from "./assistant/ChatPanel";
 import { CorrectionCard, CorrectionPage } from "./Correction";
-import { Reveal, MenuIcon, CardDeck, CountUp, Score, DataStamp, SlideRows, Page, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, ButtonSpin, Confetti, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss, chartMotion } from "./motion";
-import {
-  SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, scoreOf, byScore, pad, fmtDate,
-  normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals, latestScores, periodLabel } from "./kpi";
-import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis,
-  CartesianGrid, Tooltip, ResponsiveContainer, Cell
-} from "recharts";
-import {
-  Search, Bell, Sun, Moon, Download, Users, UserCheck, UserX, Activity,
-  CheckCircle2, Clock, Award, TrendingUp, TrendingDown, Filter, X,
-  Building2, CalendarDays, CalendarRange, Trophy, Sparkles,
-  ChevronUp, ChevronDown, ArrowUpDown, ChevronLeft, ChevronRight,
-  Lock, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
-  Printer, User, Check, RotateCcw, History, PanelLeftClose, PanelLeftOpen, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, Layers, Wrench,
-  Gauge, Workflow, LayoutDashboard, Home as HomeIcon, UserPlus, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug, Factory, CircleHelp, Bot, Megaphone, RadioTower,
-} from "lucide-react";
+import { Reveal, MenuIcon, Score, DataStamp, Page, Expand, NavMark, useMonthTurn, Bones, Spin, Frame, Toast, calm, shake, useNewLeader, SPEED, LoadingPage, switchTheme, motionCss } from "./motion";
+import { SCORE_BANDS, monthlyFrom, yearlyFrom, employeesFrom, scoreOf, byScore, pad, fmtDate, normalizeRow, filterRows, aggregateEmployees, aggregateDepartments, kpiTotals, latestScores, periodLabel } from "./kpi";
+
+import { Search, Bell, Sun, Moon, Download, Users, UserCheck, Activity, Award, TrendingUp, TrendingDown, Filter, X, Building2, CalendarDays, CalendarRange, Trophy, Sparkles, ChevronDown, ChevronLeft, ChevronRight, Lock, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson, Printer, User, History, PanelLeftClose, PanelLeftOpen, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, Layers, Wrench, Gauge, Workflow, LayoutDashboard, Home as HomeIcon, UserPlus, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug, Factory, Bot, Megaphone, RadioTower } from "lucide-react";
 
 /* ----------------------------------------------------------------
    BACKEND — Node.js + MongoDB
@@ -168,7 +155,7 @@ function MultiSelect({ t, label, options, selected, setSelected }) {
         <div className="lk-multiselect-menu lk-pop" style={{
           position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 40, width: 240,
           background: t.card, border: `1px solid ${t.border}`, borderRadius: 10,
-          boxShadow: "0 8px 24px rgba(60,64,67,.2)", padding: 8
+          boxShadow: "0 8px 24px rgb(0 0 0/.2)", padding: 8
         }}>
           <div style={{
             display: "flex", alignItems: "center", gap: 6, padding: "6px 8px",
@@ -368,7 +355,7 @@ function DateRangePicker({ t, range, setRange, min, max }) {
         <div className="lk-daterange-pop" style={{
           position: "absolute", top: "calc(100% + 8px)", right: 0, zIndex: 70, color: t.text,
           background: t.card, border: `1px solid ${t.border}`, borderRadius: 12,
-          boxShadow: "0 12px 40px rgba(60,64,67,.25)", padding: 12,
+          boxShadow: "0 12px 40px rgb(0 0 0/.25)", padding: 12,
           display: "flex", gap: 12, flexWrap: "nowrap", alignItems: "flex-start"
         }}>
           <div style={{
@@ -423,20 +410,8 @@ function DateRangePicker({ t, range, setRange, min, max }) {
    Fields: fullName, email, mobile, username, password, role, status
 ----------------------------------------------------------------- */
 // Module-level so they aren't recreated each render (avoids input focus loss).
-function LoginWrap({ icon: Ic, t, children }) {
-  return (
-    <div style={{ position: "relative", margin: "6px 0 14px" }}>
-      <Ic size={17} color={t.sub} style={{ position: "absolute", left: 14, top: 13 }} />
-      {children}
-    </div>
-  );
-}
-function LoginLabel({ t, id, children }) {
-  return <label htmlFor={id} style={{ fontSize: 12.5, fontWeight: 600, color: t.sub }}>{children}</label>;
-}
-
 function LoginPage({ onLogin, onChoose, note }) {
-  const t = themeOf(false);
+  const t = themeOf(savedDark());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(note || "");
   const card = useRef(null), pwBox = useRef(null);
@@ -464,131 +439,27 @@ function LoginPage({ onLogin, onChoose, note }) {
     refuse(r.ok ? more.error || "The login could not be finished. Try again." : r.error || "Invalid credentials.");
   };
 
-  const field = {
-    width: "100%", padding: "12px 14px 12px 42px", borderRadius: 10,
-    border: `1px solid ${t.border}`, fontSize: 14, outline: "none", color: t.text,
-    background: "#fff", boxSizing: "border-box",
-  };
-
+  const forgot = () => { setToast("Please contact the Admin. The Admin can set a new password for you."); setTimeout(() => setToast(""), 6000); };
+  // Fills in the username only. The password is never in the code: this repository and the site are public.
+  const asAdmin = () => { setErr(""); if (loginId.trim() !== "admin") { setLoginId("admin"); setLoginPw(""); } pwBox.current?.focus(); };
   return (
-    <div className="lk-login-page" style={{
-      minHeight: "100vh", display: "grid", placeItems: "center",
-      fontFamily: "'Inter','Google Sans','Segoe UI',Roboto,system-ui,sans-serif",
-      background: "radial-gradient(1200px 600px at 50% -10%, #E8F0FE 0%, #F5F6F8 45%, #E6F4EA 100%)",
-      padding: 20, WebkitFontSmoothing: "antialiased"
-    }}>
-      <style>{`
-        body{margin:0}
-        .lk-login input{transition:border-color var(--lk-fast), box-shadow var(--lk-fast)}
-        .lk-login input:focus{outline:none;border-color:#1A73E8!important;box-shadow:0 0 0 3px rgba(26,115,232,.2)!important}
-        .lk-login{animation:lkPage var(--lk-slow) var(--lk-ease) backwards}
-        .lk-login button{transition:transform var(--lk-fast), background var(--lk-fast), color var(--lk-fast), opacity var(--lk-fast)}
-        .lk-login button:disabled{opacity:.85}
-        .lk-login button:active{transform:scale(.98)}
-        /* Tablet */
-        @media(max-width:768px){
-          .lk-login-page{padding:32px 24px!important}
-          .lk-login{max-width:420px!important}
-        }
-        /* Mobile */
-        @media(max-width:520px){
-          .lk-login-page{min-height:100dvh!important;padding:24px!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow-y:auto}
-          .lk-login{width:100%!important;max-width:100%!important;border-radius:16px!important;padding:26px 22px!important;margin:0!important}
-          .lk-login input{font-size:16px!important}
-          .lk-login button{min-height:46px}
-          .lk-login-logo{height:70px!important;margin-top:-15px!important;margin-left:0!important}
-        }
-        /* Small phones */
-        @media(max-width:380px){
-          .lk-login-page{padding:16px!important}
-          .lk-login{padding:22px 18px!important;border-radius:14px!important}
-          .lk-login-logo{height:60px!important}
-        }
-          {
-         .lk-login-page{min-height:100dvh!important;padding:24px!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow-y:auto}
-        .lk-login{width:calc(100% - 48px)!important;max-width:380px!important;border-radius:16px!important;padding:24px 20px!important;margin:0 auto!important}
-          .lk-login input{font-size:16px!important}
-          .lk-login button{min-height:44px}
-        }
-        @media(max-width:360px){.lk-login{padding:20px 14px!important}}
-${motionCss(t)}`}</style>
-
+    <main className="ui-door">
+      <style>{`body{margin:0}${motionCss(t)}`}</style>
       <Toast good text={toast && <span style={{ display: "flex", alignItems: "center", gap: 9 }}><Lock size={17} /> {toast}</span>} />
-
-      <div className="lk-login" ref={card} style={{
-        width: "100%", maxWidth: 420, background: "#fff", borderRadius: 20,
-        border: `1px solid ${t.border}`, boxShadow: "0 24px 60px rgba(60,64,67,.16), 0 4px 16px rgba(60,64,67,.08)",
-        padding: "36px 34px"
-      }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, marginBottom: 10 }}>
-          <img src="/logo.webp" alt="Bhaskar Silk Mills" style={{ height: 150, width: "auto", objectFit: "contain", display: "block", marginTop: "-30px" }} />
-          <div style={{ fontWeight: 700, fontSize: 19, color: t.text, letterSpacing: "-.4px", marginTop: "-30px" }}>Bhaskar Employee Score</div>
-        </div>
-        <p style={{ margin: "0 0 20px", color: t.sub, fontSize: 13.5 }}>
-          Welcome back — sign in to continue
-        </p>
-
-        <Expand open={!!err}>
-          <div role="alert" style={{ scrollMarginTop: 90,
-            background: `${t.danger}14`, color: t.danger, fontSize: 12.5,
-            padding: "9px 12px", borderRadius: 8, marginBottom: 14
-          }}>{err}</div>
-        </Expand>
-
-        <LoginLabel t={t} id="lk-login-id">Username or Email</LoginLabel>
-        <LoginWrap icon={User} t={t}>
-          <input id="lk-login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && doLogin()}
-            name="username" autoComplete="username" placeholder="username or you@company.com" style={field} />
-        </LoginWrap>
-        <LoginLabel t={t} id="lk-login-pw">Password</LoginLabel>
-        <div style={{ position: "relative", margin: "6px 0 8px" }}>
-          <Lock size={17} color={t.sub} style={{ position: "absolute", left: 14, top: 13 }} />
-          <input id="lk-login-pw" ref={pwBox} name="password" autoComplete="current-password" value={loginPw} type={showPw ? "text" : "password"}
-            onChange={(e) => setLoginPw(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && doLogin()}
-            placeholder="••••••••" style={field} />
-          <button onClick={() => setShowPw(!showPw)} aria-label={showPw ? "Hide password" : "Show password"} style={{
-            position: "absolute", right: 2, top: 0, width: 42, height: "100%", display: "grid", placeItems: "center", padding: 0,
-            border: "none", background: "transparent", cursor: "pointer", color: t.sub
-          }}>
-            {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
-          </button>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "4px 0 8px" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12.5, color: t.sub, cursor: "pointer" }}>
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)}
-              style={{ accentColor: t.primary }} /> Remember me
-          </label>
-          <button onClick={() => { setToast("Please contact the Admin. The Admin can set a new password for you."); setTimeout(() => setToast(""), 6000); }}
-            style={{
-              border: "none", background: "transparent", color: t.primary, fontSize: 12.5,
-              fontWeight: 600, cursor: "pointer"
-            }}>Forgot password?</button>
-        </div>
-
-        <button onClick={doLogin} disabled={busy} style={{
-          width: "100%", marginTop: 10, padding: "13px",
-          border: "none", borderRadius: 10, background: t.button, color: t.onButton, fontSize: 14.5,
-          fontWeight: 600, cursor: busy ? "wait" : "pointer", display: "flex", justifyContent: "center",
-          alignItems: "center", gap: 9
-        }}>
-          {busy && <ButtonSpin />}
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-        {/* Fills in the username only. The password is never in the code: this repository and the site are public. */}
-        <button className="lk-hover" onClick={() => { setErr(""); if (loginId.trim() !== "admin") { setLoginId("admin"); setLoginPw(""); } pwBox.current?.focus(); }} disabled={busy} style={{
-          width: "100%", marginTop: 10, padding: "12px", border: `1px solid ${t.border}`, borderRadius: 10, background: t.card, color: t.text,
-          fontSize: 14, fontWeight: 600, cursor: "pointer", display: "flex", justifyContent: "center", alignItems: "center", gap: 9
-        }}>
-          <Lock size={16} color={t.primary} /> Login as Admin
-        </button>
-        <div style={{ textAlign: "center", marginTop: 18, fontSize: 12, color: t.sub }}>
-          Made by <b style={{ color: t.primary }}>Shivam Sengar</b>
-        </div>
-      </div>
-
-    </div>
+      <form className="ui-card ui-door-in lk-login" ref={card} noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) doLogin(); }}>
+        <div className="ui-logo"><img src="/logo.webp" alt="Bhaskar Silk Mills" /></div>
+        <h1>Bhaskar Employee Score</h1><p>Sign in to continue</p>
+        <Expand open={!!err}><div role="alert" className="ui-alert">{err}</div></Expand>
+        <div className="ui-field"><label htmlFor="lk-login-id">Username or Email</label><input id="lk-login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} name="username" autoComplete="username" autoCapitalize="none" /></div>
+        <div className="ui-field"><label htmlFor="lk-login-pw">Password</label>
+          <span className="ui-secret"><input id="lk-login-pw" ref={pwBox} name="password" autoComplete="current-password" value={loginPw} type={showPw ? "text" : "password"} onChange={(e) => setLoginPw(e.target.value)} />
+            <IconButton label={showPw ? "Hide password" : "Show password"} icon={showPw ? EyeOff : Eye} onClick={() => setShowPw(!showPw)} /></span></div>
+        <div className="ui-door-row"><label><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember me</label><button type="button" onClick={forgot}>Forgot password?</button></div>
+        <Button look="main" type="submit" busy={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+        <Button icon={Lock} disabled={busy} onClick={asAdmin}>Login as Admin</Button>
+        <small>Made by <b>Shivam Sengar</b></small>
+      </form>
+    </main>
   );
 }
 
@@ -642,7 +513,6 @@ export default function App() {
   const turnTheme = (e) => switchTheme(e.currentTarget, () => { setDark(!dark); applyTheme(!dark); saveTheme(!dark); });
   const t = themeOf(dark);
   const place = usePlace(), { tab, work } = place; // work: the open system
-  const [correction, setCorrection] = useState(false);
   const [sidebar, setSidebar] = useState(false);
   const [mini, setMini] = useState(() => { try { return localStorage.getItem("bsm-menu") === "mini"; } catch { return false; } }); // the menu as icons only
   const turnMini = (v) => { setMini(v); try { localStorage.setItem("bsm-menu", v ? "mini" : ""); } catch { /* only not remembered */ } };
@@ -782,6 +652,13 @@ export default function App() {
   // filters
   const [fDept, setFDept] = useState([]);
   const [groupsOpen, setGroupsOpen] = useState({ score: true, fms: tab.startsWith("fms-"), bot: tab.startsWith("bot-"), users: tab.startsWith("a-") }); // side menu: which groups are unfolded
+  const menuBox = useRef(null);
+  useLayoutEffect(() => { // the page that is open stays in view in the menu
+    const box = menuBox.current, on = box?.querySelector("[aria-current=page],[data-here]");
+    if (!on) return;
+    const a = on.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (a.top < b.top + 20 || a.bottom > b.bottom - 60) box.scrollTop += a.top - b.top - (b.height - a.height) / 2;
+  }, [tab, sidebar, loading, user?.adminPanel, JSON.stringify(user?.see)]);
   const [fmsQuestion, setFmsQuestion] = useState(null); // asked on the Ask FMS page, answered in the chat
   const [filtersOpen, setFiltersOpen] = useState(false); // phones only: the filters wait behind one button
   const [fStatus, setFStatus] = useState([]);
@@ -798,7 +675,7 @@ export default function App() {
   const [selYear, setSelYear] = useState(null);
   const [scoringView, setScoringView] = useState("doer"); // Monthly tab dropdown
   const [scoreSort, setScoreSort] = useState({ key: "yearly", dir: "desc" }); // Score Summary column sort
-  const openCorrection = () => setCorrection(true);
+  const openCorrection = () => { place.go({ tab: "correction" }); window.scrollTo(0, 0); };
   const isAdmin = user && ["owner", "admin"].includes(String(user.role || "").toLowerCase()); // what may really be done is checked by the server
 
   // ---- Sheet -> MongoDB sync ("Sync Now", Admin only; runs on the server) ----
@@ -933,7 +810,7 @@ export default function App() {
     return Object.values(map)
       .map((g) => ({
         ...g, score: scoreOf(g),
-        completion: g.planned ? +((g.actual / g.planned) * 100).toFixed(1) : 0
+        completion: g.planned ? Math.min(100, +((g.actual / g.planned) * 100).toFixed(1)) : 0
       }))
       .sort((a, b) => byScore(a.score, b.score));
   }, [filtered, scoringView]);
@@ -1110,17 +987,18 @@ export default function App() {
     const data = rows.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i]])));
     dl(JSON.stringify(data, null, 2), `${fileBase()}_${stamp}.json`, "application/json");
   };
+  const paper = themeOf(false); // printed on white in both themes
   const exportPDF = () => {
     const { title, cols, rows } = exportData();
     const head = `<tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`;
     const body = rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
     const doc = `<html><head><title>${title} — ${stamp}</title>
-      <style>body{font-family:Arial,sans-serif;padding:30px;color:#202124}
-      h1{font-size:20px;color:#1A73E8}p{color:#5F6368;font-size:12px}
+      <style>body{font-family:Arial,sans-serif;padding:30px;color:${paper.text}}
+      h1{font-size:20px;color:${paper.hero}}p{color:${paper.sub};font-size:12px}
       table{border-collapse:collapse;width:100%;margin-top:14px;font-size:11px}
-      th{background:#1A73E8;color:#fff;padding:7px;text-align:left}
-      td{border:1px solid #DADCE0;padding:6px}
-      tr:nth-child(even) td{background:#F5F6F8}</style></head>
+      th{background:${paper.hero};color:${paper.onHero};padding:7px;text-align:left}
+      td{border:1px solid ${paper.border};padding:6px}
+      tr:nth-child(even) td{background:${paper.bg}}</style></head>
       <body><h1>${title}</h1><p>Generated ${new Date().toLocaleString()} · ${rows.length} rows · ${user.fullName} (${user.role})</p>
       <table>${head}${body}</table>`;
     if (androidBridge) { androidBridge.printHtml(`${title} ${stamp}`, `${doc}</body></html>`); return; }
@@ -1160,7 +1038,7 @@ export default function App() {
     ...(isAdmin ? [
       { id: "a-home", label: "Overview", icon: LayoutDashboard, group: "users" },
       { id: "a-users", label: "Users", icon: Users, group: "users" },
-      { id: "a-roles", label: "Roles & Permissions", icon: ShieldCheck, group: "users" },
+      { id: "a-roles", label: "Users and Access", icon: ShieldCheck, group: "users" },
       { id: "a-systems", label: "Systems Master", icon: Layers, group: "users" },
       { id: "a-activity", label: "Activity Log", icon: History, group: "users" },
       { id: "erp", label: "ERP Production", icon: Factory, admin: true },
@@ -1180,9 +1058,9 @@ export default function App() {
     ["systems", "All Systems", "Every system in one list", "Work", "systems", Layers, "checklist pms"], ["form", "Employee Form", "Rate skills and add feedback", "Work", "form", FileText], ["survey", "Customer Survey", "Record customer feedback", "Work", "survey", FileSpreadsheet],
     ["correction", "Correction", "Add or see system requests", "Work", "correction", Wrench], [BOT_PARTS[0].id, "Marketing Automation Bot", "Open the marketing bot", "Work", "bot", Bot, "whatsapp crm campaigns"],
     ["erp", "ERP Production", "Production data from ERP", "Admin", "erp", Factory], ["a-users", "User Management", "Add users and set access", "Admin", "slate", UserPlus, "admin panel roles permissions"], ["connectors", "Connectors", "Manage connected apps", "Admin", "connectors", Plug],
-  ].filter(([id]) => NAV.some((n) => n.id === id)).map(([id, label, text, group, hue, icon, words]) => ({ id, label, text, group, icon, words, wide: id === "emp", colour: PAGE_COLOURS[hue === "slate" ? "users" : hue], ...(id === "correction" ? { open: openCorrection } : toPage(id)) }));
+  ].filter(([id]) => NAV.some((n) => n.id === id)).map(([id, label, text, group, hue, icon, words]) => ({ id, label, text, group, icon, words, wide: id === "emp", colour: PAGE_COLOURS[hue === "slate" ? "users" : hue], ...toPage(id) }));
 
-  if (mustChoose) return <ChangePassword t={themeOf(false)} name={mustChoose.fullName || mustChoose.username} onCancel={() => setMustChoose(null)} onSave={async (current, next) => {
+  if (mustChoose) return <ChangePassword t={themeOf(savedDark())} dark={savedDark()} name={mustChoose.fullName || mustChoose.username} onCancel={() => setMustChoose(null)} onSave={async (current, next) => {
     const r = await api("changePassword", { current, next }, mustChoose.token);
     return r.ok ? logIn(mustChoose, mustChoose.remember) : r;
   }} />;
@@ -1227,13 +1105,13 @@ export default function App() {
         .lk-scroll thead th,.lk-score-table thead th{background:var(--ui-hero)!important;color:var(--ui-on-hero)!important;font-weight:700!important;border-bottom:none!important}
         .lk-row{transition:background .15s ease}
         /* UI upgrade: subtle table zebra + crisper hover */
-        .lk-scroll tbody tr:nth-child(even){background:${dark ? "rgba(255,255,255,.015)" : "rgba(60,64,67,.012)"}}
+        .lk-scroll tbody tr:nth-child(even){background:${dark ? "rgb(255 255 255/.015)" : "rgb(0 0 0/.012)"}}
         .lk-scroll tbody tr:hover{background:${t.hover}!important}
         /* UI upgrade: nav items get a smooth slide on hover */
         .lk-nav-item{transition:background var(--lk-fast) ease,color var(--lk-fast) ease,padding-left var(--lk-fast) ease}
         .lk-mobtog{display:none}
         .lk-header-actions{min-width:0}
-        .lk-panel,.lk-kpi-card,.lk-chart-grid,.lk-ai-grid{min-width:0}
+        .lk-panel,.lk-chart-grid,.lk-ai-grid{min-width:0}
         .lk-panel-body{min-width:0}
         .lk-scroll{max-width:100%;overflow-x:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain}
         .lk-scroll table{min-width:max-content}
@@ -1260,7 +1138,7 @@ export default function App() {
         }
         /* Sidebar becomes an off-canvas drawer on tablet/mobile. */
   @media(max-width:860px){
-          .lk-sidebar{position:fixed!important;z-index:60!important;height:100dvh!important;width:min(280px,86vw)!important;transform:translateX(-110%);transition:transform .32s cubic-bezier(.4,0,.2,1);box-shadow:0 18px 50px rgba(0,0,0,.28)}
+          .lk-sidebar{position:fixed!important;z-index:60!important;height:100dvh!important;width:min(280px,86vw)!important;transform:translateX(-110%);transition:transform .32s cubic-bezier(.4,0,.2,1);box-shadow:0 18px 50px rgb(0 0 0/.28)}
           .lk-sidebar.open{transform:none!important}
           .lk-maincol{margin-left:0!important;padding-top:0!important;width:100%!important}
          .lk-header{position:static!important;top:auto!important;left:auto!important;right:auto!important;width:100%!important;min-height:58px;flex-wrap:wrap!important}
@@ -1311,9 +1189,6 @@ export default function App() {
           .lk-date-button{width:100%!important;justify-content:center!important}
           .lk-main{padding:12px 12px 24px!important;gap:14px!important}
           .lk-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
-          .lk-kpi-card{padding:14px!important;border-radius:14px!important;gap:8px!important}
-          .lk-kpi-card:hover{transform:none!important}
-          .lk-kpi-val{font-size:clamp(20px,7vw,26px)!important}
           .lk-ai-grid{grid-template-columns:minmax(0,1fr)!important}
           .lk-panel{border-radius:14px!important}
           .lk-panel-head{padding:13px 14px!important}
@@ -1351,7 +1226,6 @@ export default function App() {
           .lk-main,.lk-titlebar,.lk-header{padding-left:9px!important;padding-right:9px!important}
           .lk-header-actions button{padding:0!important}
           .lk-header-actions .lk-user-pop button{width:100%!important;height:auto!important;min-height:44px!important;padding:12px 16px!important}
-          .lk-kpi-card{padding:13px!important}
         }
         .lk-score-table-wrap {
   width: 100%;
@@ -1422,7 +1296,7 @@ export default function App() {
 ${motionCss(t)}`}</style>
 
       {/* SIDEBAR */}
-      <aside className={`lk-sidebar ${sidebar ? "open" : ""}${slideIn ? " hm-slide" : ""}`} style={{
+      <aside ref={menuBox} className={`lk-sidebar ${sidebar ? "open" : ""}${slideIn ? " hm-slide" : ""}`} style={{
         width: 256, background: t.card, borderRight: `1px solid ${t.border}`,
         padding: "20px 14px", display: "flex", flexDirection: "column", gap: 2,
         position: "fixed", left: 0, top: 0, height: "100vh",
@@ -1446,7 +1320,6 @@ ${motionCss(t)}`}</style>
                 onClick={() => {
                   setSidebar(false);
                   setNotifOpen(false);
-                  if (n.id === "correction") { openCorrection(); return; } // opens over the dashboard
                   // Normal dashboard tabs
                   place.go({ tab: n.id });
                 }}
@@ -1491,7 +1364,7 @@ ${motionCss(t)}`}</style>
           const group = (id, label, Icon) => {
             const open = groupsOpen[id], inside = NAV.some((n) => n.id === tab && n.group === id), marked = inside && !open; // folded: the group shows where you are
             return <Fragment key={id}>
-              <button className="lk-nav-item" title={mini ? label : undefined} onClick={() => setGroupsOpen({ ...groupsOpen, [id]: !open })} aria-expanded={open} style={{
+              <button className="lk-nav-item" title={mini ? label : undefined} onClick={() => setGroupsOpen({ ...groupsOpen, [id]: !open })} aria-expanded={open} data-here={marked || undefined} style={{
                 display: "flex", alignItems: "center", gap: 12, padding: "7px 10px", minHeight: 44, border: "none", borderRadius: 10, cursor: "pointer",
                 fontSize: 14, fontWeight: inside ? 600 : 500, textAlign: "left",
                 background: marked ? t.selected : "transparent", color: t.text
@@ -1501,7 +1374,7 @@ ${motionCss(t)}`}</style>
                 {tile(Icon, { id }, 30)} <span style={{ lineHeight: 1.25 }}>{label}</span>
                 <ChevronDown className="lk-nav-arrow" size={16} color={t.sub} style={{ marginLeft: "auto", flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
               </button>
-              <Expand open={open}>
+              <Expand open={open} still>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{NAV.map((n, i) => n.group === id && item(n, i))}</div>
               </Expand>
             </Fragment>;
@@ -1538,7 +1411,7 @@ ${motionCss(t)}`}</style>
           <div style={{ marginTop: 6, fontWeight: 600, color: t.primary }}>Made by Shivam Sengar</div>
         </div>
       </aside>
-      <Reveal open={sidebar} ms={250}><div className="lk-backdrop" onClick={() => setSidebar(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", backdropFilter: "blur(2px)", zIndex: 55 }} /></Reveal>
+      <Reveal open={sidebar} ms={250}><div className="lk-backdrop" onClick={() => setSidebar(false)} style={{ position: "fixed", inset: 0, background: "rgb(0 0 0/.45)", backdropFilter: "blur(2px)", zIndex: 55 }} /></Reveal>
 
       {/* MAIN */}
       <div className="lk-maincol" style={{
@@ -1615,7 +1488,7 @@ ${motionCss(t)}`}</style>
                   <div className="lk-pop lk-report-pop" style={{
                     position: "absolute", right: 0, top: "calc(100% + 10px)", width: 270,
                     background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, zIndex: 61,
-                    boxShadow: "0 10px 32px rgba(60,64,67,.22)", overflow: "hidden"
+                    boxShadow: "0 10px 32px rgb(0 0 0/.22)", overflow: "hidden"
                   }}>
                     <div style={{
                       padding: "11px 16px", borderBottom: `1px solid ${t.border}`, fontWeight: 600,
@@ -1663,7 +1536,7 @@ ${motionCss(t)}`}</style>
                   <div className="lk-pop lk-notification-pop" style={{
                     position: "absolute", right: 0, top: "calc(100% + 10px)", width: 420, maxHeight: "min(640px, calc(100dvh - 90px))", overflowY: "auto", overscrollBehavior: "contain",
                     background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, zIndex: 60,
-                    boxShadow: "0 8px 28px rgba(60,64,67,.22)"
+                    boxShadow: "0 8px 28px rgb(0 0 0/.22)"
                   }}>
                     <Notices t={t} list={notices} onPick={showPerson} />
                   </div>
@@ -1691,7 +1564,7 @@ ${motionCss(t)}`}</style>
                   <div className="lk-pop lk-user-pop" style={{
                     position: "absolute", right: 0, top: "calc(100% + 10px)", width: 220,
                     background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, zIndex: 61,
-                    boxShadow: "0 10px 32px rgba(60,64,67,.22)", overflow: "hidden"
+                    boxShadow: "0 10px 32px rgb(0 0 0/.22)", overflow: "hidden"
                   }}>
                     <div style={{ padding: "14px 16px", borderBottom: `1px solid ${t.border}` }}>
                       <div style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{user.fullName}</div>
@@ -1726,8 +1599,8 @@ ${motionCss(t)}`}</style>
           position: "relative", zIndex: 30
         }}>
           <PageHeader key={tab} onBack={place.atHome ? null : place.back}
-            title={`${isFms ? "FMS · " : isBot ? "Bot · " : ""}${page?.label || "No access"}`}
-            text={tab.startsWith("a-") ? "People, roles and systems of this dashboard" : isBot ? "WhatsApp, chats and campaigns from BSM Automation" : tab === "doers" ? "Who is Active and who is Inactive" : tab === "connectors" ? "What the dashboard is connected to" : tab === "erp" ? "Daily production and lot inward from the ERP" : isFms ? "Every number comes from the FMS sheets, 0 is the best score" : !mayGroup.score ? "The systems that are ON for you" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`} />
+            title={(tab === "systems" && work?.name) || (page ? `${isFms ? "FMS · " : isBot ? "Bot · " : ""}${page.label}` : "No access")}
+            text={!page ? undefined : tab === "systems" ? (work ? "From All Systems" : "Every system that is ON for you") : tab === "correction" ? "Add or see system requests" : tab === "form" ? "Rate skills and add feedback" : tab === "survey" ? "Record customer feedback" : tab.startsWith("a-") ? "People, roles and systems of this dashboard" : isBot ? "WhatsApp, chats and campaigns from BSM Automation" : tab === "doers" ? "Who is Active and who is Inactive" : tab === "connectors" ? "What the dashboard is connected to" : tab === "erp" ? "Daily production and lot inward from the ERP" : isFms ? "Every number comes from the FMS sheets, 0 is the best score" : !mayGroup.score ? "The systems that are ON for you" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`} />
           {/* the filters and the score cards say nothing about the systems */}
           {withScores && <div className={`lk-filters${filtersOpen ? " open" : ""}`} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
             <button className="lk-filter-toggle" tabIndex={window.matchMedia("(max-width:640px),(max-width:950px) and (max-height:500px)").matches ? 0 : -1} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: t.sub, fontWeight: 500, fontFamily: "inherit" }}>
@@ -1796,15 +1669,12 @@ ${motionCss(t)}`}</style>
             padding: "18px 24px 28px", display: "flex", flexDirection: "column", gap: 20,
             position: "relative"
           }}>
+          {user.token && <CorrectionPage key={user.token} dark={dark} apiUrl={API_URL} token={user.token} open={tab === "correction" && allowed} onExpired={() => loginEnded()} />}
           {withScores && <Totals kpis={kpis} onPeople={tab === "emp" ? undefined : () => place.go({ tab: "emp" })} />}
 
           {/* TAB CONTENT */}
           <Page key={isBot ? "bot" : tab}>
-          {!allowed && <Panel t={t}><div role="alert" style={{ padding: "30px 10px", textAlign: "center" }}>
-            <strong style={{ fontSize: 17 }}>You cannot open this page</strong>
-            <p style={{ margin: "8px 0 16px", color: t.sub, fontSize: 14 }}>It does not exist, or your Admin has not given you access to it.</p>
-            <button className="lk-hover" onClick={() => place.go({ tab: "home" })} style={{ minHeight: 42, padding: "9px 18px", borderRadius: 10, border: "none", background: t.button, color: t.onButton, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Go to Home</button>
-          </div></Panel>}
+{!allowed && <EmptyState title="You cannot open this page" text="It does not exist, or your Admin has not given you access to it."><Button look="main" onClick={() => place.go({ tab: "home" })}>Go to Home</Button></EmptyState>}
           {allowed && <>
           {tab === "home" && <Home key={user.username} user={user} see={see} dark={dark} hasScores={mayGroup.score} loading={!rows.length && (refreshing || (!lastUpdated && !dataError))} error={dataError && !rows.length && !refreshing} onRetry={() => refreshData(true)}
             kpis={kpis} people={empAgg} all={allEmployees} depts={fDept} setDepts={setFDept} options={deptOptions} moreFilters={!!(fStatus.length || fScore || search)} dated={!!dateRange.start}
@@ -1812,13 +1682,13 @@ ${motionCss(t)}`}</style>
             clearFilters={() => { setFStatus([]); setFScore(""); setScoreMin(""); setScoreMax(""); setSearch(""); }}
             syncText={`${lastSyncText}${lastUpdated ? ` · page updated ${timeAgo(lastUpdated)}` : ""}`} pages={homePages} q={homeSearch} setQ={setHomeSearch} links={homeLinks} onPerson={(row) => openCase(row, "tasks")} api={api} openSystem={(s) => place.go({ tab: "systems", work: s })} />}
           {tab === "systems" && (work
-            ? <WorkPage t={t} api={api} system={work} onBack={place.back} onExpired={() => loginEnded()} />
-            : <AllSystems key={JSON.stringify(systemsOn)} t={t} api={api} loggedIn onLogin={() => loginEnded()} type={place.type} onType={(type) => (type ? place.go({ tab, type }) : place.back())} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); }} />)}
+            ? <WorkPage t={t} api={api} system={work} onExpired={() => loginEnded()} />
+            : <AllSystems key={JSON.stringify(systemsOn)} t={t} api={api} loggedIn onLogin={() => loginEnded()} type={place.type} onType={(type) => place.swap({ tab, type })} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); }} />)}
           {isBot && <Suspense fallback={<Bones label="Opening Marketing Automation Bot…" />}>
             <Automation token={user.token || ""} t={t} dark={dark} tab={tab} path={place.type} go={place.go} swap={place.swap} />
           </Suspense>}
           {isFms && <Suspense fallback={<Bones label="Opening the FMS page…" />}>
-            <FmsPages tab={tab} t={t} api={api} isAdmin={isAdmin} exportRef={fmsExport} onLogin={() => loginEnded()} go={(id) => place.go({ tab: id })} onAsk={(text) => setFmsQuestion({ text })}
+            <FmsPages tab={tab} t={t} api={api} isAdmin={isAdmin} exportRef={fmsExport} onLogin={() => loginEnded()} go={(id) => place.go({ tab: id })} onAsk={(text) => setFmsQuestion({ text })} onOpen={(s) => place.go({ tab: "systems", work: { name: s.name, fileUrl: s.url } })}
               ui={{ Panel, KpiCard, tone: TONES }} />
           </Suspense>}
           {tab === "dept" && <DepartmentPage depts={deptAgg} people={empAgg} api={api} openCase={openCase} />}
@@ -1845,7 +1715,6 @@ ${motionCss(t)}`}</style>
           </Page>
           {withScores && <Card title="AI Analytics"><ul className="sc-tips">{insights.map((x, i) => <li key={i} className={x.type}><Sparkles size={17} aria-hidden="true" /><span>{x.text}</span></li>)}</ul></Card>}
           {withScores && <CorrectionCard onOpen={openCorrection} />}
-          {user.token && <CorrectionPage key={user.token} t={t} apiUrl={API_URL} token={user.token} open={correction} onClose={() => setCorrection(false)} onExpired={() => loginEnded()} />}
           {/* AI assistant: sits above the back-to-top button */}
           {see.scope === "all" && <ChatPanel t={t} apiUrl={API_URL} page={tab} name={user.fullName} user={user.username} raised={showTop} question={fmsQuestion}
             filters={{
@@ -1859,7 +1728,7 @@ ${motionCss(t)}`}</style>
               style={{
                 position: "fixed", bottom: 24, right: 24,
                 width: 44, height: 44, borderRadius: "50%", border: "none", cursor: "pointer",
-                background: t.button, color: t.onButton, boxShadow: "0 6px 20px rgba(26,115,232,.4)",
+                background: t.button, color: t.onButton, boxShadow: "0 6px 20px rgb(0 0 0/.4)",
                 display: "grid", placeItems: "center", zIndex: 40
               }}>
               <ArrowUp size={20} />

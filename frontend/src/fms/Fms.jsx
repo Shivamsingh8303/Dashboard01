@@ -1,11 +1,14 @@
 // The FMS pages: every rolled-out system's own jobs, read from its Google Sheet (backend/fms). Nothing is written to a sheet.
 import { useContext, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AlarmClock, CalendarCheck, CheckCircle2, Clock, Gauge, Hourglass, ListChecks, LogIn, MessageCircle, Search, Send } from "lucide-react";
-import { CountUp, Score, chartMotion } from "../motion";
+import { AlarmClock, CalendarCheck, CheckCircle2, Clock, Gauge, Hourglass, ListChecks, LogIn, LayoutGrid, MessageCircle, Send, Table2, Workflow } from "lucide-react";
+import { CountUp, chartMotion } from "../motion";
+import { PAGE_COLOURS } from "../ui/tokens";
+import { FilterPills, IconButton, SearchBox } from "../ui/kit";
+import { OpenSystem, SystemCard } from "../ui/SystemCard";
 import { ExtLink } from "../DepartmentSystems";
 import { MIN_JOBS, NO_NAME, datesOf, day, fill, inDept, keyOf, level, lowest, monday, ownScore, plural, rowsOf, score, shift, todayIst, total, two, waLink, weekRows } from "./numbers";
-import { Badge, Bar, Failed, Fms, Jobs, Note, Num, Row, RowLink, Table, Wait, button, field, fmsCss, fmsExport, toneOf, useCall, useNumbers, worstCol } from "./parts";
+import { Badge, Bar, Failed, Fms, Jobs, Note, Num, Row, RowLink, Table, Wait, button, field, fmsCss, fmsExport, ScoreChip, useCall, useNumbers, worstCol } from "./parts";
 
 const start = () => { const [a, b] = datesOf("month", todayIst()); return { kind: "month", start: a, end: b, dept: "" }; };
 let lastView = null; // the period and the department stay when another FMS page opens
@@ -13,13 +16,13 @@ const goodDates = (v) => v.start && v.end && v.start <= v.end && v.end <= todayI
 
 const PAGE = { "fms-dash": Dashboard, "fms-systems": Systems, "fms-bysystem": BySystem, "fms-bydoer": ByDoer, "fms-score": Scores, "fms-weak": Weak, "fms-remind": Reminders, "fms-doers": Doers, "fms-week": Weekly, "fms-ask": Ask, "fms-check": Check };
 
-export default function FmsPages({ tab, t, ui, api, isAdmin, onLogin, onAsk, go, exportRef }) {
+export default function FmsPages({ tab, t, ui, api, isAdmin, onLogin, onAsk, onOpen, go, exportRef }) {
   exportRef.current = fmsExport;
   const [view, set] = useState(() => (lastView ||= start())), [jobs, setJobs] = useState(null);
   const setView = (v) => { lastView = v; set(v); };
   const Current = PAGE[tab];
   return (
-    <Fms.Provider value={{ t, ui, api, isAdmin, onLogin, onAsk, go, view, setView, showJobs: (filter, title, count) => setJobs({ filter: { start: view.start, end: view.end, ...filter }, title, count }) }}>
+    <Fms.Provider value={{ t, ui, api, isAdmin, onLogin, onAsk, onOpen, go, view, setView, showJobs: (filter, title, count) => setJobs({ filter: { start: view.start, end: view.end, ...filter }, title, count }) }}>
       <style>{fmsCss(t)}</style>
       <div style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}><Current /></div>
       <Jobs ask={jobs} onClose={() => setJobs(null)} />
@@ -35,15 +38,9 @@ const nameCol = (label) => ({ key: "name", label });
 const badgeCol = { key: "level", label: "Result", value: (r) => level(r.score), show: (r) => <Badge value={r.score} /> };
 const textCol = (key, label, get, max = 240) => ({ key, label, value: get, show: (r) => <div style={{ whiteSpace: "normal", minWidth: String(get(r) || "").length > 24 ? 150 : 0, maxWidth: max }}>{get(r) || "–"}</div> });
 const listed = (set) => [...set].join(", ");
-function Find({ q, setQ, what }) {
-  const { t } = useContext(Fms);
-  return <label style={{ ...field(t), display: "inline-flex", alignItems: "center", gap: 8 }}><Search size={15} color={t.sub} style={{ flexShrink: 0 }} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Search ${what}`} placeholder={`Search ${what}`} style={{ border: "none", outline: "none", background: "transparent", color: t.text, fontSize: 13, fontFamily: "inherit", width: "100%", minWidth: 0 }} /></label>;
-}
+const Find = ({ q, setQ, what }) => <SearchBox label={`Search ${what}`} value={q} onChange={setQ} />;
 const has = (q, ...texts) => !q.trim() || texts.join(" ").toLowerCase().includes(q.trim().toLowerCase());
-function Pick({ value, onPick, options, label }) {
-  const { t } = useContext(Fms);
-  return <span role="group" aria-label={label} style={{ display: "inline-flex", flexWrap: "wrap", gap: 8 }}>{options.map(([id, text]) => <button key={id} className="lk-hover" aria-pressed={value === id} onClick={() => onPick(id)} style={button(t, value === id)}>{text}</button>)}</span>;
-}
+const Pick = ({ value, onPick, options, label }) => <FilterPills label={label} value={value} onChange={onPick} options={options} />;
 const Meaning = () => {
   const { t } = useContext(Fms);
   return (
@@ -133,7 +130,7 @@ function Trend({ data }) {
         <AreaChart data={points} margin={{ left: -10, right: 12, top: 8 }}>
           <defs><linearGradient id="fmsWeek" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={t.primary} stopOpacity={0.05} /><stop offset="100%" stopColor={t.primary} stopOpacity={0.35} /></linearGradient></defs>
           <CartesianGrid strokeDasharray="3 3" stroke={t.border} vertical={false} />
-          <XAxis dataKey="week" stroke={t.sub} fontSize={11} /><YAxis stroke={t.sub} fontSize={11} domain={["auto", 0]} />
+          <XAxis dataKey="week" stroke={t.sub} fontSize={12} /><YAxis stroke={t.sub} fontSize={12} domain={["auto", 0]} />
           <Tooltip labelFormatter={(w, p) => `Week from ${w} · ${(p?.[0]?.payload?.planned || 0).toLocaleString("en-IN")} planned`} contentStyle={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, color: t.text }} />
           <Area type="monotone" dataKey="score" name="Score" stroke={t.primary} strokeWidth={2} dot={{ r: 3, fill: t.primary }} fill="url(#fmsWeek)" {...chartMotion()} />
         </AreaChart>
@@ -159,7 +156,7 @@ function Now({ data }) {
         {box(ListChecks, "This week so far", n.week, `${n.weekDone.toLocaleString("en-IN")} of them done`)}
       </div>
       <div style={{ marginTop: 16, fontSize: 13, fontWeight: 600, display: "flex", justifyContent: "space-between", gap: 10 }}><span>Late now, by age</span><Num n={late} color={t.danger} open={() => showJobs({ what: "overdue" }, "All departments: late now", late)} /></div>
-      {[["Up to 7 days", t.warning], ["8 to 30 days", "#F29900"], ["More than 30 days", t.danger]].map(([label, color], i) => (
+      {[["Up to 7 days", t.warning], ["8 to 30 days", PAGE_COLOURS.correction], ["More than 30 days", t.danger]].map(([label, color], i) => (
         <div key={label} style={{ marginTop: 10, fontSize: 12.5 }}>
           <div style={{ display: "flex", justifyContent: "space-between" }}><span>{label}</span><b>{n.ages[i].toLocaleString("en-IN")}</b></div>
           <div style={{ marginTop: 4, height: 8, borderRadius: 4, background: t.track, overflow: "hidden" }}><div style={{ width: `${late ? (n.ages[i] / late) * 100 : 0}%`, height: "100%", borderRadius: 4, background: color }} /></div>
@@ -207,14 +204,20 @@ function Tasks({ what, title, note }) {
 
 /* ---- Systems ---- */
 function Systems() {
-  const { t, ui: { Panel, tone }, view } = useContext(Fms), call = usePeriod(), [q, setQ] = useState(""), [state, setState] = useState("");
+  const { t, ui: { Panel, tone }, view, onOpen } = useContext(Fms), call = usePeriod(), [q, setQ] = useState(""), [state, setState] = useState(""), [cards, setCards] = useState(true), [shown, setShown] = useState(30);
   return <>
     <Bar period={false} depts={deptsOf(call.data)}>
       <select className="lk-hover" aria-label="Sheet" value={state} onChange={(e) => setState(e.target.value)} style={field(t)}><option value="">All sheets</option>{["Read", "Can't be read", "Not read yet", "No numbers", "No Google Sheet"].map((s) => <option key={s}>{s}</option>)}</select>
       <Find q={q} setQ={setQ} what="system, PC or HOD" />
+      <div className="ui-two" role="group" aria-label="View"><IconButton label="Cards" icon={LayoutGrid} aria-pressed={cards} onClick={() => setCards(true)} /><IconButton label="Table" icon={Table2} aria-pressed={!cards} onClick={() => setCards(false)} /></div>
     </Bar>
     <Wait call={call}>{(data) => {
       const list = data.info.filter((s) => inDept(data, s, view.dept)), rows = list.filter((s) => (!state || stateOf(s) === state) && has(q, s.name, s.pc, s.hod, s.owner)).map((s) => ({ ...s, key: s.id })).sort((a, b) => a.dept.localeCompare(b.dept) || a.name.localeCompare(b.name));
+      if (cards) return <section className="ui-group"><h2>Systems <span>{rows.length}</span></h2>
+        <Note style={{ marginBottom: 12 }}>{list.filter((s) => stateOf(s) === "Read").length} of {list.length} sheets are read. The table shows the stages of each system.</Note>
+        {rows.length ? <div className="ui-systems">{rows.slice(0, shown).map((s) => { const x = stateOf(s); return <SystemCard key={s.id} name={s.name} dept={s.dept} icon={Workflow} chips={[[x === "Read" ? "Sheet is read" : x, x === "Read" ? "good" : x === "Can't be read" || x === "No numbers" ? "poor" : ""], [s.format]]} owner={s.owner} url={s.url} onOpen={() => onOpen(s)} />; })}</div> : <Note>No systems match this filter.</Note>}
+        {rows.length > shown && <button onClick={() => setShown(rows.length)} style={{ ...button(t), marginTop: 16 }}>Show all {rows.length}</button>}
+      </section>;
       return <Panel t={t} title={`Systems · ${rows.length}`}>
         <Note style={{ marginBottom: 12 }}>{list.filter((s) => stateOf(s) === "Read").length} of {list.length} sheets are read. Press a system to see its stages: what, who, how and when, as written in the sheet.</Note>
         <Table main label="Systems" limit={100} rows={rows} empty="No systems match this filter." detail={(s) => <Stages s={s} />} cols={[
@@ -222,7 +225,7 @@ function Systems() {
           { key: "state", label: "Sheet", value: stateOf, show: (s) => { const x = stateOf(s); return <span style={{ color: x === "Read" ? tone.Good.ink : x === "Can't be read" || x === "No numbers" ? tone.Poor.ink : t.sub, fontWeight: 600 }}>{x}</span>; } },
           { key: "stages", label: "Stages", num: true, value: (s) => s.stages.filter((x) => x.counted).length, show: (s) => s.stages.filter((x) => x.counted).length || "–" }, { key: "people", label: "Doers", num: true, value: (s) => s.doers.filter(Boolean).length, show: (s) => s.doers.filter(Boolean).length || "–" },
           { key: "pc", label: "PC", show: (s) => s.pc || "–" }, { key: "hod", label: "HOD", show: (s) => s.hod || "–" }, { key: "owner", label: "Owner", show: (s) => s.owner || "–" },
-          { key: "url", label: "Link", show: (s) => (s.url ? <ExtLink t={t} href={s.url}>Open</ExtLink> : "–") },
+          { key: "url", label: "Link", show: (s) => <OpenSystem name={s.name} url={s.url} onOpen={() => onOpen(s)} /> },
         ]} />
       </Panel>;
     }}</Wait>
@@ -292,7 +295,7 @@ function Scores() {
     </Bar>
     <Wait call={info.data ? call : info}>{() => {
       const data = call.data, rows = weekRows(data, info.data, by, view.dept).filter((r) => has(q, r.name)).map((r) => ({ ...r, score: r.all, line: [r.lines.reduce((a, l) => a + l[0], 0)] })).sort(lowest);
-      const cellOf = (get) => ({ show: (r) => <Score value={get(r) == null ? null : two(get(r))} />, value: get, style: (r) => ({ ...toneOf(ui, get(r)), fontWeight: 600 }), num: true });
+      const cellOf = (get) => ({ show: (r) => <ScoreChip value={get(r)} />, value: get, num: true });
       return <ui.Panel t={t} title="Score week by week">
         <Note style={{ marginBottom: 12 }}>0 is the best. Work done by the end of each week, Monday to Sunday; the last week is not finished yet. "All weeks" counts all jobs together, it is not an average of the scores.</Note>
         <Table main key={by} label={`Score by ${by === "dept" ? "department" : by}`} rows={rows} empty="No jobs were planned in these weeks." cols={[
@@ -328,7 +331,7 @@ function Weak() {
 function Weekly() {
   const { t, ui, ui: { Panel }, view } = useContext(Fms), first = monday(todayIst()), [week, setWeek] = useState(shift(first, -7)), end = shift(week, 6), call = useCall("period", [week, end]);
   const over = { start: week, end }, dept = useNumbers((r) => ({ ...over, dept: r.dept })), sys = useNumbers((r) => ({ ...over, dept: view.dept, system: r.system })), who = useNumbers((r) => ({ ...over, dept: view.dept, doer: r.doer }));
-  const before = { key: "before", label: "Week before", num: true, value: (r) => score(r.prev), show: (r) => two(score(r.prev)), style: (r) => toneOf(ui, score(r.prev)) }, cols = (n) => [n[0], badgeCol, before, n[1], ...n.slice(2, 6)];
+  const before = { key: "before", label: "Week before", num: true, value: (r) => score(r.prev), show: (r) => <ScoreChip value={score(r.prev)} /> }, cols = (n) => [n[0], badgeCol, before, n[1], ...n.slice(2, 6)];
   return <>
     <Bar period={false} depts={deptsOf(call.data)}><select className="lk-hover" aria-label="Week" value={week} onChange={(e) => setWeek(e.target.value)} style={field(t)}>{Array.from({ length: 12 }, (_, i) => shift(first, -7 * (i + 1))).map((w) => <option key={w} value={w}>{day(w)} to {day(shift(w, 6))}</option>)}</select></Bar>
     <Wait call={call}>{(data) => {
@@ -390,7 +393,7 @@ function Reminder({ id, title, text, note, person, mark, today, sent }) {
     <div style={{ border: `1px solid ${t.border}`, borderRadius: 12, padding: 14, minWidth: 0 }}>
       <div style={{ fontSize: 14, fontWeight: 600, overflowWrap: "anywhere" }}>{title}</div><Note style={{ margin: "2px 0 10px" }}>{note}{mark?.day === today && <><br />Opened in WhatsApp today by {mark.by}</>}</Note>
       <Row style={{ gap: 8 }}>
-        {person?.phone ? <a className="lk-hover" href={waLink(person.phone, text)} target="_blank" rel="noopener noreferrer" onClick={() => sent(id)} style={{ ...button(t), textDecoration: "none", background: "#188038", borderColor: "#188038", color: "#fff" }}><MessageCircle size={15} /> Open in WhatsApp</a> : <button className="lk-hover" onClick={() => go("fms-doers")} style={button(t)}>Add number</button>}
+        {person?.phone ? <a className="lk-hover" href={waLink(person.phone, text)} target="_blank" rel="noopener noreferrer" onClick={() => sent(id)} style={{ ...button(t), textDecoration: "none", background: PAGE_COLOURS.survey, borderColor: PAGE_COLOURS.survey, color: t.onButton }}><MessageCircle size={15} /> Open in WhatsApp</a> : <button className="lk-hover" onClick={() => go("fms-doers")} style={button(t)}>Add number</button>}
         <button className="lk-hover" onClick={() => setShow(!show)} aria-expanded={show} style={button(t)}>{show ? "Hide message" : "Show message"}</button>
       </Row>
       {show && <pre style={{ margin: "12px 0 0", padding: 12, borderRadius: 10, background: t.hover, fontSize: 12.5, lineHeight: 1.55, fontFamily: "inherit", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text}</pre>}

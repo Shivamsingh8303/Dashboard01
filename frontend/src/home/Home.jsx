@@ -3,14 +3,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CircleAlert, RefreshCw } from "lucide-react";
 import { allSystems, loadSystems } from "../DepartmentSystems";
 import { CountUp, calm } from "../motion";
-import { PAGE_COLOURS } from "../ui/tokens";
+import { faceOf } from "../ui/tokens";
 import { Crown, FabricSteps, HeroArt, Ring } from "./HomeArt";
 import FinishChart from "./FinishChart";
 import { findPages, homeNumbers } from "./homeData";
 import "./home.css";
 
-const TONES = ["score", "fms", "home", "correction", "connectors"].map((k) => PAGE_COLOURS[k]), toneOf = (name) => TONES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length];
-const Face = ({ name }) => <span className="hm-face" style={{ background: toneOf(name) }} aria-hidden="true">{name.charAt(0).toUpperCase()}</span>;
+const Face = ({ name }) => <span className="hm-face" style={{ background: faceOf(name) }} aria-hidden="true">{name.charAt(0).toUpperCase()}</span>;
 const score = (n) => (n == null ? "–" : n.toFixed(2)), number = (n) => n.toLocaleString("en-US");
 
 // Loops stand still while their part of the page cannot be seen.

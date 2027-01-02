@@ -20,9 +20,9 @@
 .hm-white,.hm-line-btn{display:inline-flex;align-items:center;min-height:44px;max-width:100%;padding:0 22px;border-radius:24px;font-size:14px;font-weight:600;cursor:pointer;transition:transform var(--lk-fast) ease}
 .hm .hm-white{position:relative;overflow:hidden;background:var(--ui-on-hero);color:var(--ui-hero)}
 .hm-white::after{content:"";position:absolute;inset:0 auto 0 0;width:46px;background:linear-gradient(90deg,transparent,rgba(20,135,125,.28),transparent);transform:translateX(-60px) skewX(-18deg);animation:hmSweep 5s ease-in-out 1.5s infinite}
-.hm .hm-line-btn{border:1px solid rgba(255,255,255,.6);background:var(--ui-hero);color:var(--ui-on-hero)}
+.hm .hm-line-btn{border:1px solid rgb(255 255 255/.6);background:var(--ui-hero);color:var(--ui-on-hero)}
 .hm-pick{position:relative;display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.hm-hero:has(.lk-daterange-pop){z-index:60} /* the calendar opens over the cards */
-.hm-pick .lk-date-picker{position:static!important}.hm-pick .lk-date-button{min-height:44px;border:1px solid rgba(255,255,255,.6)!important;border-radius:24px!important;background:var(--ui-hero)!important;color:var(--ui-on-hero)!important;font-size:14px!important;font-weight:600!important}.hm-pick .lk-date-button svg{color:var(--ui-on-hero);stroke:currentColor}
+.hm-pick .lk-date-picker{position:static!important}.hm-pick .lk-date-button{min-height:44px;border:1px solid rgb(255 255 255/.6)!important;border-radius:24px!important;background:var(--ui-hero)!important;color:var(--ui-on-hero)!important;font-size:14px!important;font-weight:600!important}.hm-pick .lk-date-button svg{color:var(--ui-on-hero);stroke:currentColor}
 @media(min-width:861px){.hm-pick .lk-daterange-pop{left:0!important;right:auto!important;width:max-content;transform-origin:top left!important}}
 .hm-pick .lk-daterange-pop button:focus-visible{outline-color:var(--blue)}
 select.hm-line-btn{max-width:180px;padding:0 10px 0 14px}.hm-white,button.hm-line-btn{padding:0 18px}
@@ -40,7 +40,7 @@ select.hm-line-btn{max-width:180px;padding:0 10px 0 14px}.hm-white,button.hm-lin
 
 .hm-over{position:relative;margin:-58px 18px 0}
 .hm-numbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;perspective:900px}
-.hm-number{display:flex;flex-direction:column;gap:8px;min-height:138px;padding:16px 18px;box-shadow:0 4px 14px rgba(60,64,67,.12);font-size:13px;animation:hmUp .5s var(--lk-ease) calc(200ms + var(--n)*70ms) backwards}
+.hm-number{display:flex;flex-direction:column;gap:8px;min-height:138px;padding:16px 18px;box-shadow:0 4px 14px rgb(0 0 0/.12);font-size:13px;animation:hmUp .5s var(--lk-ease) calc(200ms + var(--n)*70ms) backwards}
 .hm-number>span:first-child{color:var(--label);font-weight:500}.hm-number small{color:var(--label);font-size:12px;overflow-wrap:anywhere}
 .hm-big{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1}
 .hm-big b{font-size:clamp(22px,2.1vw,30px);font-weight:700;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
@@ -50,11 +50,11 @@ select.hm-line-btn{max-width:180px;padding:0 10px 0 14px}.hm-white,button.hm-lin
 .hm-faces{display:flex}.hm-faces .hm-face{width:26px;height:26px;margin-left:-7px;border:2px solid var(--card);font-size:10.5px}
 .hm-sync{margin:12px 20px 0!important;color:var(--label);font-size:12.5px}
 .hm-filters{margin-left:10px}.hm-filters button{min-height:32px;padding:0 4px;border:0;background:none;color:var(--blue);font-weight:600;cursor:pointer;text-decoration:underline}
-.hm-error{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:20px;color:var(--bad);font-size:14px;box-shadow:0 4px 14px rgba(60,64,67,.12)}.hm-error span{flex:1 1 220px;color:var(--ink)}
+.hm-error{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:20px;color:var(--bad);font-size:14px;box-shadow:0 4px 14px rgb(0 0 0/.12)}.hm-error span{flex:1 1 220px;color:var(--ink)}
 .hm .hm-retry{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 18px;border:1px solid var(--edge);border-radius:22px;background:var(--card);color:var(--blue);font-size:13.5px;font-weight:600;cursor:pointer}
 
 .hm-lift{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform var(--lk-base) var(--lk-ease),box-shadow var(--lk-base) ease}
-@media(hover:hover){.hm-lift:hover{transform:translateY(-4px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));box-shadow:0 12px 26px rgba(60,64,67,.18)}}
+@media(hover:hover){.hm-lift:hover{transform:translateY(-4px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));box-shadow:0 12px 26px rgb(0 0 0/.18)}}
 
 .hm-two{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}.hm-two.one{grid-template-columns:minmax(0,1fr)}
 .hm-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.hm-head h2{scroll-margin-top:80px}
@@ -100,7 +100,7 @@ select.hm-line-btn{max-width:180px;padding:0 10px 0 14px}.hm-white,button.hm-lin
 .hm-line i{position:relative;display:block;width:100%;height:3px;animation:hmDot 12s linear infinite;will-change:transform}.hm-line i::before{content:"";position:absolute;left:-5px;top:-4px;width:11px;height:11px;border-radius:50%;background:var(--teal)}
 .hm-steps ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .hm-swatch{position:relative;height:104px;margin-bottom:12px;overflow:hidden}.hm-swatch i{position:absolute;inset:0 0 0 -56px;animation:hmSwatch 14s linear infinite;will-change:transform}
-.hm-swatch b{position:absolute;inset:0 auto 0 0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:hmShine 4.5s ease-in-out infinite}
+.hm-swatch b{position:absolute;inset:0 auto 0 0;width:45%;background:linear-gradient(90deg,transparent,rgb(255 255 255/.55),transparent);animation:hmShine 4.5s ease-in-out infinite}
 .hm-steps li:first-child .hm-swatch{border-radius:10px 0 0 10px}.hm-steps li:last-child .hm-swatch{border-radius:0 10px 10px 0}
 .hm-steps strong{position:relative;display:block;font-size:13.5px;font-weight:600}.hm-steps strong::after{content:attr(data-name) / "";position:absolute;inset:0;background:var(--card);color:var(--teal);opacity:0;animation:hmNow 12s linear calc(var(--s)*2.4s) infinite}
 .hm-steps li>span{color:var(--label);font-size:12.5px}
@@ -108,7 +108,7 @@ select.hm-line-btn{max-width:180px;padding:0 10px 0 14px}.hm-white,button.hm-lin
 .hm dd{color:var(--teal);font-size:26px;font-weight:700;letter-spacing:-.5px}.hm dt{color:var(--label);font-size:13px}
 .hm-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;padding:18px 76px 0 2px;color:var(--label);font-size:12.5px}
 
-.hm-bone{display:block;height:13px;margin:4px 0;border-radius:7px;background:var(--rest);animation:hmPulse 1.3s ease-in-out infinite alternate}.hm-bone.big{width:50%;height:32px}.hm-bone.light{background:rgba(255,255,255,.28)}
+.hm-bone{display:block;height:13px;margin:4px 0;border-radius:7px;background:var(--rest);animation:hmPulse 1.3s ease-in-out infinite alternate}.hm-bone.big{width:50%;height:32px}.hm-bone.light{background:rgb(255 255 255/.28)}
 .hm-off,.hm-off *,.hm-off *::before,.hm-off *::after,.hm-hidden *,.hm-hidden *::before,.hm-hidden *::after{animation-play-state:paused!important}
 
 /* the frame around the page, only while Home is open */

@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Eye } from "lucide-react";
 import { Btn, Changes, Find, Icon, Load, Pill, Sheet, Switch, statusTone, useAdmin, useLoad } from "./kit";
-import { PERMISSIONS, SCOPES, USED, inWords, isAdminRole, resultOf, roleGives, slug, tidy, today } from "./rules";
+import { PERMISSIONS, SCOPES, USED, inWords, isAdminRole, resultOf, roleGives, rolePerms, slug, tidy, today } from "./rules";
 
 const sameOwn = (a, b) => inWords(a) === inWords(b);
 // before, after: { systemId: own setting or null } -> the changes for the server, and the same as words
@@ -37,7 +37,7 @@ export function AccessEditor({ systems, role, dept, value, onChange }) {
 function One({ s, role, dept, own, set }) {
   const { on, has } = resultOf({ role, system: s, own, dept }), base = { allow: [], block: [], until: null, ...own, on }, over = !!own?.until && own.until < today();
   const press = (p) => {
-    const fromRole = role?.perms?.includes(p), k = fromRole ? "block" : "allow", list = base[k];
+    const fromRole = rolePerms(role, s.id).includes(p), k = fromRole ? "block" : "allow", list = base[k];
     set({ ...base, [k]: list.includes(p) ? list.filter((x) => x !== p) : [...list, p], ...(fromRole ? {} : { block: base.block.filter((x) => x !== p) }) });
   };
   return (
@@ -48,7 +48,7 @@ function One({ s, role, dept, own, set }) {
       {on && <div className="lk-appear">
         <div className="ad-perms">{PERMISSIONS.filter(([p]) => s.id !== "bot" || p === "view").map(([p, label]) => {
           const blocked = own?.block?.includes(p), allowed = own?.allow?.includes(p) && !blocked;
-          return <button key={p} type="button" aria-pressed={has.has(p)} className={blocked ? "blocked" : ""} onClick={() => press(p)} title={USED.has(p) ? undefined : "Not used yet"}>{label}<small>{blocked ? "Custom blocked" : allowed ? "Custom allowed" : role?.perms?.includes(p) ? "From role" : "Off"}</small></button>;
+          return <button key={p} type="button" aria-pressed={has.has(p)} className={blocked ? "blocked" : ""} onClick={() => press(p)} title={USED.has(p) ? undefined : "Not used yet"}>{label}<small>{blocked ? "Custom blocked" : allowed ? "Custom allowed" : rolePerms(role, s.id).includes(p) ? "From role" : "Off"}</small></button>;
         })}</div>
         {!has.has("view") && <p className="ad-note" style={{ marginTop: 8 }}>Without View this system cannot be opened.</p>}
         <div className="ad-more"><label>Last day (optional)<input type="date" value={own?.until || ""} onChange={(e) => set({ ...base, until: e.target.value || null })} /></label>{own && <Btn look="text" onClick={() => set(null)}>Reset to role default</Btn>}</div>

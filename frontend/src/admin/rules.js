@@ -6,11 +6,13 @@ export const STATUSES = ["Live", "Pilot", "Planned", "Inactive"];
 export const slug = (name) => String(name ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 export const isAdminRole = (name) => ["owner", "admin"].includes(slug(name));
 
+export const rolePerms = (role, id) => (role?.own && Object.hasOwn(role.own, id) ? role.own[id] : role?.perms) || []; // what a role may do in one system
+
 export const today = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 export const roleGives = (role, system, dept) => !!role?.systems?.includes(system.id) || (role?.scope === "department" && !!dept && (system.depts || []).some((d) => slug(d) === slug(dept)));
 export function resultOf({ role, system, own, dept }) {
   if (isAdminRole(role?.name)) return { on: true, has: new Set(PERMISSIONS.map(([p]) => p)) };
-  const on = own?.on ?? roleGives(role, system, dept), has = new Set([...(role?.perms || []), ...(own?.allow || [])]);
+  const on = own?.on ?? roleGives(role, system, dept), has = new Set([...rolePerms(role, system.id || system._id), ...(own?.allow || [])]);
   for (const p of own?.block || []) has.delete(p);
   return { on, has: on && has.has("view") ? has : new Set() };
 }
