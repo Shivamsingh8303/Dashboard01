@@ -1,0 +1,2 @@
+// The dashboard's colours under the names that admin.css uses.
+export const lookOf = (t, dark) => ({ "--text": t.text, "--sub": t.sub, "--card": t.card, "--border": t.border, "--hover": t.hover, "--primary": t.primary, "--on-primary": t.onPrimary, "--good": t.success, "--danger": t.danger, "--warn": t.warnText, "--off": dark ? "#5F6368" : "#9AA0A6", "--ink": dark ? "45%" : "80%", "--scheme": dark ? "dark" : "light" });

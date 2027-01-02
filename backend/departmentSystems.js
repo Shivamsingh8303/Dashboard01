@@ -3,6 +3,7 @@
 // POST /getDepartmentSystems -> { ok, groups: { "<DASHBOARD DEPT>": [system, ...] }, total, fetchedAt, stale? }
 import { google } from "googleapis";
 import { googleAuth } from "./sheetSync.js";
+import { PERMISSIONS, isAdmin } from "./access/rules.js";
 
 const SPREADSHEET_ID = "1vb3cFYqx3GYUDhJK7AZZF8Ty5HFlgcHH0XLZuFKmDuY";
 const RANGE = "'System Details'!A7:BC";
@@ -108,32 +109,31 @@ async function current() {
   inflight ||= fetchSystems().finally(() => { inflight = null; });
   return (cache = await inflight);
 }
-// The spreadsheets of the rolled-out systems: the only ones that can be worked in from the dashboard.
-export async function systemSheets() {
-  const { groups } = await current().catch((e) => { if (cache) return cache; throw e; });
-  return Object.values(groups).flat().map((s) => ({ name: s.name, id: /\/spreadsheets\/d\/([\w-]{20,})/.exec(s.fileUrl)?.[1] })).filter((s) => s.id);
-}
-
 // Every rolled-out system once, for the FMS pages.
 export async function rolledOut() {
   const { groups } = await current().catch((e) => { if (cache) return cache; throw e; });
   return [...new Set(Object.values(groups).flat())].map((s) => ({ ...s, depts: dashboardDeptsFor(s.department), id: /\/spreadsheets\/d\/([\w-]{20,})/.exec(s.fileUrl)?.[1] || null }));
 }
 
-export default function registerDepartmentSystemRoutes(app) {
-  app.post("/getDepartmentSystems", async (req, res) => {
+// catalog: the systems in use (access/store.js). numbers(user): which of them this person may see. Links only for systems that are ON for them.
+export default function registerDepartmentSystemRoutes(app, { guard, catalog, numbers }) {
+  app.post("/getDepartmentSystems", guard, async (req, res) => {
+    res.set("Cache-Control", "no-store");
     try {
-      res.json({ ok: true, ...(await current()) });
+      const [list, see] = await Promise.all([catalog(), numbers(req.user)]), groups = {}, all = isAdmin(req.user);
+      let total = 0;
+      for (const { depts, ...s } of list) {
+        const permissions = all ? PERMISSIONS : see.may.get(s.key) || [];
+        if (!permissions.length && (!see.all || see.not.has(s.key))) continue;
+        total++;
+        const one = permissions.length ? { ...s, permissions } : { ...s, fileUrl: "", dashboardUrl: "", permissions };
+        for (const d of depts.length ? depts : ["OTHER"]) (groups[normDept(d)] ||= []).push(one);
+      }
+      res.json({ ok: true, groups, total, fetchedAt: cache?.fetchedAt || new Date().toISOString() });
     } catch (e) {
       console.error("getDepartmentSystems:", e.message);
-      if (cache) return res.json({ ok: true, ...cache, stale: true });
       const denied = /permission|403|not have access/i.test(e.message);
-      res.json({
-        ok: false,
-        error: denied
-          ? "The server cannot open the System Details sheet (no permission)."
-          : `Could not load rolled-out systems: ${e.message}`,
-      });
+      res.json({ ok: false, error: denied ? "The server cannot open the System Details sheet (no permission)." : "The list of systems could not be loaded. Try again." });
     }
   });
 }

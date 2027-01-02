@@ -7,9 +7,12 @@ function visitorId() {
   } catch { return ""; }
 }
 
+export const chatLogin = { token: "" }; // set by App.jsx
+const withLogin = (h) => ({ ...h, Authorization: `Bearer ${chatLogin.token}` });
+
 // New filters for a report's dashboard.
 export async function fetchReport(apiUrl, body) {
-  const res = await fetch(`${apiUrl}/assistant/report`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(`${apiUrl}/assistant/report`, { method: "POST", headers: withLogin({ "Content-Type": "application/json" }), body: JSON.stringify(body) });
   const out = await res.json();
   if (!out.ok) throw new Error(out.error || `HTTP ${res.status}`);
   return out;
@@ -17,7 +20,7 @@ export async function fetchReport(apiUrl, body) {
 
 // Which data sources are really connected right now.
 export async function fetchConnectors(apiUrl) {
-  const res = await fetch(`${apiUrl}/assistant/connectors`);
+  const res = await fetch(`${apiUrl}/assistant/connectors`, { headers: withLogin() });
   const out = await res.json();
   if (!out.ok) throw new Error(out.error || `HTTP ${res.status}`);
   return out.connectors;
@@ -26,7 +29,7 @@ export async function fetchConnectors(apiUrl) {
 export async function askAssistant({ apiUrl, body, signal, onEvent }) {
   const res = await fetch(`${apiUrl}/assistant/chat`, {
     method: "POST", signal,
-    headers: { "Content-Type": "application/json" },
+    headers: withLogin({ "Content-Type": "application/json" }),
     body: JSON.stringify({ ...body, visitor: visitorId() }),
   });
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);

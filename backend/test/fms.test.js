@@ -126,14 +126,17 @@ test("a sheet that cannot be read keeps its last good numbers and says why", asy
   assert.deepEqual([...unpack({ buffer: Buffer.from(Int32Array.from([7]).buffer), position: 4 })], [7]);
 });
 
-test("numbers are open to everybody, phone numbers only to the Admin", async () => {
+test("numbers need a login and the system, phone numbers the Admin", async () => {
+  let see = { all: false, not: new Set(), may: new Map() };
   const db = fakeDb(), handlers = {}, app = { post: (p, h) => { handlers[p] = h; } }, T = "a".repeat(64);
-  registerFmsRoutes(app, { user: async (t) => (t === T ? { username: "boss", role: "Admin" } : { username: "asha", role: "Employee" }), collection: () => db, now: () => Date.parse("2026-12-31T06:00:00Z"), store: { list: async () => [{ ...system(), sheet: true, format: "FMS" }], status: () => ({ reading: null, readAt: null }), wake: () => true } });
+  registerFmsRoutes(app, { numbers: async (u) => (u.role === "Admin" ? { all: true, not: new Set(), may: new Map() } : see), user: async (t) => (t === T ? { username: "boss", role: "Admin" } : { username: "asha", role: "Employee" }), collection: () => db, now: () => Date.parse("2026-12-31T06:00:00Z"), store: { list: async () => [{ ...system(), sheet: true, format: "FMS" }], status: () => ({ reading: null, readAt: null }), wake: () => true } });
   const call = async (fn, args = [], token) => { let code = 200, body; await handlers["/fms/call"]({ body: { fn, args }, headers: token ? { authorization: `Bearer ${token}` } : {}, ip: "1" }, { set() {}, status(c) { code = c; return this; }, json(b) { body = b; } }); return { code, ...body }; };
-  assert.equal((await call("period", ["2026-12-01", "2026-12-30"])).data.info[0].name, "Colour FMS");
-  for (const [args, text] of [[["2026-12-05", "2026-12-01"], /after the To/], [["2026-12-01", "2027-01-02"], /after today/], [["x", "2026-12-01"], /both dates/], [["2024-01-01", "2026-12-01"], /366/]]) assert.match((await call("period", args)).error, text);
+  const days = ["2026-12-01", "2026-12-30"], E = "b".repeat(64), seen = async () => (await call("period", days, E)).data.info.length;
+  assert.equal((await call("period", days)).code, 401); assert.equal((await call("period", days, T)).data.info[0].name, "Colour FMS");
+  assert.equal(await seen(), 0); see = { all: false, not: new Set(), may: new Map([[system().id, ["view"]]]) }; assert.equal(await seen(), 1); see = { all: true, not: new Set([system().id]), may: new Map() }; assert.equal(await seen(), 0);
+  for (const [args, text] of [[["2026-12-05", "2026-12-01"], /after the To/], [["2026-12-01", "2027-01-02"], /after today/], [["x", "2026-12-01"], /both dates/], [["2024-01-01", "2026-12-01"], /366/]]) assert.match((await call("period", args, T)).error, text);
   for (const fn of ["people", "late", "savePerson", "saveWording", "opened"]) { assert.equal((await call(fn)).code, 401, fn); assert.equal((await call(fn, [], "b".repeat(64))).code, 403, fn); }
-  assert.equal((await call("constructor")).code, 404);
+  assert.equal((await call("constructor", [], T)).code, 404);
   assert.equal((await call("savePerson", ["A. Kumar", { phone: "098765 43210", empId: "E1" }], T)).data.person.phone, "919876543210");
   assert.match((await call("savePerson", ["Asha", { phone: "123" }], T)).error, /10 digits/);
   assert.equal((await call("people", [], T)).data.people["a kumar"].empId, "E1");

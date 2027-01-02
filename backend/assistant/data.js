@@ -3,11 +3,13 @@
 import zlib from "node:zlib";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
+import { promisify } from "node:util";
+import { maySee } from "../access/rules.js";
 import { readScoreRows } from "../scoreRows.js";
 import { normalizeRow } from "../kpi.js";
 import { config } from "./config.js";
 
-const { BROTLI_PARAM_QUALITY } = zlib.constants;
+const { BROTLI_PARAM_QUALITY } = zlib.constants, gunzip = promisify(zlib.gunzip);
 
 // Compresses text piece by piece (off the main thread) and returns one buffer.
 function packer(stream) {
@@ -37,6 +39,7 @@ function compactor() {
 }
 
 export function createStore(getDb, collectionName, readRows = readScoreRows, status = null) { // status: what an Admin set in the application, see employeeStatus.js
+  const parts = new Map(); // version -> the rows of one department or person
   let state = null;     // { rows, asOf, version, loadedAt, reply: { br, gzip } }
   let running = null;   // load in progress
   let queued = null;    // one more load after it, shared by everyone who asked meanwhile
@@ -102,11 +105,23 @@ export function createStore(getDb, collectionName, readRows = readScoreRows, sta
       setInterval(refresh, config.syncCheckMs).unref();
     },
     // POST /getData. body.version = what the browser already has; body.fresh = check for newer data first.
-    async handleGetData(req, res) {
+    // see: whose rows (access/rules.js). Who may not see all gets a smaller answer, made from the same data.
+    async handleGetData(req, res, see = { scope: "all" }) {
       try {
         if (!state) await (running || refresh());
         else if (req.body?.fresh) await refresh();
         if (!state) return res.json({ ok: false, error: lastError?.message || "Data is not ready yet." });
+        if (see.scope !== "all") {
+          const version = `${state.version}#${[see.scope, see.dept, see.employee].filter(Boolean).join("|")}`;
+          if (req.body?.version === version) return res.json({ ok: true, unchanged: true, version });
+          if (see.scope === "none") return res.json({ ok: true, version, rows: [] });
+          if (!parts.has(version)) {
+            const all = JSON.parse(await gunzip(state.reply.gzip));
+            for (const k of parts.keys()) if (parts.size > 30 || !k.startsWith(state.version)) parts.delete(k);
+            parts.set(version, all.rows.filter((r) => maySee(see, r.name, r.dept)));
+          }
+          return res.set("Cache-Control", "no-store").json({ ok: true, version, rows: parts.get(version) });
+        }
         if (req.body?.version && req.body.version === state.version) return res.json({ ok: true, unchanged: true, version: state.version });
         const type = req.acceptsEncodings("br", "gzip");
         res.set({ "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", Vary: "Accept-Encoding" });
