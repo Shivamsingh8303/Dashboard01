@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { mayLeave } from "./automation/parts.js";
 
-const HOME = { tab: "emp", type: "", work: null }; // type: the kind of system, or the place inside a page; work: the system that is open in All Systems
+const HOME = { tab: "home", type: "", work: null }; // type: the kind of system, or the place inside a page; work: the system that is open in All Systems
 const PATHS = {
-  emp: "", dept: "department-score", deptTop: "highest-scorer", deptLow: "lowest-scorer", scores: "score-summary", board: "leaderboard", form: "employee-form", survey: "customer-survey",
+  home: "", emp: "employee-performance", dept: "department-score", deptTop: "highest-scorer", deptLow: "lowest-scorer", scores: "score-summary", board: "leaderboard", form: "employee-form", survey: "customer-survey",
   "a-home": "admin", "a-users": "admin/users", "a-roles": "admin/roles", "a-systems": "admin/systems", "a-activity": "admin/activity", emails: "admin/emails", erp: "admin/erp", connectors: "admin/connectors",
 };
 const TABS = Object.fromEntries(Object.entries(PATHS).map(([tab, path]) => [path, tab]));

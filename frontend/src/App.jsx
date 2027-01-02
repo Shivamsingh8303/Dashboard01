@@ -14,7 +14,8 @@ import AllSystems from "./AllSystems";
 import WorkPage from "./WorkPage";
 import { PAGES as FMS_PAGES } from "./fms/numbers";
 import { PARTS as BOT_PARTS } from "./automation/parts.js";
-import { usePlace } from "./places";
+import { addressOf, usePlace } from "./places";
+import Home from "./home/Home";
 import { readSaved, save } from "./savedData";
 import { dropLogin, keepLogin, readLogin } from "./login";
 import { chatLogin } from "./assistant/chatApi";
@@ -36,7 +37,7 @@ import {
   ChevronUp, ChevronDown, ArrowUpDown, ChevronLeft, ChevronRight,
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Check, RotateCcw, History, PanelLeftClose, PanelLeftOpen, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, Layers, Wrench,
-  Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug, Factory, CircleHelp, Bot, Megaphone, RadioTower,
+  Gauge, Workflow, LayoutDashboard, Home as HomeIcon, UserPlus, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug, Factory, CircleHelp, Bot, Megaphone, RadioTower,
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
@@ -194,7 +195,7 @@ const HUES = {
   teal: ["#0F766E", "#5EEAD4"], sky: ["#0369A1", "#7DD3FC"], slate: ["#475569", "#CBD5E1"],
 };
 const NAV_HUES = {
-  score: "blue", emp: "indigo", doers: "green", dept: "sky", deptTop: "green", deptLow: "red", monthly: "violet", yearly: "pink", scores: "orange", board: "amber",
+  home: "blue", score: "blue", emp: "indigo", doers: "green", dept: "sky", deptTop: "green", deptLow: "red", monthly: "violet", yearly: "pink", scores: "orange", board: "amber",
   bot: "green", fms: "violet", systems: "teal", form: "indigo", survey: "green", correction: "orange", erp: "sky", emails: "red", "a-home": "blue", "a-users": "indigo", "a-roles": "violet", "a-systems": "teal", "a-activity": "orange", connectors: "pink",
 };
 const BOT_LOOK = { // Marketing Automation Bot: icon and colour of each part
@@ -768,7 +769,7 @@ export default function App() {
     const r = await api("access/me", {}, who.token);
     if (!r.ok) return r;
     const next = fromServer(r, who.token);
-    if (lastUser.current && lastUser.current !== next.username) { setRows([]); dataVersion.current = ""; setLastUpdated(null); place.go({ tab: "emp" }); } // nothing of the person before
+    if (lastUser.current && lastUser.current !== next.username) { setRows([]); dataVersion.current = ""; setLastUpdated(null); setDataError(false); setFDept([]); setFStatus([]); setFScore(""); setSearch(""); setDateRange({ start: null, end: null }); place.go({ tab: "home" }); } // nothing of the person before
     lastUser.current = next.username; forgetSystems(); keepLogin(next, remember); setNote(""); setMustChoose(null); setUser(next);
     return r;
   };
@@ -810,7 +811,8 @@ export default function App() {
 
   // DATA from Node.js + MongoDB backend
   const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!!user); // true until the first answer, so nobody sees empty numbers
+  const [dataError, setDataError] = useState(false); // the first load failed: there is nothing to show yet
 
   // ---- NEW FEATURE STATE (additive, does not affect existing logic) ----
   const [lastUpdated, setLastUpdated] = useState(null);   // time of last data load
@@ -831,7 +833,7 @@ export default function App() {
   const refreshData = (manual = false) => {
     if (manual) setRefreshing(true);
     return api("getData", { fresh: true, version: dataVersion.current }).then((r) => {
-      applyData(r);
+      applyData(r); setDataError(!r.ok && !dataVersion.current);
       if (r.ok) setLastUpdated(Date.now()); // after a failure the old time stays, so old numbers never look new
       if (manual) setRefreshing(false);
     }).catch(() => { if (manual) setRefreshing(false); });
@@ -845,7 +847,7 @@ export default function App() {
       const old = await readSaved(user.username); // the last visit's numbers, shown with their own time until the server answers
       if (old) { applyData(old); setLastUpdated(old.at); setLoading(false); setRefreshing(true); }
       const r = await api("getData", old ? { version: old.version } : {});
-      applyData(r);
+      applyData(r); setDataError(!r.ok && !old);
       if (r.ok) setLastUpdated(Date.now());
       setLoading(false); setRefreshing(false);
     })();
@@ -958,6 +960,8 @@ export default function App() {
   const [scoreMax, setScoreMax] = useState("");
   const [dateRange, setDateRange] = useState({ start: null, end: null });
   const [search, setSearch] = useState("");
+  const [homeSearch, setHomeSearch] = useState(""); // Home: finds pages and systems, not people
+  const [slideIn] = useState(tab === "home"); // the menu slides in once, when the dashboard starts on Home
   const [sort, setSort] = useState({ key: "score", dir: "desc" });
   const [visibleCount, setVisibleCount] = useState(25);
   const STEP = 25;
@@ -1005,8 +1009,7 @@ export default function App() {
   };
   useEffect(() => {
     if (!user) return;
-    if (!isAdmin) return;
-    api("syncStatus").then((r) => { if (r.ok) { setSync(r.status); if (r.status.running) pollSync(); } });
+    api("syncStatus").then((r) => { if (r.ok) { setSync(r.status); if (r.status.running && isAdmin) pollSync(); } }); // everybody sees the time of the last sync on Home
     return () => clearInterval(syncPoll.current);
   }, [isAdmin, user?.username]);
 
@@ -1214,7 +1217,6 @@ export default function App() {
   const see = user?.see || NO_SCORES, systemsOn = user?.systems || [];
   const mayGroup = { score: see.scope !== "none", fms: see.scope === "all" || systemsOn.some((s) => s.id !== "bot"), bot: isAdmin || systemsOn.some((s) => s.id === "bot") };
   const withScores = mayGroup.score && ["emp", "dept", "deptTop", "deptLow", "monthly", "yearly", "scores", "board"].includes(tab); // the other pages need no filters and score cards
-  useEffect(() => { if (user && tab === "emp" && !mayGroup.score) place.swap({ tab: "systems" }); }, [user, tab, mayGroup.score]); // no scores: the systems are the first page
   useEffect(() => { // an address that names a system: its name comes from the list
     if (!user || tab !== "systems" || !work || work.name) return;
     loadSystems(api).then((r) => { const id = /\/d\/([\w-]+)/.exec(work.fileUrl)[1], s = allSystems(r.groups).find((x) => x.fileUrl?.includes(id)); place.swap({ tab, type: place.type, work: s || null }); }).catch(() => place.swap({ tab }));
@@ -1343,6 +1345,7 @@ export default function App() {
   ];
 
   const ALL_PAGES = [
+    { id: "home", label: "Home", icon: HomeIcon },
     { id: "emp", label: "Employee Performance", icon: Users, group: "score" },
     ...(isAdmin ? [{ id: "doers", label: "Doers List", icon: UserCheck, group: "score" }] : []),
     { id: "dept", label: "Department Score", icon: Building2, group: "score" },
@@ -1372,13 +1375,25 @@ export default function App() {
   // Only the pages this person may open. The server refuses the rest too.
   const NAV = ALL_PAGES.filter((n) => mayGroup[n.group] ?? true), allowed = NAV.some((n) => n.id === tab);
 
+  // ---- Home ----
+  const toPage = (id, before) => ({ href: addressOf({ tab: id, type: "", work: null }), open: () => { before?.(); place.go({ tab: id }); window.scrollTo(0, 0); } });
+  const homeLinks = {
+    score: toPage("emp", () => setSort({ key: "score", dir: "desc" })), pending: toPage("emp", () => setSort({ key: "pending", dir: "desc" })), done: toPage("dept"), people: toPage(isAdmin ? "doers" : "emp"),
+  };
+  const homePages = tab !== "home" ? [] : [
+    ["emp", "Score", "Department and employee scores", "Performance", "score", Gauge, "employee performance leaderboard monthly yearly department summary"], [FMS_PAGES[0][0], "FMS", "Track each work flow", "Performance", "fms", Workflow, "flow stages late jobs"],
+    ["systems", "All Systems", "Every system in one list", "Work", "systems", Layers, "checklist pms"], ["form", "Employee Form", "Rate skills and add feedback", "Work", "form", FileText], ["survey", "Customer Survey", "Record customer feedback", "Work", "survey", FileSpreadsheet],
+    ["correction", "Correction", "Add or see system requests", "Work", "correction", Wrench], [BOT_PARTS[0].id, "Marketing Automation Bot", "Open the marketing bot", "Work", "bot", Bot, "whatsapp crm campaigns"],
+    ["erp", "ERP Production", "Production data from ERP", "Admin", "erp", Factory], ["emails", "Employee Emails", "Add missing email addresses", "Admin", "emails", Mail], ["a-users", "User Management", "Add users and set access", "Admin", "slate", UserPlus, "admin panel roles permissions"], ["connectors", "Connectors", "Manage connected apps", "Admin", "connectors", Plug],
+  ].filter(([id]) => NAV.some((n) => n.id === id)).map(([id, label, text, group, hue, icon, words]) => ({ id, label, text, group, icon, words, wide: id === "emp", colour: HUES[NAV_HUES[hue] || hue][dark ? 1 : 0], ...(id === "correction" ? { open: openCorrection } : toPage(id)) }));
+
   if (mustChoose) return <ChangePassword t={TOKENS.light} name={mustChoose.fullName || mustChoose.username} onCancel={() => setMustChoose(null)} onSave={async (current, next) => {
     const r = await api("changePassword", { current, next }, mustChoose.token);
     return r.ok ? logIn(mustChoose, mustChoose.remember) : r;
   }} />;
   if (!user) return <LoginPage key={note} note={note} onLogin={logIn} onChoose={setMustChoose} />;
 
-  if (loading) return <LoadingPage t={t} />;
+  if (loading && tab !== "home") return <LoadingPage t={t} />;
 
   // Renders an Employee-Performance-style table for a given list (period-scoped).
   const empDetailTable = (list) => (
@@ -1686,7 +1701,7 @@ export default function App() {
 ${motionCss(t)}`}</style>
 
       {/* SIDEBAR */}
-      <aside className={`lk-sidebar ${sidebar ? "open" : ""}`} style={{
+      <aside className={`lk-sidebar ${sidebar ? "open" : ""}${slideIn ? " hm-slide" : ""}`} style={{
         width: 256, background: t.card, borderRight: `1px solid ${t.border}`,
         padding: "20px 14px", display: "flex", flexDirection: "column", gap: 4,
         position: "fixed", left: 0, top: 0, height: "100vh",
@@ -1777,6 +1792,7 @@ ${motionCss(t)}`}</style>
             </Fragment>;
           };
           return <>
+            {item(NAV[0], 0)}
             {NAV.some((n) => /score|fms/.test(n.group)) && title("Analytics")}
             {mayGroup.score && group("score", "Score", Gauge)}
             {mayGroup.fms && group("fms", "FMS", Workflow)}
@@ -1833,16 +1849,16 @@ ${motionCss(t)}`}</style>
           <div className="lk-search" style={{
             display: "flex", alignItems: "center", gap: 9, background: t.hover,
             borderRadius: 11, padding: "9px 14px", flex: 1, maxWidth: 440,
-            border: `1px solid transparent`, transition: "border-color .2s", visibility: mayGroup.score ? undefined : "hidden"
+            border: `1px solid transparent`, transition: "border-color .2s", visibility: mayGroup.score || tab === "home" ? undefined : "hidden"
           }}>
             <Search size={16} color={t.sub} />
-            <input id="lk-search-input" value={search} onChange={(e) => setSearch(e.target.value)}
-              aria-label="Search employees or departments" placeholder="Search employees or departments…" style={{
+            <input id="lk-search-input" value={tab === "home" ? homeSearch : search} onChange={(e) => (tab === "home" ? setHomeSearch : setSearch)(e.target.value)}
+              aria-label={tab === "home" ? "Search pages and systems" : "Search employees or departments"} placeholder={tab === "home" ? "Search pages and systems" : "Search employees or departments…"} style={{
                 border: "none", outline: "none",
                 background: "transparent", color: t.text, fontSize: 13.5, width: "100%", boxShadow: "none"
               }} />
-            {search
-              ? <button onClick={() => setSearch("")} aria-label="Clear search" style={{ display: "grid", placeItems: "center", width: 36, height: 36, margin: "-9px -8px -9px 0", padding: 0, border: "none", background: "transparent", color: t.sub, cursor: "pointer" }}><X size={16} /></button>
+            {(tab === "home" ? homeSearch : search)
+              ? <button onClick={() => (tab === "home" ? setHomeSearch : setSearch)("")} aria-label="Clear search" style={{ display: "grid", placeItems: "center", width: 36, height: 36, margin: "-9px -8px -9px 0", padding: 0, border: "none", background: "transparent", color: t.sub, cursor: "pointer" }}><X size={16} /></button>
               : <kbd style={{
                 fontSize: 11, fontWeight: 600, color: t.sub, border: `1px solid ${t.border}`,
                 borderRadius: 5, padding: "1px 6px", background: t.card
@@ -1864,7 +1880,7 @@ ${motionCss(t)}`}</style>
               <Spin busy={refreshing}><RefreshCw size={16} /></Spin>
             </button>
             {isAdmin && (
-              <button className="lk-hover" onClick={startSync} aria-label="Sync Now" disabled={!!sync?.running}
+              <button className={tab === "home" ? "lk-hover hm-sync-btn" : "lk-hover"} onClick={startSync} aria-label="Sync Now" disabled={!!sync?.running}
                 title={sync?.running ? (sync.message || "Syncing…") : `Load latest data from the Google Sheet · ${lastSyncText}`}
                 style={{
                   display: "flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 22,
@@ -1923,7 +1939,7 @@ ${motionCss(t)}`}</style>
               </Reveal>
             </div>
             <div style={{ position: "relative", display: mayGroup.score ? undefined : "none" }}>
-              <button className="lk-bell" onClick={() => setNotifOpen(!notifOpen)} aria-label={toCheck ? `Notifications: ${toCheck} to check` : "Notifications"} aria-expanded={notifOpen} style={{
+              <button className={tab === "home" && toCheck ? "lk-bell hm-bell" : "lk-bell"} onClick={() => setNotifOpen(!notifOpen)} aria-label={toCheck ? `Notifications: ${toCheck} to check` : "Notifications"} aria-expanded={notifOpen} style={{
                 position: "relative",
                 border: "none", background: "transparent", color: t.text, cursor: "pointer", padding: 4
               }}>
@@ -2001,7 +2017,7 @@ ${motionCss(t)}`}</style>
 
         {/* PAGE TITLE + FILTER BAR */}
         <div className="lk-titlebar" style={{
-          display: "flex", flexWrap: "wrap", gap: 14, padding: "16px 24px 4px",
+          display: tab === "home" ? "none" : "flex" /* Home has its own heading */, flexWrap: "wrap", gap: 14, padding: "16px 24px 4px",
           alignItems: "center", justifyContent: "space-between",
           position: "sticky", top: 0, zIndex: 30,
           background: dark ? "rgba(27,28,31,.92)" : "rgba(245,246,248,.92)", backdropFilter: "blur(8px)"
@@ -2122,12 +2138,16 @@ ${motionCss(t)}`}</style>
 
           {/* TAB CONTENT */}
           <Page key={isBot ? "bot" : tab}>
-          {!allowed && tab !== "emp" && <Panel t={t}><div role="alert" style={{ padding: "30px 10px", textAlign: "center" }}>
+          {!allowed && <Panel t={t}><div role="alert" style={{ padding: "30px 10px", textAlign: "center" }}>
             <strong style={{ fontSize: 17 }}>You cannot open this page</strong>
             <p style={{ margin: "8px 0 16px", color: t.sub, fontSize: 14 }}>It does not exist, or your Admin has not given you access to it.</p>
-            <button className="lk-hover" onClick={() => place.go({ tab: "emp" })} style={{ minHeight: 42, padding: "9px 18px", borderRadius: 10, border: "none", background: t.primary, color: t.onPrimary, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Go to the first page</button>
+            <button className="lk-hover" onClick={() => place.go({ tab: "home" })} style={{ minHeight: 42, padding: "9px 18px", borderRadius: 10, border: "none", background: t.primary, color: t.onPrimary, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Go to Home</button>
           </div></Panel>}
           {allowed && <>
+          {tab === "home" && <Home key={user.username} user={user} see={see} dark={dark} hasScores={mayGroup.score} loading={!rows.length && (refreshing || (!lastUpdated && !dataError))} error={dataError && !rows.length && !refreshing} onRetry={() => refreshData(true)}
+            kpis={kpis} people={empAgg} all={allEmployees} depts={fDept} setDepts={setFDept} options={deptOptions} moreFilters={!!(fStatus.length || fScore || search || dateRange.start)}
+            clearFilters={() => { setFStatus([]); setFScore(""); setScoreMin(""); setScoreMax(""); setSearch(""); setDateRange({ start: null, end: null }); }}
+            syncText={`${lastSyncText}${lastUpdated ? ` · page updated ${timeAgo(lastUpdated)}` : ""}`} pages={homePages} q={homeSearch} setQ={setHomeSearch} links={homeLinks} onPerson={(row) => openCase(row, "tasks")} api={api} openSystem={(s) => place.go({ tab: "systems", work: s })} />}
           {tab === "systems" && (work
             ? <WorkPage t={t} api={api} system={work} onBack={place.back} onExpired={() => loginEnded()} />
             : <AllSystems key={JSON.stringify(systemsOn)} t={t} api={api} loggedIn onLogin={() => loginEnded()} type={place.type} onType={(type) => (type ? place.go({ tab, type }) : place.back())} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); }} />)}
@@ -2652,7 +2672,7 @@ ${motionCss(t)}`}</style>
               </Panel>
             </div>
           )}
-          <DoerCase open={tab === "board" ? doerCase : null} setOpen={setDoerCase} api={api} t={t} tone={(v) => ({ background: scoreBg(v), color: scoreColor(v) })} />
+          <DoerCase open={tab === "board" || tab === "home" ? doerCase : null} setOpen={setDoerCase} api={api} t={t} tone={(v) => ({ background: scoreBg(v), color: scoreColor(v) })} />
           {tab === "emails" && isAdmin && <EmployeeEmails t={t} employees={allEmployees} api={api} />}
           {tab === "connectors" && isAdmin && <Connectors t={t} Panel={Panel} api={api} onSync={startSync} syncing={!!sync?.running} syncedAt={sync?.running ? "" : sync?.last?.finishedAt} formUrl={FORM_URL} surveyUrl={SURVEY_URL} onFms={() => place.go({ tab: FMS_PAGES[0][0] })} onErp={() => place.go({ tab: "erp" })} />}
           {tab === "erp" && isAdmin && <Erp t={t} Panel={Panel} KpiCard={KpiCard} api={api} exportRef={erpExport} />}
