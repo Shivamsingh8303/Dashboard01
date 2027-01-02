@@ -13,6 +13,7 @@ import { buildNotices } from "./noticeRules.js";
 import AllSystems from "./AllSystems";
 import WorkPage from "./WorkPage";
 import { PAGES as FMS_PAGES } from "./fms/numbers";
+import { PARTS as BOT_PARTS } from "./automation/parts.js";
 import { usePlace } from "./places";
 import { readSaved, save } from "./savedData";
 import ChatPanel from "./assistant/ChatPanel";
@@ -33,7 +34,7 @@ import {
   Lock, Mail, Eye, EyeOff, LogOut, FileText, FileSpreadsheet, FileJson,
   Printer, User, Check,
   Trash2, Ban, RotateCcw, Settings, RefreshCw, ArrowUp, Rows3, Clock3, DatabaseZap, LogIn, Layers, Wrench,
-  Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug, Factory, CircleHelp,
+  Gauge, Workflow, LayoutDashboard, ListTree, UserSearch, TriangleAlert, BellRing, Contact, NotebookText, MessageCircleQuestion, ShieldCheck, Plug, Factory, CircleHelp, Bot, Megaphone, RadioTower,
 } from "lucide-react";
 
 /* ----------------------------------------------------------------
@@ -47,6 +48,7 @@ import {
    api("loginUser", {...})  ->  POST {API_URL}/loginUser
 ----------------------------------------------------------------- */
 const FmsPages = lazy(() => import("./fms/Fms")); // loaded when an FMS page is opened for the first time
+const Automation = lazy(() => import("./automation/Automation.tsx")); // the same
 const API_URL = (
   import.meta.env.VITE_API_URL ||
   "http://localhost:3000"
@@ -187,7 +189,11 @@ const HUES = {
 };
 const NAV_HUES = {
   score: "blue", emp: "indigo", doers: "green", dept: "sky", deptTop: "green", deptLow: "red", monthly: "violet", yearly: "pink", scores: "orange", board: "amber",
-  fms: "violet", systems: "teal", form: "indigo", survey: "green", correction: "orange", erp: "sky", emails: "red", admin: "slate", connectors: "pink",
+  bot: "green", fms: "violet", systems: "teal", form: "indigo", survey: "green", correction: "orange", erp: "sky", emails: "red", admin: "slate", connectors: "pink",
+};
+const BOT_LOOK = { // Marketing Automation Bot: icon and colour of each part
+  "bot-home": [LayoutDashboard, "blue"], "bot-marketing": [Megaphone, "orange"], "bot-channels": [RadioTower, "green"], "bot-crm": [Contact, "violet"],
+  "bot-chatbots": [Bot, "teal"], "bot-flows": [Workflow, "pink"], "bot-workspace": [Settings, "slate"],
 };
 const FMS_HUES = ["blue", "teal", "indigo", "sky", "orange", "red", "amber", "green", "pink", "violet", "green"];
 
@@ -916,7 +922,7 @@ export default function App() {
   const [fDept, setFDept] = useState([]);
   const [openDept, setOpenDept] = useState(null); // Department Score: row showing its rolled-out systems
   const [openDoer, setOpenDoer] = useState(null); // Employee Performance: row showing the work sheet by sheet
-  const [groupsOpen, setGroupsOpen] = useState({ score: true, fms: false }); // side menu: the pages under "Score" and "FMS"
+  const [groupsOpen, setGroupsOpen] = useState({ score: true, fms: false, bot: false }); // side menu: the pages under "Score" and "FMS"
   const [fmsQuestion, setFmsQuestion] = useState(null); // asked on the Ask FMS page, answered in the chat
   const [filtersOpen, setFiltersOpen] = useState(false); // phones only: the filters wait behind one button
   const [allSystemsOpen, setAllSystemsOpen] = useState(false); // Department Score: every department's systems together
@@ -1232,8 +1238,8 @@ export default function App() {
     }
   };
 
-  const withScores = !["systems", "doers", "connectors", "erp"].includes(tab) && !tab.startsWith("fms-"); // the other pages need no filters and score cards
-  const isFms = tab.startsWith("fms-"), fmsExport = useRef(() => ({ title: "FMS Report", cols: ["FMS"], rows: [] })), erpExport = useRef(() => ({ title: "ERP", cols: ["ERP"], rows: [] }));
+  const withScores = !["systems", "doers", "connectors", "erp"].includes(tab) && !tab.startsWith("fms-") && !tab.startsWith("bot-"); // the other pages need no filters and score cards
+  const isBot = tab.startsWith("bot-"), isFms = tab.startsWith("fms-"), fmsExport = useRef(() => ({ title: "FMS Report", cols: ["FMS"], rows: [] })), erpExport = useRef(() => ({ title: "ERP", cols: ["ERP"], rows: [] }));
   // Build export columns + rows based on the CURRENT page (tab).
   const exportData = () => {
     if (isFms) return fmsExport.current();
@@ -1372,6 +1378,7 @@ export default function App() {
     { id: "survey", label: "Customer Survey", icon: FileSpreadsheet },
     { id: "correction", label: "Correction", icon: Wrench },
     ...(isAdmin ? [
+      ...BOT_PARTS.map(({ id, label }) => ({ id, label, icon: BOT_LOOK[id][0], hue: BOT_LOOK[id][1], group: "bot" })),
       { id: "erp", label: "ERP Production", icon: Factory, admin: true },
       { id: "emails", label: "Employee Emails", icon: Mail, admin: true },
       { id: "admin", label: "User Management", icon: Settings, admin: true },
@@ -1751,8 +1758,8 @@ ${motionCss(t)}`}</style>
               }}
                 onMouseEnter={(e) => { if (!marked) e.currentTarget.style.background = t.hover; }}
                 onMouseLeave={(e) => { if (!marked) e.currentTarget.style.background = "transparent"; }}>
-                {tile(Icon, tone, 30, true)} {label}
-                <ChevronDown size={16} color={t.sub} style={{ marginLeft: "auto", transform: open ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
+                {tile(Icon, tone, 30, true)} <span style={{ lineHeight: 1.25 }}>{label}</span>
+                <ChevronDown size={16} color={t.sub} style={{ marginLeft: "auto", flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: "transform var(--lk-base) var(--lk-move)" }} />
               </button>
               <Expand open={open}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{NAV.map((n, i) => n.group === id && item(n, i))}</div>
@@ -1765,6 +1772,7 @@ ${motionCss(t)}`}</style>
             {group("fms", "FMS", Workflow)}
             {title("Work")}
             {NAV.map((n, i) => !n.group && !n.admin && item(n, i))}
+            {isAdmin && group("bot", "Marketing Automation Bot", Bot)}
             {isAdmin && title("Admin")}
             {NAV.map((n, i) => n.admin && item(n, i))}
           </>;
@@ -1850,7 +1858,7 @@ ${motionCss(t)}`}</style>
               </button>
             )}
             <Toast text={syncMsg} bad={/^(Sync failed|Only|Data was|Not saved)/.test(syncMsg)} />
-            <div style={{ position: "relative" }}>
+            <div style={{ position: "relative", display: isBot ? "none" : undefined /* its lists have their own Excel buttons */ }}>
               <button className="lk-hover" onClick={() => setReportOpen(!reportOpen)} style={{
                 display: "flex", alignItems: "center", gap: 7,
                 padding: "8px 14px", borderRadius: 22, border: `1px solid ${t.border}`,
@@ -1987,10 +1995,10 @@ ${motionCss(t)}`}</style>
             }}><ChevronLeft size={17} /> Back</button>}
             <div style={{ minWidth: 0 }}>
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.6px", color: t.text }}>
-              {isFms && "FMS · "}{(NAV.find((n) => n.id === tab) || {}).label}
+              {isFms && "FMS · "}{isBot && "Bot · "}{(NAV.find((n) => n.id === tab) || {}).label}
             </h1>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: t.sub }}>
-              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {tab === "doers" ? "who is Active and who is Inactive" : tab === "connectors" ? "what the dashboard is connected to" : tab === "erp" ? "daily production and lot inward from the ERP" : isFms ? "every number comes from the FMS sheets, 0 is the best score" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
+              Welcome back, {(user.fullName || user.username || "User").split(" ")[0]} · {isBot ? "WhatsApp, chats and campaigns from BSM Automation" : tab === "doers" ? "who is Active and who is Inactive" : tab === "connectors" ? "what the dashboard is connected to" : tab === "erp" ? "daily production and lot inward from the ERP" : isFms ? "every number comes from the FMS sheets, 0 is the best score" : `${kpis.records ? fmt(kpis.records) : 0} records in view · work up to today`}
             </p>
             </div>
           </div>
@@ -2095,10 +2103,13 @@ ${motionCss(t)}`}</style>
           </>}
 
           {/* TAB CONTENT */}
-          <Page key={tab}>
+          <Page key={isBot ? "bot" : tab}>
           {tab === "systems" && (work && user.token
             ? <WorkPage t={t} api={api} system={work} onBack={place.back} onExpired={() => setUser(null)} />
             : <AllSystems t={t} api={api} loggedIn={!!user.token} onLogin={() => setUser(null)} type={place.type} onType={(type) => (type ? place.go({ tab, type }) : place.back())} onOpen={(s) => { place.go({ tab, type: place.type, work: s }); if (!user.token) setUser(null); }} />)}
+          {isBot && isAdmin && <Suspense fallback={<Bones label="Opening Marketing Automation Bot…" />}>
+            <Automation t={t} dark={dark} tab={tab} path={place.type} go={place.go} swap={place.swap} />
+          </Suspense>}
           {isFms && <Suspense fallback={<Bones label="Opening the FMS page…" />}>
             <FmsPages tab={tab} t={t} api={api} isAdmin={isAdmin} exportRef={fmsExport} onLogin={() => setUser(null)} go={(id) => place.go({ tab: id })} onAsk={(text) => setFmsQuestion({ text })}
               ui={{ Panel, KpiCard, tone: { Good: RAG.green, Watch: RAG.amber, Poor: RAG.red } }} />
