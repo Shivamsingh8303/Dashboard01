@@ -174,7 +174,7 @@ export function Change({ v }) {
   const same = Math.abs(v) < 0.005;
   return <span style={{ color: same ? t.sub : ui.tone[v > 0 ? "Good" : "Poor"].ink, fontWeight: 600 }}>{same ? "0.00" : `${v > 0 ? "▲ +" : "▼ "}${v.toFixed(2)}`}</span>;
 }
-export const worstCol = { key: "worst", label: "Most delayed open job", value: (r) => r.worst?.days ?? null, show: (r) => (r.worst ? <><RowLink w={r.worst} /> <span style={{ opacity: 0.75 }}>{r.worst.stage?.name?.slice(0, 40)}</span></> : "–") };
+export const worstCol = { key: "worst", label: "Most delayed open job", value: (r) => r.worst?.days ?? null, show: (r) => (r.worst ? <><RowLink w={r.worst} /> <span style={{ color: "var(--ui-second)" }}>{r.worst.stage?.name?.slice(0, 40)}</span></> : "–") };
 export function RowLink({ w }) {
   const { t } = useContext(Fms);
   return <ExtLink t={t} href={`https://docs.google.com/spreadsheets/d/${w.id}/edit${w.stage?.gid != null ? `#gid=${w.stage.gid}&range=${w.stage.planned}${w.row}` : ""}`}>{plural(w.days, "day")}</ExtLink>;

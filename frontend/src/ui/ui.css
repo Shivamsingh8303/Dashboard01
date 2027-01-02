@@ -127,7 +127,7 @@ a.ui-btn,a.ui-icon-btn{text-decoration:none}a.ui-btn svg{transition:transform .2
 .ui-inside{position:relative;height:calc(100dvh - 190px);min-height:520px;margin:0 -24px -28px}.ui-inside[hidden]{display:none}
 @media(max-width:860px){.ui-inside{height:calc(100dvh - 210px);margin:0 -12px -24px}}
 /* login, first password */
-.ui-door,.ui-door *{box-sizing:border-box}.ui-door{display:grid;place-items:center;min-height:100dvh;padding:20px;background:var(--ui-page);color:var(--ui-text);font-family:'Inter','Segoe UI',Roboto,system-ui,sans-serif}
+body{margin:0}.ui-door,.ui-door *{box-sizing:border-box}.ui-door{display:grid;place-items:center;min-height:100dvh;padding:20px;background:var(--ui-page);color:var(--ui-text);font-family:'Inter','Segoe UI',Roboto,system-ui,sans-serif}
 .ui-door-in{display:grid;gap:16px;width:min(430px,100%);padding:28px;border-radius:18px;animation:uiUp .4s var(--lk-ease) backwards}.ui-door-in>.ui-logo{height:84px;margin:0}
 .ui-door-in h1{margin:0!important;font-size:24px!important;letter-spacing:-.5px;text-align:center}.ui-door-in>p{margin:-8px 0 0;color:var(--ui-second);font-size:15px;text-align:center}.ui-door-in>small{color:var(--ui-muted);font-size:13px;text-align:center}.ui-door-in>small b{color:var(--ui-accent)}
 .ui-secret{position:relative;display:block}.ui-secret input{padding-right:52px!important}.ui-secret .ui-icon-btn{position:absolute;right:2px;top:1px}
